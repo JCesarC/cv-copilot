@@ -1,0 +1,21 @@
+services:
+  db:
+    image: pgvector/pgvector:0.8.7-pg16
+    environment:
+      # Development-only credentials. The port is published on the loopback interface only.
+      POSTGRES_USER: copilot
+      POSTGRES_PASSWORD: copilot
+      POSTGRES_DB: copilot
+    ports:
+      - "127.0.0.1:${COPILOT_DB_PORT:-5432}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      # -h forces TCP, which the temporary server used during initialization does not accept.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "copilot", "-d", "copilot"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  db-data:

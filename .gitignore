@@ -1,1 +1,17 @@
 /private
+
+# Local configuration
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+dist/
+.coverage
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+
+# macOS
+.DS_Store
