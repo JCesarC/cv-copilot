@@ -1,10 +1,10 @@
-"""Rule 2. These tests define the exercise: they fail until `check_numbers` is implemented."""
+"""Rule 2. These tests define the exercise: most fail until `check_numbers` is implemented."""
 
 import pytest
 from fact_factories import amount, count, duration, make_fact, make_line, percentage
 
 from copilot.domain import LineRule, Metric
-from copilot.validation.numbers import check_numbers
+from copilot.validation.numbers import check_numbers, text_to_scan
 
 
 @pytest.mark.parametrize(
@@ -18,6 +18,7 @@ from copilot.validation.numbers import check_numbers
         ("Handled 10k requests", count("10000")),
         ("Brought p95 latency down to 200 ms", duration("200", "millisecond")),
         ("Brought p95 latency down to 200ms", duration("200", "millisecond")),
+        ("Reduje el despliegue a 8 minutos", duration("8", "minute")),
         ("Saved $1,200 per month", amount("1200", "USD")),
         ("Saved $1.2M", amount("1200000", "USD")),
     ],
@@ -84,3 +85,25 @@ def test_names_and_dates_are_not_numbers(text: str) -> None:
     fact = make_fact()
 
     assert check_numbers(make_line(text, fact), [fact]) is None
+
+
+def test_two_numbers_can_share_a_unit() -> None:
+    fact = make_fact(metrics=(duration("25", "minute"), duration("8", "minute")))
+
+    assert check_numbers(make_line("Cut CI time from 25 to 8 minutes", fact), [fact]) is None
+
+
+@pytest.mark.parametrize(
+    ("text", "scanned"),
+    [
+        ("Cut CI time from 25 to 8 minutes", "Cut CI time from 25 minutes to 8 minutes"),
+        ("Saved 30-40%", "Saved 30 %-40%"),
+        ("Moved 9 services in 8 weeks", "Moved 9 services in 8 weeks"),
+        ("Built at 3M since March 2022", "Built at    since           "),
+    ],
+)
+def test_text_to_scan_is_already_given(text: str, scanned: str) -> None:
+    """Part of the starting point, not of the exercise."""
+    fact = make_fact(organization="3M")
+
+    assert text_to_scan(make_line(text, fact), [fact]) == scanned

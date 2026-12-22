@@ -1,5 +1,6 @@
 """Rule 2: every number in a line must match a metric of the facts it cites."""
 
+import re
 from collections.abc import Sequence
 
 from copilot.domain import DraftLine, DurationUnit, FactInput, Rejection
@@ -31,17 +32,40 @@ DURATION_UNITS = {
     "months": DurationUnit.MONTH,
     "year": DurationUnit.YEAR,
     "years": DurationUnit.YEAR,
+    "milisegundo": DurationUnit.MILLISECOND,
+    "milisegundos": DurationUnit.MILLISECOND,
+    "segundo": DurationUnit.SECOND,
+    "segundos": DurationUnit.SECOND,
+    "minuto": DurationUnit.MINUTE,
+    "minutos": DurationUnit.MINUTE,
+    "hora": DurationUnit.HOUR,
+    "horas": DurationUnit.HOUR,
+    "día": DurationUnit.DAY,
+    "días": DurationUnit.DAY,
+    "semana": DurationUnit.WEEK,
+    "semanas": DurationUnit.WEEK,
+    "mes": DurationUnit.MONTH,
+    "meses": DurationUnit.MONTH,
+    "año": DurationUnit.YEAR,
+    "años": DurationUnit.YEAR,
 }
 """Words after a number that make it a duration."""
+
+_SHARED_UNIT = re.compile(
+    r"(?<![\w.,])(\d[\d.,]*)(\s*(?:\b(?:to|and|a|y)\b|[-–])\s*)"  # noqa: RUF001
+    rf"(?=\d[\d.,]*\s*(%|(?:{'|'.join(DURATION_UNITS)})\b))"
+)
 
 
 def text_to_scan(line: DraftLine, facts: Sequence[FactInput]) -> str:
     """The text of the line without the digits that are not metrics.
 
-    Names of the cited facts ("HTTP/2", "3M") and dates (rule 4 checks them) become spaces.
+    Names of the cited facts ("HTTP/2", "3M") and dates (rule 4 checks them) become spaces. A unit
+    shared by two numbers is written on both: "25 to 8 minutes" becomes "25 minutes to 8 minutes".
     """
     text = blank(line.text, find_names(line.text, cited_names(facts)))
-    return blank(text, ((date.start, date.end) for date in find_dates(text)))
+    text = blank(text, ((date.start, date.end) for date in find_dates(text)))
+    return _SHARED_UNIT.sub(r"\1 \3\2", text)
 
 
 def check_numbers(line: DraftLine, facts: Sequence[FactInput]) -> Rejection | None:
