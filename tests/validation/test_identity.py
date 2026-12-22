@@ -1,0 +1,153 @@
+# ruff: noqa: RUF001 (en dashes, as CVs write date ranges)
+from datetime import date
+
+import pytest
+from fact_factories import make_fact, make_line, percentage
+
+from copilot.domain import Fact, LineRule, Technology
+from copilot.validation.identity import check_identity
+
+JOB = make_fact(
+    summary="Rebuilt the billing service with the Payments team",
+    technologies=(Technology(name="PostgreSQL"), Technology(name="Secrets Manager")),
+    metrics=(percentage("40"),),
+)
+"""Backend Engineer at Acme Robotics, March 2022 to June 2024."""
+
+CURRENT_JOB = make_fact(
+    organization="Globex", title="Senior Backend Engineer", start_date=date(2024, 7, 1),
+    end_date=None,
+)  # fmt: skip
+OLD_JOB = make_fact(
+    organization="Initech", title="Developer", start_date=date(2019, 1, 1),
+    end_date=date(2022, 2, 1),
+)  # fmt: skip
+DEGREE = make_fact(
+    kind="education", organization="Example University", title="B.Sc. in Computer Science",
+    start_date=date(2015, 1, 1), end_date=date(2019, 1, 1), date_precision="year",
+    summary="Degree in computer science",
+)  # fmt: skip
+UNFINISHED_DEGREE = make_fact(
+    kind="education", organization="Example University", title="M.Sc. in Data Science",
+    start_date=date(2025, 1, 1), end_date=None, date_precision="year", summary="Part-time degree",
+)  # fmt: skip
+CERTIFICATE = make_fact(
+    kind="certification", organization="Example Institute", title="Certified Cloud Practitioner",
+    start_date=None, end_date=date(2023, 5, 1), expires_on=date(2026, 5, 1), summary="Certificate",
+)  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("text", "facts"),
+    [
+        ("Backend Engineer, Acme Robotics, Mar 2022 – Jun 2024", [JOB]),
+        ("Acme Robotics — Backend Engineer (2022 – 2024)", [JOB]),
+        ("Rebuilt Acme's billing service with the Payments team", [JOB]),
+        ("Migrated PostgreSQL. Reduced costs by 40%", [JOB]),
+        ("Lead a team that rotates keys with Secrets Manager", [JOB]),
+        ("Designed, built and shipped the billing service", [JOB]),
+        ("Languages: PostgreSQL", [JOB]),
+        ("Senior Backend Engineer, Globex, July 2024 – Present", [CURRENT_JOB]),
+        ("B.Sc. in Computer Science, Example University, 2015 – 2019", [DEGREE]),
+        ("M.Sc. in Data Science (in progress), 2025", [UNFINISHED_DEGREE]),
+        ("Certified Cloud Practitioner, Example Institute, May 2023", [CERTIFICATE]),
+        ("Certified Cloud Practitioner, 2023 – 2026", [CERTIFICATE]),
+        ("Certified Cloud Practitioner, valid until May 2026", [CERTIFICATE]),
+    ],
+)
+def test_line_that_matches_its_facts_passes(text: str, facts: list[Fact]) -> None:
+    assert check_identity(make_line(text, *facts), facts) is None
+
+
+@pytest.mark.parametrize(
+    ("text", "written"),
+    [
+        ("Rebuilt the billing service for Umbrella", "Umbrella"),
+        ("Umbrella — Backend Engineer", "Umbrella"),
+        ("Rebuilt the billing service on AWS", "AWS"),
+        ("gRPC services for billing", "gRPC"),
+        ("Kafka, PostgreSQL", "Kafka"),
+        ("Kafka", "Kafka"),
+    ],
+)
+def test_unknown_name_is_rejected(text: str, written: str) -> None:
+    rejection = check_identity(make_line(text, JOB), [JOB])
+
+    assert rejection is not None
+    assert rejection.rule is LineRule.IDENTITY
+    assert rejection.reason == f"names that are not in the cited facts: {written}"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Senior Backend Engineer, Acme Robotics",
+        "Worked as a senior engineer at Acme Robotics",
+        "Lead Backend Engineer, Acme Robotics",
+        "Frontend Engineer, Acme Robotics",
+        "Engineering Manager, Acme Robotics",
+        "Backend Engineer Lead, Acme Robotics",
+        "Architect, Acme Robotics",
+        "Ingeniero de datos, Acme Robotics",
+        "Master of Science, 2022",
+    ],
+)
+def test_other_title_is_rejected(text: str) -> None:
+    rejection = check_identity(make_line(text, JOB), [JOB])
+
+    assert rejection is not None
+    assert "is not a title of the cited facts" in rejection.reason
+
+
+def test_seniority_cannot_be_dropped() -> None:
+    assert check_identity(make_line("Backend Engineer, Globex", CURRENT_JOB), [CURRENT_JOB])
+
+
+@pytest.mark.parametrize(
+    ("text", "facts"),
+    [
+        ("Backend Engineer, 2021 – 2024", [JOB]),
+        ("Backend Engineer, April 2022 – June 2024", [JOB]),
+        ("Backend Engineer, 5 March 2022 – June 2024", [JOB]),
+        ("Backend Engineer, 2022 – Present", [JOB]),
+        ("Backend Engineer, 2024 – 2022", [JOB]),
+        ("Rebuilt the billing service in 2023", [JOB]),
+        ("Served 2000 users", [JOB]),
+        ("B.Sc. in Computer Science, January 2019", [DEGREE]),
+        ("Certified Cloud Practitioner, May 2026", [CERTIFICATE]),
+    ],
+)
+def test_date_that_the_facts_do_not_show_is_rejected(text: str, facts: list[Fact]) -> None:
+    rejection = check_identity(make_line(text, *facts), facts)
+
+    assert rejection is not None
+    assert "does not match the dates" in rejection.reason
+
+
+def test_range_cannot_join_two_jobs() -> None:
+    line = make_line("Building backends, 2019 – 2024", OLD_JOB, JOB)
+
+    assert check_identity(line, [OLD_JOB, JOB]) is not None
+
+
+def test_range_can_join_facts_of_the_same_job() -> None:
+    first = make_fact(start_date=date(2020, 1, 1), end_date=date(2021, 5, 1))
+    line = make_line("Backend Engineer, January 2020 – June 2024", first, JOB)
+
+    assert check_identity(line, [first, JOB]) is None
+
+
+def test_unfinished_degree_cannot_read_as_completed() -> None:
+    line = make_line("M.Sc. in Data Science, Example University, 2025", UNFINISHED_DEGREE)
+
+    rejection = check_identity(line, [UNFINISHED_DEGREE])
+
+    assert rejection is not None
+    assert "in progress" in rejection.reason
+
+
+def test_localized_title_is_accepted_only_when_given() -> None:
+    line = make_line("Ingeniero Backend, Acme Robotics", JOB)
+
+    assert check_identity(line, [JOB], [(JOB, "Ingeniero Backend")]) is None
+    assert check_identity(line, [JOB]) is not None
