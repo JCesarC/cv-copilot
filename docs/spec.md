@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Draft 0.2 |
+| Status | Draft 0.3 |
 | Maintainer | JCesarC |
 | Last updated | 2026-12-22 |
 | Repository | `cv-copilot` |
@@ -50,7 +50,7 @@ Positioning: **fact-grounded tailoring with evaluation**, not a CV generator and
 | --- | --- |
 | `profile` | id, full_name, email, phone, location, links (jsonb); a single row |
 | `base_cvs` | id, language (en, es), markdown, source_sha256, is_active, imported_at |
-| `facts` | id, kind (achievement, responsibility, education, certification, course, spoken_language), language (en, es), organization, title, start_date, end_date, expires_on, summary, context, metrics (jsonb), evidence (jsonb), source (import, cli, mcp), verified_at, tsv (tsvector), embedding (vector(1024)) |
+| `facts` | id, kind (achievement, responsibility, education, certification, course, spoken_language), language (en, es), organization, title, start_date, end_date, expires_on, date_precision (year, month, day), summary, context, metrics (jsonb), evidence (jsonb), source (import, cli, mcp), verified_at, tsv (tsvector), embedding (vector(1024)) |
 | `fact_variants` | id, fact_id, language (en, es), angle, title, text, approved_at, embedding (vector(1024)) |
 | `technologies` | id, name, aliases (text[]) |
 | `fact_technologies` | fact_id, technology_id |
@@ -60,12 +60,15 @@ Positioning: **fact-grounded tailoring with evaluation**, not a CV generator and
 | `coverage_facts` | requirement_id, fact_id, score |
 | `cv_versions` | id, posting_id, base_cv_id, template, language (en, es), markdown, pdf_key, status (draft, approved, sent), created_at, approved_at |
 | `cv_lines` | id, cv_version_id, section, position, text, fact_ids (uuid[]), variant_ids (uuid[]), status (accepted, dropped), attempts, rejection (jsonb) |
-| `applications` | id, posting_id, cv_version_id, applied_at, channel, status, notes |
+| `applications` | id, posting_id, cv_version_id, applied_at, channel, status (applied, interviewing, offer, rejected, withdrawn), notes |
 
 Rules the schema has to support:
 
 - **Education, certifications, courses and spoken languages are facts**, not separate tables. They get the same evidence, retrieval, coverage and validation as work experience, and adding a course later is adding one row. `organization` is the employer, school or issuer, and `title` is the job title, degree or certificate name.
-- **Dates depend on `kind`.** For work, `end_date` is null while the job is current. For education and courses, a null `end_date` means in progress, and the line must not present them as completed. For a certification, `end_date` is the issue date and `expires_on` is optional. Spoken languages have no dates and no organization.
+- **Dates depend on `kind`.** For work, `end_date` is null while the job is current. For education and courses, a null `end_date` means in progress, and the line must not present them as completed. For a certification, `end_date` is the issue date and `expires_on` is optional. Spoken languages have no dates and no organization. Work needs a `start_date` and a certification needs its issue date, because a missing date would read as current or in progress.
+- **A fact never claims more date than is known.** CVs often give only a month or a year. `date_precision` is the precision of the least precise date of the fact, and the unknown part of every date is stored as 1. A line must not show more than that: a fact dated "2022" cannot become "January 2022".
+- **Metrics are typed.** Each entry of `metrics` has a kind (percentage, amount, count, duration), an exact decimal value, a unit and a label that says what was measured. An amount carries its currency code and a duration its unit. "From 800 ms to 200 ms" is two metrics.
+- **Evidence** entries have a kind (link, repository, document) and a reference, which is a URL unless the kind is document.
 - **`profile` is not a source of claims.** The template prints it as the CV header. It produces no `cv_lines`, so rule 1 in section 7 does not apply to it.
 - **Verification.** `verified_at` is null until the maintainer confirms the fact, whatever its `source`. Retrieval ignores unverified facts.
 - **Language.** `facts.language` is the language the fact was recorded in and selects its text search configuration. `fact_variants.title` holds the localized title when it differs from the recorded one. Each language has at most one active base CV.
@@ -103,7 +106,7 @@ flowchart TD
 1. Every CV line references at least one verified fact ID.
 2. Numbers (percentages, amounts, counts, durations) must match a metric in the referenced facts.
 3. Technologies must exist in the referenced facts (alias-aware).
-4. Organizations, titles and dates must match the referenced facts. A title may also match the localized title of an approved variant of those facts.
+4. Organizations, titles and dates must match the referenced facts, and dates must not be more precise than the fact. A title may also match the localized title of an approved variant of those facts.
 5. The LLM judge compares each line with its facts and rejects changes in meaning (for example, "led" where the fact says "contributed").
 6. A CV version can only be marked approved after the maintainer reviews its diff against the base CV.
 7. Lines drafted from variants must cite variants of the referenced facts that are approved in the language of the CV.
@@ -157,6 +160,7 @@ Rules 2 to 4 also run when a variant is submitted for approval, so an unsupporte
 cv-copilot/
   src/copilot/
     cli.py
+    domain.py       # types shared by every module; no database or model access
     mcp/            # MCP server and tools
     pipeline/       # LangGraph graph and nodes
     retrieval/      # full-text search, pgvector and RRF
