@@ -178,6 +178,20 @@ def test_profile_holds_a_single_row(session: Session) -> None:
         session.flush()
 
 
+def test_profile_row_becomes_the_contact_of_a_cv(session: Session) -> None:
+    link = ProfileLink.model_validate({"label": "GitHub", "url": "https://example.com/ada"})
+    row = models.Profile(full_name="Ada Example", email="ada@example.com", links=(link,))
+    session.add(row)
+    session.flush()
+    session.expire_all()
+
+    contact = domain.Contact.model_validate(row)
+
+    assert contact == domain.Contact(
+        full_name="Ada Example", email="ada@example.com", links=(link,)
+    )
+
+
 def base_cv(language: Language, digest: str, *, is_active: bool) -> models.BaseCV:
     return models.BaseCV(
         language=language, markdown="# CV", source_sha256=digest * 64, is_active=is_active
