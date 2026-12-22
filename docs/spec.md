@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Draft 0.1 |
+| Status | Draft 0.2 |
 | Maintainer | JCesarC |
-| Last updated | 2026-12-21 |
+| Last updated | 2026-12-22 |
 | Repository | `cv-copilot` |
 
 ## 1. Summary
@@ -34,36 +34,51 @@ Positioning: **fact-grounded tailoring with evaluation**, not a CV generator and
 
 | Concept | Definition |
 | --- | --- |
-| Fact | One achievement or responsibility with context, metrics, technologies, company, dates and evidence (link, repository or document). |
-| Variant | A phrasing of a fact that the maintainer approved for a role angle: backend, cloud, AI or full stack. |
-| Posting | A job description (pasted text or URL) with company, title, seniority and location. |
+| Fact | One verifiable statement about the maintainer: an achievement, a responsibility, a degree, a certification, a course or a spoken language, with its context, metrics, technologies, organization, dates and evidence (link, repository or document). |
+| Verified fact | A fact the maintainer has confirmed. Only verified facts can be retrieved, cited or rendered. |
+| Variant | A phrasing of a fact in one language, for a role angle (backend, cloud, AI or full stack) or for any angle. The maintainer approves each variant separately, so approving the English one says nothing about the Spanish one. |
+| Base CV | The maintainer's own CV in one language. It is the source of the contact details, education and certifications, and the reference for the approval diff. |
+| Posting | A job description (pasted text; URLs from M1) with company, title, seniority and location. |
 | Requirement | A must-have or nice-to-have skill or experience extracted from a posting. |
-| Coverage | The mapping from a requirement to facts, with status covered, partial or gap. |
-| CV version | A rendered CV tied to a posting; each line is linked to the fact IDs it came from. |
+| Coverage | The status of a requirement (covered, partial or gap) and the facts that support it. A gap has no facts. |
+| CV version | A rendered CV in one language, tied to a posting; each line is linked to the fact IDs it came from. |
 | Application | What was sent, when and through which channel, with its current status. |
 
 ## 5. Data model (PostgreSQL + pgvector)
 
 | Table | Main columns |
 | --- | --- |
-| `facts` | id, company, role_title, start_date, end_date, summary, context, metrics (jsonb), evidence (jsonb), tsv (tsvector), embedding (vector) |
-| `fact_variants` | id, fact_id, angle, text, approved_at, embedding (vector) |
+| `profile` | id, full_name, email, phone, location, links (jsonb); a single row |
+| `base_cvs` | id, language (en, es), markdown, source_sha256, is_active, imported_at |
+| `facts` | id, kind (achievement, responsibility, education, certification, course, spoken_language), language (en, es), organization, title, start_date, end_date, expires_on, summary, context, metrics (jsonb), evidence (jsonb), source (import, cli, mcp), verified_at, tsv (tsvector), embedding (vector(1024)) |
+| `fact_variants` | id, fact_id, language (en, es), angle, title, text, approved_at, embedding (vector(1024)) |
 | `technologies` | id, name, aliases (text[]) |
 | `fact_technologies` | fact_id, technology_id |
-| `postings` | id, source, url, company, title, seniority, raw_text, fetched_at |
-| `requirements` | id, posting_id, kind (must, nice), text, technologies (text[]), embedding (vector) |
-| `coverage` | requirement_id, fact_id, status, score, rationale |
-| `cv_versions` | id, posting_id, template, language, markdown, pdf_key, status (draft, approved, sent), created_at |
-| `cv_lines` | id, cv_version_id, section, position, text, fact_ids (uuid[]) |
+| `postings` | id, source (pasted, greenhouse, lever, ashby), url, company, title, seniority, location, raw_text, fetched_at |
+| `requirements` | id, posting_id, kind (must, nice), text, technologies (text[]), embedding (vector(1024)) |
+| `coverage` | requirement_id, status (covered, partial, gap), rationale |
+| `coverage_facts` | requirement_id, fact_id, score |
+| `cv_versions` | id, posting_id, base_cv_id, template, language (en, es), markdown, pdf_key, status (draft, approved, sent), created_at, approved_at |
+| `cv_lines` | id, cv_version_id, section, position, text, fact_ids (uuid[]), variant_ids (uuid[]), status (accepted, dropped), attempts, rejection (jsonb) |
 | `applications` | id, posting_id, cv_version_id, applied_at, channel, status, notes |
 
-Retrieval is hybrid: PostgreSQL full-text search and pgvector cosine similarity, merged with reciprocal rank fusion (RRF).
+Rules the schema has to support:
+
+- **Education, certifications, courses and spoken languages are facts**, not separate tables. They get the same evidence, retrieval, coverage and validation as work experience, and adding a course later is adding one row. `organization` is the employer, school or issuer, and `title` is the job title, degree or certificate name.
+- **Dates depend on `kind`.** For work, `end_date` is null while the job is current. For education and courses, a null `end_date` means in progress, and the line must not present them as completed. For a certification, `end_date` is the issue date and `expires_on` is optional. Spoken languages have no dates and no organization.
+- **`profile` is not a source of claims.** The template prints it as the CV header. It produces no `cv_lines`, so rule 1 in section 7 does not apply to it.
+- **Verification.** `verified_at` is null until the maintainer confirms the fact, whatever its `source`. Retrieval ignores unverified facts.
+- **Language.** `facts.language` is the language the fact was recorded in and selects its text search configuration. `fact_variants.title` holds the localized title when it differs from the recorded one. Each language has at most one active base CV.
+- **Coverage.** Each requirement has exactly one `coverage` row. Its supporting facts, if any, are in `coverage_facts`.
+- **Dropped lines** are stored with status `dropped`, no position, and the rule and reason in `rejection`. They are never rendered.
+
+Retrieval is hybrid: PostgreSQL full-text search and pgvector cosine similarity, merged with reciprocal rank fusion (RRF). Embeddings are computed locally; see [ADR 0001](adr/0001-local-embeddings.md).
 
 ## 6. Pipeline
 
 ```mermaid
 flowchart TD
-  P["Job posting<br/>text or URL"] --> A["Analyze<br/>requirements, structured output"]
+  P["Job posting<br/>pasted text; URL from M1"] --> A["Analyze<br/>requirements, structured output"]
   A --> R["Retrieve facts<br/>full-text + pgvector, RRF"]
   R --> C["Coverage<br/>covered / partial / gap"]
   C --> S["Select and order facts<br/>role template"]
@@ -79,38 +94,51 @@ flowchart TD
 
 - The pipeline is a LangGraph state machine with at most two retries per line. Lines that still fail are dropped and listed in the result.
 - Drafting uses approved variants verbatim whenever possible. Constrained rewrites can only shorten or reorder; they never add information.
-- Posting ingestion: pasted text, or URLs from Greenhouse, Lever and Ashby through their public job board APIs. No LinkedIn scraping.
+- **Language:** CVs are in English by default. Spanish is generated only when the maintainer asks for it with `--lang es`. The pipeline never translates: a line can only come from variants approved in the language of the CV. Facts without one are left out and listed in the result, so the maintainer can write and approve the missing variant.
+- **Base CV:** the diff uses the active base CV in the same language. If there is none, every line is shown as new.
+- **Posting ingestion:** pasted text only in M0. M1 adds URLs from Greenhouse, Lever and Ashby through their public job board APIs. No LinkedIn scraping.
 
 ## 7. Validation rules (non-negotiable)
 
-1. Every CV line references at least one fact ID.
+1. Every CV line references at least one verified fact ID.
 2. Numbers (percentages, amounts, counts, durations) must match a metric in the referenced facts.
 3. Technologies must exist in the referenced facts (alias-aware).
-4. Companies, titles and dates must match the referenced facts.
+4. Organizations, titles and dates must match the referenced facts. A title may also match the localized title of an approved variant of those facts.
 5. The LLM judge compares each line with its facts and rejects changes in meaning (for example, "led" where the fact says "contributed").
 6. A CV version can only be marked approved after the maintainer reviews its diff against the base CV.
+7. Lines drafted from variants must cite variants of the referenced facts that are approved in the language of the CV.
+
+Rules 2 to 4 also run when a variant is submitted for approval, so an unsupported number cannot enter through a variant.
 
 ## 8. Interfaces
 
-- **CLI (M0):** `copilot ingest-facts`, `copilot analyze <posting>`, `copilot generate <posting> --template backend --lang en`, `copilot approve <cv_id>`, `copilot log-application`.
-- **MCP server (M1):** tools `search_facts`, `analyze_posting`, `coverage_report`, `generate_cv`, `validate_cv`, `record_application` and `gap_radar`. The server does not trust the model: every tool validates its inputs and outputs server-side.
+- **CLI (M0):** `copilot ingest-facts`, `copilot approve-variant <variant_id>`, `copilot analyze <posting>`, `copilot generate <posting> --template backend --lang en`, `copilot approve <cv_id>`, `copilot log-application`.
+  - `ingest-facts` shows the parsed records and marks them as verified only after the maintainer confirms. Running it again adds new records and does not duplicate existing ones, so it is also the way to add a course or certificate in M0.
+  - `--lang` defaults to `en`.
+  - `log-application` is a basic record: posting, approved CV version, date, channel, status and notes.
+- **MCP server (M1):** tools `search_facts`, `analyze_posting`, `coverage_report`, `generate_cv`, `validate_cv`, `record_application`, `add_credential` and `gap_radar`. The server does not trust the model: every tool validates its inputs and outputs server-side.
+  - `add_credential` records a course or certification from any MCP client. It stays unverified until the maintainer runs `copilot verify-fact <fact_id>` (also M1): a model can propose a fact, but only the maintainer can make it usable.
 - **REST API and web UI (M3, optional):** FastAPI endpoints for a Next.js interface with the diff, approvals and an applications dashboard.
 
 ## 9. Evaluation
 
-- **Golden cases:** real tailoring sessions converted into anonymized cases (posting, expected facts, approved lines). The public repository uses only the fictional profile.
+- **Sample set (M0):** a small set of fictional postings with expected requirements, facts and lines, run by CI as soon as posting analysis exists. It contains no real data.
+- **Golden cases (M1):** real tailoring sessions converted into anonymized cases (posting, expected facts, approved lines). The public repository uses only the fictional profile.
 - **Metrics:** unsupported claims (must be 0), requirement extraction F1, coverage accuracy, fact selection precision@k against the golden cases, judge agreement with human labels, and ATS readability checks (text extractable from the PDF, single column, standard headings).
-- **CI:** evals run on changes to prompts, the pipeline or the validators, and block the merge on any unsupported claim or on a metric drop beyond its threshold.
+- **CI:** evals run on changes to prompts, the pipeline or the validators, and fail on any unsupported claim from M0. From M2 they also fail on a metric drop beyond its threshold. GitHub can only enforce this as a required check on a public repository or a paid plan; until then, the maintainer does not merge a red pull request.
 
 ## 10. Privacy
 
-- Real personal data lives only on the maintainer's machine: the local database and a `private/` folder listed in `.gitignore`.
+- Real personal data is stored only on the maintainer's machine: the local database and a `private/` folder listed in `.gitignore`, which also holds the base CVs.
+- **Accepted exception:** analyzing postings, drafting and judging send the posting text and the relevant facts, variants and draft lines to the Anthropic API. The maintainer accepts this. By default, Anthropic deletes API inputs and outputs [within 30 days](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data), with exceptions such as content flagged for policy violations, and [does not train on them](https://platform.claude.com/docs/en/build-with-claude/api-and-data-retention) without permission.
+- The `profile` table (name, email, phone, location, links) is never sent to the API. The template adds it when rendering.
+- Embeddings are computed locally, so indexing and searching facts sends nothing to a third party.
 - The repository ships a fictional profile and fictional postings for demos, tests and evals.
 - PDFs with real data are never committed. The demo environment uses only the fictional profile.
 
 ## 11. Infrastructure
 
-- **Local:** Docker Compose with PostgreSQL 16 and pgvector; Typst CLI.
+- **Local:** Docker Compose with PostgreSQL 16 and pgvector. Typst and the embedding model run inside the Python process.
 - **Demo environment (M1):** AWS with Terraform. A private S3 bucket for PDFs (served through presigned URLs) and the API on ECS Fargate or Lambda; the database option (RDS or Aurora Serverless v2) is decided in an ADR. Seeded with the fictional profile.
 - **CI/CD:** GitHub Actions with OIDC to AWS; no long-lived keys.
 - **Observability (M2):** OpenTelemetry traces per posting, with tokens, cost and latency for each LLM call, following the GenAI semantic conventions.
@@ -118,8 +146,8 @@ flowchart TD
 ## 12. Tech stack
 
 - Python 3.12+, uv, FastAPI, the official MCP Python SDK, LangGraph, Anthropic API (Claude), Pydantic v2, Typer.
-- SQLAlchemy 2 with Alembic migrations, psycopg 3, pgvector; the embeddings provider is chosen in an ADR.
-- Typst for PDF rendering.
+- SQLAlchemy 2 with Alembic migrations, psycopg 3, pgvector; FastEmbed for local embeddings ([ADR 0001](adr/0001-local-embeddings.md)).
+- Typst for PDF rendering, through the `typst` Python package pinned in `uv.lock`.
 - pytest, ruff, mypy; Terraform; GitHub Actions.
 - Optional: Next.js for the web UI; SQS or Kafka for the gap radar.
 
@@ -137,8 +165,8 @@ cv-copilot/
     db/             # SQLAlchemy models and Alembic migrations
     api/            # FastAPI (M3)
   templates/        # Typst CV templates per role
-  data/sample/      # fictional profile and postings
-  private/          # real data (git-ignored)
+  data/sample/      # fictional profile, base CV and postings
+  private/          # real data and base CVs (git-ignored)
   evals/
   infra/            # Terraform
   docs/
@@ -151,8 +179,8 @@ cv-copilot/
 
 | Milestone | Scope | Acceptance criteria |
 | --- | --- | --- |
-| M0 — Facts and CLI | Schema and migrations, fictional profile, import of the maintainer's real CVs into the local fact base, CLI that turns a posting into a validated PDF | A real posting produces a validated PDF; zero unsupported claims on the sample set |
-| M1 — MCP, evals and demo | MCP server tools, golden cases, application log, Terraform demo environment | An application is generated and recorded from an MCP client; evals pass in CI; the demo environment works with the fictional profile |
+| M0 — Facts and CLI | Schema and migrations, fictional profile, import of the maintainer's real CVs into the local fact base, CLI that turns a pasted posting into a validated PDF, basic application log, sample-set evals in CI | A real posting produces a validated PDF; zero unsupported claims on the sample set |
+| M1 — MCP, evals and demo | MCP server tools, including the application log and adding courses and certifications; postings by URL; golden cases; Terraform demo environment | An application is generated and recorded from an MCP client; evals pass in CI; the demo environment works with the fictional profile |
 | M2 — Quality gates and observability | CI blocks eval regressions; OpenTelemetry traces with cost per posting | A deliberate prompt regression fails CI; traces show tokens, cost and latency per posting |
 | M3 — Web and gap radar (optional) | Next.js diff and approval UI, applications dashboard, gap radar across postings | The radar lists the most frequent missing technologies across the last N postings |
 
@@ -169,7 +197,7 @@ cv-copilot/
 - **Perception:** "AI CV" tools feed application spam. Mitigated by the no-invention rule, human approval and the absence of any bulk mode.
 - **Judge reliability:** an LLM judge can miss subtle changes in meaning. Deterministic checks run first, human approval runs last, and the judge is calibrated against human labels.
 - **ATS readability:** template design can break text extraction. Every template is tested for extractable text.
-- **Open questions:** the demo database option; the embeddings provider; cover letters and recruiter messages (post-MVP).
+- **Open questions:** the demo database option; how a base CV file becomes structured facts (a hand-written file or model-assisted extraction, which would need the contact details removed first); cover letters and recruiter messages (post-MVP).
 
 ## 17. Demo plan
 
