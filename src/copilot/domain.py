@@ -1,0 +1,286 @@
+"""Types shared by the CLI, the pipeline, the validators and the database (docs/spec.md, section 5).
+
+Nothing here talks to the database or to a model, so the rules built on top can be tested as pure
+functions. The database repeats the invariants of a fact as CHECK constraints: these types give the
+readable error, the constraints are the last line of defense.
+"""
+
+import re
+from datetime import date, datetime
+from decimal import Decimal
+from enum import StrEnum
+from typing import Annotated, Self
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl, TypeAdapter, model_validator
+
+
+class Language(StrEnum):
+    EN = "en"
+    ES = "es"
+
+
+class FactKind(StrEnum):
+    ACHIEVEMENT = "achievement"
+    RESPONSIBILITY = "responsibility"
+    EDUCATION = "education"
+    CERTIFICATION = "certification"
+    COURSE = "course"
+    SPOKEN_LANGUAGE = "spoken_language"
+
+
+WORK_KINDS = frozenset({FactKind.ACHIEVEMENT, FactKind.RESPONSIBILITY})
+
+
+class FactSource(StrEnum):
+    IMPORT = "import"
+    CLI = "cli"
+    MCP = "mcp"
+
+
+class DatePrecision(StrEnum):
+    """How much of a fact's dates is known. A CV must not print more than this."""
+
+    YEAR = "year"
+    MONTH = "month"
+    DAY = "day"
+
+
+class Angle(StrEnum):
+    BACKEND = "backend"
+    CLOUD = "cloud"
+    AI = "ai"
+    FULL_STACK = "full_stack"
+    ANY = "any"
+
+
+class PostingSource(StrEnum):
+    PASTED = "pasted"
+    GREENHOUSE = "greenhouse"
+    LEVER = "lever"
+    ASHBY = "ashby"
+
+
+class RequirementKind(StrEnum):
+    MUST = "must"
+    NICE = "nice"
+
+
+class CoverageStatus(StrEnum):
+    COVERED = "covered"
+    PARTIAL = "partial"
+    GAP = "gap"
+
+
+class CVStatus(StrEnum):
+    DRAFT = "draft"
+    APPROVED = "approved"
+    SENT = "sent"
+
+
+class LineStatus(StrEnum):
+    ACCEPTED = "accepted"
+    DROPPED = "dropped"
+
+
+class LineRule(StrEnum):
+    """The rules of docs/spec.md, section 7, that can reject a line.
+
+    Rule 6 is missing because it applies to a whole CV version, not to a line.
+    """
+
+    FACT_REFERENCE = "fact_reference"  # rule 1
+    NUMBERS = "numbers"  # rule 2
+    TECHNOLOGIES = "technologies"  # rule 3
+    IDENTITY = "identity"  # rule 4: organizations, titles and dates
+    MEANING = "meaning"  # rule 5
+    VARIANT_REFERENCE = "variant_reference"  # rule 7
+
+
+class ApplicationStatus(StrEnum):
+    APPLIED = "applied"
+    INTERVIEWING = "interviewing"
+    OFFER = "offer"
+    REJECTED = "rejected"
+    WITHDRAWN = "withdrawn"
+
+
+class MetricKind(StrEnum):
+    PERCENTAGE = "percentage"
+    AMOUNT = "amount"
+    COUNT = "count"
+    DURATION = "duration"
+
+
+class DurationUnit(StrEnum):
+    MILLISECOND = "millisecond"
+    SECOND = "second"
+    MINUTE = "minute"
+    HOUR = "hour"
+    DAY = "day"
+    WEEK = "week"
+    MONTH = "month"
+    YEAR = "year"
+
+
+class EvidenceKind(StrEnum):
+    LINK = "link"
+    REPOSITORY = "repository"
+    DOCUMENT = "document"
+
+
+NonEmptyStr = Annotated[str, Field(min_length=1)]
+
+_http_url: TypeAdapter[HttpUrl] = TypeAdapter(HttpUrl)
+
+
+class DomainModel(BaseModel):
+    """Immutable, and strict about unknown fields so a typo in an import file is an error."""
+
+    model_config = ConfigDict(
+        extra="forbid", frozen=True, from_attributes=True, str_strip_whitespace=True
+    )
+
+
+class Metric(DomainModel):
+    """A number that a fact supports. "From 800 ms to 200 ms" is two metrics."""
+
+    kind: MetricKind
+    value: Annotated[Decimal, Field(ge=0)]
+    unit: NonEmptyStr | None = None
+    """Currency code for an amount, `DurationUnit` for a duration, what is counted for a count."""
+    label: NonEmptyStr
+    """What was measured, for example "p95 latency reduction"."""
+
+    @model_validator(mode="after")
+    def _unit_matches_kind(self) -> Self:
+        match self.kind:
+            case MetricKind.PERCENTAGE:
+                if self.unit is not None:
+                    raise ValueError("a percentage has no unit")
+            case MetricKind.AMOUNT:
+                if self.unit is None or not re.fullmatch(r"[A-Z]{3}", self.unit):
+                    raise ValueError("an amount needs a currency code as its unit, such as USD")
+            case MetricKind.DURATION:
+                if self.unit not in set(DurationUnit):
+                    raise ValueError(f"a duration needs one of these units: {[*DurationUnit]}")
+            case MetricKind.COUNT:
+                pass
+        return self
+
+
+class Evidence(DomainModel):
+    kind: EvidenceKind
+    reference: NonEmptyStr
+    """URL of the link or repository, or the name of the document."""
+    note: NonEmptyStr | None = None
+
+    @model_validator(mode="after")
+    def _reference_is_a_url_unless_document(self) -> Self:
+        if self.kind is not EvidenceKind.DOCUMENT:
+            _http_url.validate_python(self.reference)
+        return self
+
+
+class ProfileLink(DomainModel):
+    label: NonEmptyStr
+    url: HttpUrl
+
+
+class Technology(DomainModel):
+    name: NonEmptyStr
+    aliases: tuple[NonEmptyStr, ...] = ()
+
+
+class FactInput(DomainModel):
+    """A fact as it is proposed, before it is stored and verified."""
+
+    kind: FactKind
+    language: Language
+    organization: NonEmptyStr | None = None
+    """Employer, school or issuer."""
+    title: NonEmptyStr | None = None
+    """Job title, or the name of the degree, certificate, course or spoken language."""
+    start_date: date | None = None
+    end_date: date | None = None
+    expires_on: date | None = None
+    date_precision: DatePrecision | None = None
+    """Precision of the least precise date. The unknown part of every date is set to 1."""
+    summary: NonEmptyStr
+    context: NonEmptyStr | None = None
+    metrics: tuple[Metric, ...] = ()
+    evidence: tuple[Evidence, ...] = ()
+    technologies: tuple[Technology, ...] = ()
+
+    @model_validator(mode="after")
+    def _dates_and_names_match_kind(self) -> Self:
+        # Same rules as the CHECK constraints of the `facts` table (copilot.db.models.Fact).
+        dates = [d for d in (self.start_date, self.end_date, self.expires_on) if d is not None]
+        if (self.date_precision is None) != (not dates):
+            raise ValueError("date_precision goes with the dates: set both or neither")
+        if self.date_precision in (DatePrecision.YEAR, DatePrecision.MONTH):
+            if any(d.day != 1 for d in dates):
+                raise ValueError("the day is not known at this date_precision: use day 1")
+            if self.date_precision is DatePrecision.YEAR and any(d.month != 1 for d in dates):
+                raise ValueError("the month is not known at this date_precision: use January")
+        if self.start_date and self.end_date and self.end_date < self.start_date:
+            raise ValueError("end_date is before start_date")
+        if self.end_date and self.expires_on and self.expires_on < self.end_date:
+            raise ValueError("expires_on is before end_date")
+
+        if self.kind in WORK_KINDS:
+            if self.start_date is None:
+                raise ValueError("work needs a start_date: without dates it would read as current")
+        elif self.title is None:
+            raise ValueError(f"a fact of kind {self.kind} needs a title")
+        if self.kind is FactKind.CERTIFICATION:
+            if self.end_date is None:
+                raise ValueError("a certification needs its issue date in end_date")
+        elif self.expires_on is not None:
+            raise ValueError("only a certification can have expires_on")
+        if self.kind is FactKind.SPOKEN_LANGUAGE and (dates or self.organization is not None):
+            raise ValueError("a spoken language has no dates and no organization")
+        return self
+
+
+class Fact(FactInput):
+    """A stored fact."""
+
+    id: UUID
+    source: FactSource
+    verified_at: datetime | None
+
+
+class FactVariantInput(DomainModel):
+    language: Language
+    angle: Angle
+    title: NonEmptyStr | None = None
+    """Localized title, only when it differs from the title of the fact."""
+    text: NonEmptyStr
+
+
+class FactVariant(FactVariantInput):
+    """A stored variant."""
+
+    id: UUID
+    fact_id: UUID
+    approved_at: datetime | None
+
+
+class DraftLine(DomainModel):
+    """One CV line and what it claims to be based on.
+
+    `fact_ids` can be empty here so that rule 1 can reject the line instead of crashing on it.
+    """
+
+    section: NonEmptyStr
+    text: NonEmptyStr
+    fact_ids: tuple[UUID, ...]
+    variant_ids: tuple[UUID, ...] = ()
+
+
+class Rejection(DomainModel):
+    """Why a line was rejected."""
+
+    rule: LineRule
+    reason: NonEmptyStr

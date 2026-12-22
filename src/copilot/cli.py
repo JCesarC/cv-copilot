@@ -4,21 +4,17 @@ Commands that are declared but not built yet exit with an error, so a script can
 mistake a placeholder for a successful run.
 """
 
-from enum import StrEnum
 from importlib.metadata import version
 from typing import Annotated, NoReturn
 
 import typer
 
+from copilot.domain import Language
+
 app = typer.Typer(
     help="Tailor a CV to a job posting using only verified facts.",
     no_args_is_help=True,
 )
-
-
-class Language(StrEnum):
-    EN = "en"
-    ES = "es"
 
 
 def _not_implemented(command: str) -> NoReturn:
