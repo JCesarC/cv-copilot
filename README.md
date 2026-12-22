@@ -6,7 +6,8 @@ is invented.
 
 The design, validation rules and milestones are in [docs/spec.md](docs/spec.md).
 
-**Status:** M0 in progress. The CLI commands are declared, but they are not implemented yet.
+**Status:** M0 in progress. The database schema exists. The CLI commands are declared, but they are
+not implemented yet.
 
 ## Development
 
@@ -16,6 +17,7 @@ Requirements: [uv](https://docs.astral.sh/uv/) and Docker with Compose.
 uv sync
 cp .env.example .env
 docker compose up --detach --wait db
+uv run --env-file .env alembic upgrade head
 uv run copilot --help
 ```
 
@@ -28,7 +30,18 @@ uv run mypy
 uv run --env-file .env pytest
 ```
 
-Without `COPILOT_DATABASE_URL`, `uv run pytest` skips the integration tests.
+Without `COPILOT_DATABASE_URL`, `uv run pytest` skips the integration tests. With it, they create and
+drop their own temporary databases and never touch the data in the configured one.
+
+After changing `src/copilot/db/models.py`, generate a migration and review it before committing:
+
+```sh
+uv run --env-file .env alembic upgrade head
+uv run --env-file .env alembic revision --autogenerate --rev-id 0002 -m "describe the change"
+```
+
+Alembic does not detect changes to CHECK constraints or generated columns, so write those by hand. A
+test compares the migrated schema with the models and fails if they differ.
 
 `docker compose down` stops the database and keeps its data.
 
