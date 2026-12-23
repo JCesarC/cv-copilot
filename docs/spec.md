@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Draft 0.5 |
+| Status | Draft 0.6 |
 | Maintainer | JCesarC |
 | Last updated | 2026-12-23 |
 | Repository | `cv-copilot` |
@@ -101,9 +101,13 @@ flowchart TD
   H --> L["Store CV version<br/>and application"]
 ```
 
-- The pipeline is a LangGraph state machine with at most two retries per line. Lines that still fail are dropped and listed in the result.
-- Drafting uses approved variants verbatim whenever possible. Constrained rewrites can only shorten or reorder; they never add information.
-- **Language:** CVs are in English by default. Spanish is generated only when the maintainer asks for it with `--lang es`. The pipeline never translates: a line can only come from variants approved in the language of the CV. Facts without one are left out and listed in the result, so the maintainer can write and approve the missing variant.
+- The pipeline is a LangGraph state machine with at most two retries per line. Lines that still fail are dropped and listed in the result. Accepted lines are not drafted or judged again.
+- **Coverage:** a model reads the facts that the search found for each requirement and decides between covered, partial and gap. Code discards any fact that the search had not found, and a requirement left without facts is a gap. Generating again replaces the coverage of the posting.
+- **Selection** is done by code, so the same coverage gives the same CV. A fact gets points for each requirement it supports, and must-have requirements count more. Each job keeps its most relevant facts, and a few others if it has little to do with the posting, so that no job disappears. Education and languages always appear.
+- **Drafting** uses approved variants verbatim whenever possible. Constrained rewrites can only shorten or reorder; they never add information. Only experience lines are adapted, and the last try is the approved text itself. See [ADR 0005](adr/0005-draft-only-with-approved-words.md).
+- **Skills** are one line written by code: the technologies of verified work facts, the ones that the posting names first and spelled as it spells them. They are names, so they need no variant and no translation.
+- **Summary:** the renderer supports one, but nothing writes it yet. It would combine facts into a new statement.
+- **Language:** CVs are in English by default. Spanish is generated only when the maintainer asks for it with `--lang es`. The pipeline never translates: except for the skills, a line can only come from variants approved in the language of the CV. Facts without one are left out and listed in the result, so the maintainer can write and approve the missing variant.
 - **Base CV:** the diff uses the active base CV in the same language. If there is none, every line is shown as new.
 - **Analysis:** the title, the company and every requirement are excerpts of the posting, in its language. Code discards whatever the posting does not say, and the maintainer sees what was discarded. A list item is one requirement even if it names several things: coverage can mark it as partial. See [ADR 0004](adr/0004-quote-the-posting.md).
 - **Rendering:** a line carries only its own text. The section heading, job title, organization and dates around it are printed from the facts the line cites, so no model writes them.
@@ -123,7 +127,7 @@ flowchart TD
 4. Organizations, titles and dates must match the referenced facts, and dates must not be more precise than the fact. A title may also match the localized title of an approved variant of those facts.
 5. The LLM judge compares each line with its facts and rejects changes in meaning (for example, "led" where the fact says "contributed").
 6. A CV version can only be marked approved after the maintainer reviews its diff against the base CV.
-7. Lines drafted from variants must cite variants of the referenced facts that are approved in the language of the CV.
+7. Every line must cite variants of the referenced facts that are approved in the language of the CV, and can only use their words. The skills line is the exception: it cites no variant and can only list technologies of its facts.
 
 Rules 2 to 4 also run when a variant is submitted for approval, so an unsupported number cannot enter through a variant.
 
@@ -135,7 +139,9 @@ How the deterministic rules read a line. When in doubt they reject it: a rejecte
 - **Names:** any other word that looks like a name (a capital letter inside a sentence, an acronym, a mixed-case word) must appear in the cited facts. This is how an unknown employer or technology is caught.
 - **Titles** must match whole: neither adding nor dropping "Senior" is allowed.
 - **Ranges:** both ends of a date range must belong to the same organization and title, so that two jobs cannot add up to a longer one. A four-digit number such as 2000 reads as a year; quantities take a separator (2,000).
-- **Left to the judge (rule 5):** numbers written as words ("doubled", "five engineers"), a real number attached to the wrong thing, and an unknown one-word name that opens a sentence, which looks the same as a verb.
+- **Rule 7:** a line can add articles, prepositions and "and" to the words of its variants, and nothing else.
+- **Rule 5:** the judge sees each line with its facts, and not the posting. A line without a clear verdict is rejected.
+- **Left to the judge (rule 5):** what a draft changes by cutting or moving words, numbers written as words ("doubled", "five engineers"), a real number attached to the wrong thing, and an unknown one-word name that opens a sentence, which looks the same as a verb.
 
 ## 8. Interfaces
 
@@ -145,6 +151,8 @@ How the deterministic rules read a line. When in doubt they reject it: a rejecte
   - Each fact has a `key` that never changes, and its ID is derived from it. Running the import again therefore updates edited facts and does not duplicate the rest. The same fact under another key is rejected.
   - Facts that are not in the file are left alone, so a small file is the way to add a course or certificate in M0. A variant that is removed from its fact stays stored, because CV lines may cite it, but loses its approval.
   - `analyze` reads the posting from a text file, or from standard input with `-`, stores it with its requirements and shows its ID. The same text is not sent to the model twice unless the maintainer asks with `--again`, which stores a new analysis.
+  - `generate` takes the ID of an analyzed posting or a text file, which it analyzes first if it is new. It shows the coverage, the lines that differ from their approved text, the dropped lines and the facts without an approved variant.
+  - It stores the CV as a draft and writes the PDF and the Markdown to `private/cvs`, or to the folder given with `--output`. If no experience line passes the checks, it stores nothing.
   - `--lang` defaults to `en`.
   - `log-application` is a basic record: posting, approved CV version, date, channel, status and notes.
 - **MCP server (M1):** tools `search_facts`, `analyze_posting`, `coverage_report`, `generate_cv`, `validate_cv`, `record_application`, `add_credential` and `gap_radar`. The server does not trust the model: every tool validates its inputs and outputs server-side.
@@ -155,6 +163,7 @@ How the deterministic rules read a line. When in doubt they reject it: a rejecte
 
 - **Sample set (M0):** a small set of fictional postings with expected requirements, facts and lines, run by CI as soon as posting analysis exists. It contains no real data.
 - **Posting analysis (M0):** `uv run python -m evals` reports the F1 of the requirements, of their technologies, of must against nice and of the posting details. It fails if the model returns anything that the posting does not say, even though the code discards it.
+- **Tailoring (M0):** the same command measures the judge against hand-labeled lines, and fails if it accepts an unsupported one. It also runs the whole pipeline on one posting and prints the result.
 - **Golden cases (M1):** real tailoring sessions converted into anonymized cases (posting, expected facts, approved lines). The public repository uses only the fictional profile.
 - **Metrics:** unsupported claims (must be 0), requirement extraction F1, coverage accuracy, fact selection precision@k against the golden cases, judge agreement with human labels, and ATS readability checks (text extractable from the PDF, single column, standard headings).
 - **CI:** evals run on changes to prompts, the pipeline or the validators, and fail on any unsupported claim from M0. From M2 they also fail on a metric drop beyond its threshold. GitHub can only enforce this as a required check on a public repository or a paid plan; until then, the maintainer does not merge a red pull request.
@@ -163,6 +172,8 @@ How the deterministic rules read a line. When in doubt they reject it: a rejecte
 
 - Real personal data is stored only on the maintainer's machine: the local database and a `private/` folder listed in `.gitignore`, which also holds the base CVs.
 - **Accepted exception:** analyzing postings, drafting and judging send the posting text and the relevant facts, variants and draft lines to the Anthropic API. The maintainer accepts this. By default, Anthropic deletes API inputs and outputs [within 30 days](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data), with exceptions such as content flagged for policy violations, and [does not train on them](https://platform.claude.com/docs/en/build-with-claude/api-and-data-retention) without permission.
+- LangGraph can send its state to LangSmith. The pipeline turns that off, whatever the environment says.
+- Evidence (links and documents) is not part of any prompt.
 - The `profile` table (name, email, phone, location, links) is never sent to the API. The template adds it when rendering.
 - Embeddings are computed locally, so indexing and searching facts sends nothing to a third party.
 - The repository ships a fictional profile and fictional postings for demos, tests and evals.
