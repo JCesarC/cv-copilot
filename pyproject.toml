@@ -6,6 +6,7 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.20",
+    "fastembed>=0.10",
     "pgvector>=0.5",
     "psycopg[binary]>=3.3",
     "pydantic>=2.14",
@@ -55,4 +56,5 @@ addopts = ["--strict-markers", "--strict-config", "-ra"]
 xfail_strict = true
 markers = [
     "integration: needs the PostgreSQL service and COPILOT_DATABASE_URL",
+    "model: runs the real embedding model, only with COPILOT_MODEL_TESTS",
 ]
