@@ -30,6 +30,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 from copilot.db.types import PydanticJSONB, enum_column
 from copilot.domain import (
+    MAX_LINE_ATTEMPTS,
     Angle,
     ApplicationStatus,
     CoverageStatus,
@@ -49,9 +50,6 @@ from copilot.domain import (
 
 EMBEDDING_DIMENSIONS = 1024
 """Fixed by the model chosen in ADR 0001. Changing it takes a migration."""
-
-MAX_LINE_ATTEMPTS = 3
-"""The first draft plus two retries (docs/spec.md, section 6)."""
 
 
 class Base(DeclarativeBase):
