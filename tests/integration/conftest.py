@@ -61,3 +61,14 @@ def session(migrated_database: Engine) -> Iterator[Session]:
     with Session(migrated_database) as session:
         yield session
         session.rollback()
+
+
+@pytest.fixture
+def cli_database(monkeypatch: pytest.MonkeyPatch) -> Iterator[Engine]:
+    """A migrated database that the CLI connects to, for tests of commands that commit."""
+    with temporary_database() as engine:
+        with engine.begin() as connection:
+            command.upgrade(alembic_config(connection), "head")
+        url = engine.url.set(drivername="postgresql").render_as_string(hide_password=False)
+        monkeypatch.setenv(DATABASE_URL_VARIABLE, url)
+        yield engine
