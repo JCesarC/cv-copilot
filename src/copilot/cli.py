@@ -4,12 +4,22 @@ Commands that are declared but not built yet exit with an error, so a script can
 mistake a placeholder for a successful run.
 """
 
+from collections.abc import Iterator
+from contextlib import contextmanager
+from datetime import UTC, datetime
 from importlib.metadata import version
+from pathlib import Path
 from typing import Annotated, NoReturn
+from uuid import UUID
 
 import typer
+from sqlalchemy.orm import Session
 
+from copilot.db.engine import create_database_engine
 from copilot.domain import Language
+from copilot.facts.ingest import apply_import, pending_variants, plan_import
+from copilot.facts.profile_file import ProfileFileError, load_profile_file, read_base_cv
+from copilot.facts.review import describe_import, describe_pending_variants
 
 app = typer.Typer(
     help="Tailor a CV to a job posting using only verified facts.",
@@ -20,6 +30,24 @@ app = typer.Typer(
 def _not_implemented(command: str) -> NoReturn:
     typer.echo(f"copilot {command}: not implemented yet", err=True)
     raise typer.Exit(code=1)
+
+
+def _fail(message: object) -> NoReturn:
+    typer.echo(f"Error: {message}", err=True)
+    raise typer.Exit(code=1)
+
+
+@contextmanager
+def _database_session() -> Iterator[Session]:
+    try:
+        engine = create_database_engine()
+    except RuntimeError as error:
+        _fail(error)
+    try:
+        with Session(engine) as session:
+            yield session
+    finally:
+        engine.dispose()
 
 
 def _print_version(requested: bool) -> None:
@@ -41,9 +69,41 @@ def main(
 
 
 @app.command()
-def ingest_facts() -> None:
-    """Import facts into the local fact base."""
-    _not_implemented("ingest-facts")
+def ingest_facts(
+    path: Annotated[
+        Path, typer.Argument(help="Profile file (TOML). See data/sample/profile.toml.")
+    ],
+) -> None:
+    """Import facts, contact details and base CVs from a profile file, after you confirm them."""
+    try:
+        file = load_profile_file(path)
+        base_cvs = [read_base_cv(entry, path) for entry in file.base_cvs]
+        with _database_session() as session:
+            plan = plan_import(session, file, base_cvs)
+            for line in describe_import(plan):
+                typer.echo(line)
+            if not plan.is_empty:
+                typer.echo()
+                if not typer.confirm("Is all of this true? Facts are saved as verified"):
+                    typer.echo("Nothing was saved.")
+                    raise typer.Exit(code=1)
+                apply_import(session, plan, now=datetime.now(UTC))
+                session.commit()
+                typer.echo("Saved.")
+            for line in describe_pending_variants(pending_variants(session, plan), file):
+                typer.echo(line)
+    except ProfileFileError as error:
+        _fail(error)
+
+
+@app.command()
+def approve_variant(
+    variant_id: Annotated[UUID, typer.Argument(help="Variant to approve.")],
+) -> None:
+    """Approve a variant, so that CVs in its language can use it."""
+    # copilot.facts.approval needs the validator of rules 2 to 4. Approving without it would let an
+    # unsupported number in.
+    _not_implemented("approve-variant")
 
 
 @app.command()

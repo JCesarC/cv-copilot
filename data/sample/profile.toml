@@ -1,0 +1,279 @@
+# Fictional profile for the demo, the tests and the evals. It is also the reference for the format:
+#
+#   copilot ingest-facts data/sample/profile.toml
+#
+# - `key` names a fact for good. Edit anything else and import again: the fact is updated. Change the
+#   key and it becomes another fact.
+# - Write dates as precisely as you know them: 2022, "2022-03" or 2022-03-15. Without an end date,
+#   work is current, and education and courses are in progress.
+# - Every number that a CV may show has to be in `metrics`, and every technology in `technologies`.
+# - Each variant needs your approval before a CV can use it.
+
+technologies = [
+  { name = "Amazon Web Services", aliases = ["AWS"] },
+  { name = "Amazon ECS", aliases = ["ECS", "ECS Fargate"] },
+  { name = "Amazon SQS", aliases = ["SQS"] },
+  { name = "GitHub Actions" },
+  { name = "PostgreSQL", aliases = ["Postgres"] },
+  { name = "pgvector" },
+  { name = "Python" },
+]
+
+[profile]
+full_name = "Ada Example"
+email = "ada@example.com"
+phone = "+1 555 0100"
+location = "Springfield (remote)"
+links = [
+  { label = "GitHub", url = "https://example.com/ada/code" },
+  { label = "LinkedIn", url = "https://example.com/ada/profile" },
+]
+
+[[base_cvs]]
+language = "en"
+path = "base-cv.en.md"
+
+# --- Acme Robotics ---
+
+[[facts]]
+key = "acme-orders-latency"
+kind = "achievement"
+language = "en"
+organization = "Acme Robotics"
+title = "Senior Backend Engineer"
+start_date = "2022-03"
+summary = "Reduced the p95 latency of the orders API from 800 ms to 200 ms"
+context = """
+The API ran one query per order line. Ada replaced them with a single query, added the missing
+indexes and measured the result in production for a month.
+"""
+metrics = [
+  { kind = "duration", value = 800, unit = "millisecond", label = "p95 latency before" },
+  { kind = "duration", value = 200, unit = "millisecond", label = "p95 latency after" },
+]
+technologies = ["Python", "FastAPI", "PostgreSQL"]
+evidence = [
+  { kind = "link", reference = "https://example.com/ada/blog/orders-latency", note = "Write-up" },
+]
+
+  [[facts.variants]]
+  language = "en"
+  angle = "backend"
+  text = """
+  Cut the p95 latency of the orders API from 800 ms to 200 ms by rewriting its PostgreSQL queries
+  and indexes.
+  """
+
+  [[facts.variants]]
+  language = "es"
+  angle = "backend"
+  title = "Ingeniera Backend Senior"
+  text = """
+  Reduje la latencia p95 de la API de pedidos de 800 ms a 200 ms al reescribir sus consultas e
+  índices de PostgreSQL.
+  """
+
+[[facts]]
+key = "acme-event-pipeline"
+kind = "achievement"
+language = "en"
+organization = "Acme Robotics"
+title = "Senior Backend Engineer"
+start_date = "2022-03"
+summary = "Designed the event pipeline that processes 400,000 robot status messages a day"
+context = "Consumers are idempotent, and failed messages go to a dead-letter queue with an alarm."
+metrics = [
+  { kind = "count", value = 400_000, unit = "messages per day", label = "messages processed" },
+]
+technologies = ["Python", "Amazon SQS", "PostgreSQL"]
+
+  [[facts.variants]]
+  language = "en"
+  angle = "backend"
+  text = """
+  Designed an event pipeline on Amazon SQS that processes 400,000 messages a day, with idempotent
+  consumers and dead-letter queues.
+  """
+
+[[facts]]
+key = "acme-support-search"
+kind = "achievement"
+language = "en"
+organization = "Acme Robotics"
+title = "Senior Backend Engineer"
+start_date = "2022-03"
+summary = "Contributed to a retrieval-augmented search over 12,000 support articles"
+context = """
+A team of 3 built it. Ada wrote the indexing job and the hybrid search. A colleague owned the prompts
+and the evaluation.
+"""
+metrics = [
+  { kind = "count", value = 12_000, unit = "articles", label = "support articles indexed" },
+  { kind = "count", value = 3, unit = "people", label = "team size" },
+]
+technologies = ["Python", "pgvector", "PostgreSQL"]
+
+  [[facts.variants]]
+  language = "en"
+  angle = "ai"
+  text = """
+  Contributed the indexing job and the hybrid search of a retrieval-augmented assistant over 12,000
+  support articles, using pgvector.
+  """
+
+[[facts]]
+key = "acme-on-call"
+kind = "responsibility"
+language = "en"
+organization = "Acme Robotics"
+title = "Senior Backend Engineer"
+start_date = "2022-03"
+summary = "Shares the on-call rotation of 6 backend services and writes their incident reviews"
+metrics = [
+  { kind = "count", value = 6, unit = "services", label = "services on call" },
+]
+
+  [[facts.variants]]
+  language = "en"
+  angle = "any"
+  text = "Share the on-call rotation of 6 backend services and write their incident reviews."
+
+# --- Example Logistics ---
+
+[[facts]]
+key = "logistics-ecs-migration"
+kind = "achievement"
+language = "en"
+organization = "Example Logistics"
+title = "Backend Developer"
+start_date = "2019-06"
+end_date = "2022-02"
+summary = "Migrated 9 services from virtual machines to Amazon ECS and lowered hosting costs by 35%"
+context = "The infrastructure was defined in Terraform, and each service moved without downtime."
+metrics = [
+  { kind = "count", value = 9, unit = "services", label = "services migrated" },
+  { kind = "percentage", value = 35, label = "hosting cost reduction" },
+]
+technologies = ["Amazon Web Services", "Amazon ECS", "Terraform", "Docker"]
+
+  [[facts.variants]]
+  language = "en"
+  angle = "cloud"
+  text = """
+  Migrated 9 services from virtual machines to Amazon ECS with Terraform, lowering hosting costs by
+  35%.
+  """
+
+[[facts]]
+key = "logistics-ci"
+kind = "achievement"
+language = "en"
+organization = "Example Logistics"
+title = "Backend Developer"
+start_date = "2019-06"
+end_date = "2022-02"
+summary = "Reduced the CI time of the main repository from 25 to 8 minutes"
+context = "Split the test suite into parallel jobs and cached the dependencies."
+metrics = [
+  { kind = "duration", value = 25, unit = "minute", label = "CI time before" },
+  { kind = "duration", value = 8, unit = "minute", label = "CI time after" },
+]
+technologies = ["GitHub Actions", "Docker"]
+
+  [[facts.variants]]
+  language = "en"
+  angle = "any"
+  text = "Reduced CI time from 25 to 8 minutes with parallel jobs and dependency caching."
+
+[[facts]]
+key = "logistics-carrier-integrations"
+kind = "responsibility"
+language = "en"
+organization = "Example Logistics"
+title = "Backend Developer"
+start_date = "2019-06"
+end_date = "2022-02"
+summary = "Maintained the REST integrations with 5 shipping carriers"
+metrics = [
+  { kind = "count", value = 5, unit = "carriers", label = "carriers integrated" },
+]
+technologies = ["Python", "Django"]
+
+  [[facts.variants]]
+  language = "en"
+  angle = "backend"
+  text = "Maintained the REST integrations with 5 shipping carriers in Python and Django."
+
+# --- Education, certifications, courses and languages ---
+
+[[facts]]
+key = "degree-computer-science"
+kind = "education"
+language = "en"
+organization = "Example State University"
+title = "BSc in Computer Science"
+start_date = 2015
+end_date = 2019
+summary = "BSc in Computer Science"
+
+  [[facts.variants]]
+  language = "en"
+  angle = "any"
+  text = "BSc in Computer Science, Example State University"
+
+[[facts]]
+key = "cert-cloud-architect"
+kind = "certification"
+language = "en"
+organization = "Example Cloud Institute"
+title = "Example Certified Cloud Architect"
+end_date = "2024-05"
+expires_on = "2027-05"
+summary = "Example Certified Cloud Architect"
+evidence = [
+  { kind = "document", reference = "Certificate ECA-0000" },
+]
+
+  [[facts.variants]]
+  language = "en"
+  angle = "any"
+  text = "Example Certified Cloud Architect, Example Cloud Institute"
+
+[[facts]]
+key = "course-llm-applications"
+kind = "course"
+language = "en"
+organization = "Example Academy"
+title = "Building LLM Applications"
+end_date = 2025
+summary = "Course on retrieval, tool use and evaluation of LLM applications"
+technologies = ["LangGraph"]
+
+  [[facts.variants]]
+  language = "en"
+  angle = "ai"
+  text = "Building LLM Applications, Example Academy: retrieval, tool use and evaluation"
+
+[[facts]]
+key = "language-english"
+kind = "spoken_language"
+language = "en"
+title = "English"
+summary = "Professional working proficiency"
+
+  [[facts.variants]]
+  language = "en"
+  angle = "any"
+  text = "English: professional working proficiency"
+
+[[facts]]
+key = "language-spanish"
+kind = "spoken_language"
+language = "en"
+title = "Spanish"
+summary = "Native speaker"
+
+  [[facts.variants]]
+  language = "en"
+  angle = "any"
+  text = "Spanish: native"

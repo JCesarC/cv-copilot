@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Draft 0.3 |
+| Status | Draft 0.4 |
 | Maintainer | JCesarC |
 | Last updated | 2026-12-22 |
 | Repository | `cv-copilot` |
@@ -71,6 +71,8 @@ Rules the schema has to support:
 - **Evidence** entries have a kind (link, repository, document) and a reference, which is a URL unless the kind is document.
 - **`profile` is not a source of claims.** The template prints it as the CV header. It produces no `cv_lines`, so rule 1 in section 7 does not apply to it.
 - **Verification.** `verified_at` is null until the maintainer confirms the fact, whatever its `source`. Retrieval ignores unverified facts.
+- **Editing ends an approval.** A variant is approved as one text for one fact. When the text or the fact changes, `approved_at` goes back to null. New evidence is the exception, because it says nothing new. Embeddings of edited text are cleared.
+- **One vocabulary of technologies.** Every name and alias belongs to a single technology, so rule 3 in section 7 has one answer for each term.
 - **Language.** `facts.language` is the language the fact was recorded in and selects its text search configuration. `fact_variants.title` holds the localized title when it differs from the recorded one. Each language has at most one active base CV.
 - **Coverage.** Each requirement has exactly one `coverage` row. Its supporting facts, if any, are in `coverage_facts`.
 - **Dropped lines** are stored with status `dropped`, no position, and the rule and reason in `rejection`. They are never rendered.
@@ -115,8 +117,11 @@ Rules 2 to 4 also run when a variant is submitted for approval, so an unsupporte
 
 ## 8. Interfaces
 
-- **CLI (M0):** `copilot ingest-facts`, `copilot approve-variant <variant_id>`, `copilot analyze <posting>`, `copilot generate <posting> --template backend --lang en`, `copilot approve <cv_id>`, `copilot log-application`.
-  - `ingest-facts` shows the parsed records and marks them as verified only after the maintainer confirms. Running it again adds new records and does not duplicate existing ones, so it is also the way to add a course or certificate in M0.
+- **CLI (M0):** `copilot ingest-facts <file>`, `copilot approve-variant <variant_id>`, `copilot analyze <posting>`, `copilot generate <posting> --template backend --lang en`, `copilot approve <cv_id>`, `copilot log-application`.
+  - `ingest-facts` reads a hand-written TOML file with the contact details, the paths of the base CVs (Markdown), the facts and their variants. `data/sample/profile.toml` documents the format. The maintainer's own file goes in `private/`.
+  - It shows what is new or changed and saves it, as verified, only after the maintainer confirms. If the answer is no, nothing is saved.
+  - Each fact has a `key` that never changes, and its ID is derived from it. Running the import again therefore updates edited facts and does not duplicate the rest. The same fact under another key is rejected.
+  - Facts that are not in the file are left alone, so a small file is the way to add a course or certificate in M0. A variant that is removed from its fact stays stored, because CV lines may cite it, but loses its approval.
   - `--lang` defaults to `en`.
   - `log-application` is a basic record: posting, approved CV version, date, channel, status and notes.
 - **MCP server (M1):** tools `search_facts`, `analyze_posting`, `coverage_report`, `generate_cv`, `validate_cv`, `record_application`, `add_credential` and `gap_radar`. The server does not trust the model: every tool validates its inputs and outputs server-side.
@@ -161,6 +166,7 @@ cv-copilot/
   src/copilot/
     cli.py
     domain.py       # types shared by every module; no database or model access
+    facts/          # profile file, import and variant approval
     mcp/            # MCP server and tools
     pipeline/       # LangGraph graph and nodes
     retrieval/      # full-text search, pgvector and RRF
@@ -201,7 +207,7 @@ cv-copilot/
 - **Perception:** "AI CV" tools feed application spam. Mitigated by the no-invention rule, human approval and the absence of any bulk mode.
 - **Judge reliability:** an LLM judge can miss subtle changes in meaning. Deterministic checks run first, human approval runs last, and the judge is calibrated against human labels.
 - **ATS readability:** template design can break text extraction. Every template is tested for extractable text.
-- **Open questions:** the demo database option; how a base CV file becomes structured facts (a hand-written file or model-assisted extraction, which would need the contact details removed first); cover letters and recruiter messages (post-MVP).
+- **Open questions:** the demo database option; whether a model should draft the profile file from a base CV, which would need the contact details removed first (in M0 the maintainer writes it by hand); cover letters and recruiter messages (post-MVP).
 
 ## 17. Demo plan
 

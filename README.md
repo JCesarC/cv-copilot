@@ -6,7 +6,7 @@ is invented.
 
 The design, validation rules and milestones are in [docs/spec.md](docs/spec.md).
 
-**Status:** M0 in progress. The database schema exists. The CLI commands are declared, but they are
+**Status:** M0 in progress. Facts can be imported. The other CLI commands are declared, but they are
 not implemented yet.
 
 ## Development
@@ -20,6 +20,15 @@ docker compose up --detach --wait db
 uv run --env-file .env alembic upgrade head
 uv run copilot --help
 ```
+
+Import the fictional profile. The command shows every record and saves nothing until you confirm:
+
+```sh
+uv run --env-file .env copilot ingest-facts data/sample/profile.toml
+```
+
+[data/sample/profile.toml](data/sample/profile.toml) documents the format. Import a file again after
+editing it: edited facts are updated, and the rest are not duplicated.
 
 Run the same checks as CI:
 
@@ -48,4 +57,5 @@ test compares the migrated schema with the models and fails if they differ.
 ## Personal data
 
 Real personal data stays out of this repository: it belongs in the git-ignored `private/` folder and
-in the local database. Demos, tests and evals use a fictional profile.
+in the local database. To use your own, write `private/profile.toml` in the same format, with your
+base CV in Markdown next to it. Demos, tests and evals use the fictional profile in `data/sample/`.
