@@ -1,0 +1,80 @@
+"""The fictional profile in memory, as if it had been imported and every variant approved."""
+
+from dataclasses import dataclass
+from datetime import UTC, date, datetime
+from uuid import NAMESPACE_URL, UUID, uuid5
+
+from copilot.domain import (
+    Fact,
+    FactSource,
+    FactVariant,
+    Language,
+    PostingRequirement,
+    Technology,
+)
+from copilot.facts.profile_file import load_profile_file
+from copilot.facts.technologies import TechnologyCatalog
+from copilot.pipeline.graph import TailoringInput
+from copilot.render import Template
+from evals.posting_analysis import ROOT, Case
+
+PROFILE = ROOT / "data" / "sample" / "profile.toml"
+NOW = datetime(2026, 1, 15, tzinfo=UTC)
+
+
+@dataclass(frozen=True)
+class SampleProfile:
+    facts: dict[str, Fact]
+    """By key."""
+    variants: tuple[FactVariant, ...]
+    technologies: tuple[Technology, ...]
+
+    def key(self, fact_id: UUID) -> str:
+        return next(key for key, fact in self.facts.items() if fact.id == fact_id)
+
+
+def load_sample_profile() -> SampleProfile:
+    file = load_profile_file(PROFILE)
+    catalog = TechnologyCatalog([], file.technologies)
+    facts, variants = {}, []
+    for entry in file.facts:
+        stated = entry.to_fact([catalog.resolve(name) for name in entry.technologies])
+        # By attributes, so that values that were already checked are not serialized and read again.
+        values = {name: getattr(stated, name) for name in type(stated).model_fields}
+        facts[entry.key] = Fact(id=entry.id, source=FactSource.IMPORT, verified_at=NOW, **values)
+        for variant in entry.variants:
+            variants.append(
+                FactVariant(
+                    id=entry.variant_id(variant),
+                    fact_id=entry.id,
+                    approved_at=NOW,
+                    **variant.model_dump(),
+                )
+            )
+    return SampleProfile(facts, tuple(variants), tuple(catalog.changes()))
+
+
+def tailoring_input(
+    case: Case, profile: SampleProfile, *, language: Language = Language.EN
+) -> TailoringInput:
+    """What `generate` gives to the graph, without a database.
+
+    The search is replaced by offering every fact for every requirement, which 12 facts allow.
+    """
+    requirements = tuple(
+        PostingRequirement(
+            id=uuid5(NAMESPACE_URL, f"{case.posting}/{number}"), **requirement.model_dump()
+        )
+        for number, requirement in enumerate(case.requirements)
+    )
+    everything = {fact.id: 0.0 for fact in profile.facts.values()}
+    return TailoringInput(
+        requirements=requirements,
+        candidates={requirement.id: everything for requirement in requirements},
+        facts=tuple(profile.facts.values()),
+        variants=profile.variants,
+        technologies=profile.technologies,
+        language=language,
+        template=Template.BACKEND,
+        today=date(2026, 1, 15),
+    )
