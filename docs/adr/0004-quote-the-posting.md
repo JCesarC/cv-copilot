@@ -1,4 +1,4 @@
-# ADR 0003: Requirements are excerpts of the posting, not summaries
+# ADR 0004: Requirements are excerpts of the posting, not summaries
 
 - **Status:** Accepted when the pull request that adds it is merged
 - **Date:** 2026-12-23

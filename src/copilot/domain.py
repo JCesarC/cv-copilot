@@ -78,6 +78,17 @@ class CVStatus(StrEnum):
     SENT = "sent"
 
 
+class Section(StrEnum):
+    """Sections of a CV, in the order they are printed (docs/spec.md, section 6)."""
+
+    SUMMARY = "summary"
+    SKILLS = "skills"
+    EXPERIENCE = "experience"
+    EDUCATION = "education"
+    CREDENTIALS = "credentials"  # certifications and courses
+    LANGUAGES = "languages"
+
+
 class LineStatus(StrEnum):
     ACCEPTED = "accepted"
     DROPPED = "dropped"
@@ -187,6 +198,16 @@ class ProfileLink(DomainModel):
     url: HttpUrl
 
 
+class Contact(DomainModel):
+    """The header of a CV: one row of `profile`. It must never be part of a prompt."""
+
+    full_name: NonEmptyStr
+    email: NonEmptyStr
+    phone: NonEmptyStr | None = None
+    location: NonEmptyStr | None = None
+    links: tuple[ProfileLink, ...] = ()
+
+
 class Technology(DomainModel):
     name: NonEmptyStr
     aliases: tuple[NonEmptyStr, ...] = ()
@@ -294,6 +315,7 @@ class DraftLine(DomainModel):
     """
 
     section: NonEmptyStr
+    """A `Section` when the line goes in a CV. Checking a variant uses other values."""
     text: NonEmptyStr
     fact_ids: tuple[UUID, ...]
     variant_ids: tuple[UUID, ...] = ()

@@ -101,7 +101,14 @@ flowchart TD
 - Drafting uses approved variants verbatim whenever possible. Constrained rewrites can only shorten or reorder; they never add information.
 - **Language:** CVs are in English by default. Spanish is generated only when the maintainer asks for it with `--lang es`. The pipeline never translates: a line can only come from variants approved in the language of the CV. Facts without one are left out and listed in the result, so the maintainer can write and approve the missing variant.
 - **Base CV:** the diff uses the active base CV in the same language. If there is none, every line is shown as new.
-- **Analysis:** the title, the company and every requirement are excerpts of the posting, in its language. Code discards whatever the posting does not say, and the maintainer sees what was discarded. A list item is one requirement even if it names several things: coverage can mark it as partial. See [ADR 0003](adr/0003-quote-the-posting.md).
+- **Analysis:** the title, the company and every requirement are excerpts of the posting, in its language. Code discards whatever the posting does not say, and the maintainer sees what was discarded. A list item is one requirement even if it names several things: coverage can mark it as partial. See [ADR 0004](adr/0004-quote-the-posting.md).
+- **Rendering:** a line carries only its own text. The section heading, job title, organization and dates around it are printed from the facts the line cites, so no model writes them.
+  - `cv_lines.section` is one of `summary`, `skills`, `experience`, `education`, `credentials` (certifications and courses) and `languages`. They are printed in that order. Education, credentials and languages only take facts of their own kinds, and experience only takes work.
+  - Lines of the same job are grouped, with the current or latest job first. Different dates or titles are different jobs. A line that cites two jobs, or an unverified fact, stops the rendering.
+  - Dates show months at most and follow `date_precision`. Work, education and courses without an end date read "Present" or "In progress", and a certification always shows its expiry date if it has one. Lines and variants should not repeat these dates.
+  - The Markdown uses the layout of the base CV, so that the diff compares content.
+  - A PDF is only produced if a parser can recover its text: a character that the font cannot draw is an error.
+  - Contact details are a separate input of the renderer. The rendered Markdown and PDF contain them, so neither is ever part of a prompt.
 - **Posting ingestion:** pasted text only in M0. M1 adds URLs from Greenhouse, Lever and Ashby through their public job board APIs. No LinkedIn scraping.
 
 ## 7. Validation rules (non-negotiable)
@@ -185,10 +192,9 @@ cv-copilot/
     pipeline/       # posting analysis, LangGraph graph and nodes
     retrieval/      # full-text search, pgvector and RRF
     validation/     # deterministic validators and LLM judge
-    render/         # Typst rendering
+    render/         # Markdown and PDF, with one Typst template per role
     db/             # SQLAlchemy models and Alembic migrations
     api/            # FastAPI (M3)
-  templates/        # Typst CV templates per role
   data/sample/      # fictional profile, base CV and postings
   private/          # real data and base CVs (git-ignored)
   evals/            # runner, scoring and expected results

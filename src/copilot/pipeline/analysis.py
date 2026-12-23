@@ -1,7 +1,7 @@
 """Extract what a job posting asks for (docs/spec.md, section 6).
 
 The model copies excerpts and never writes its own summary, so code can check that the posting
-really says everything that the analysis claims. See docs/adr/0003-quote-the-posting.md.
+really says everything that the analysis claims. See docs/adr/0004-quote-the-posting.md.
 """
 
 import re
