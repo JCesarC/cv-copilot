@@ -1,0 +1,83 @@
+# What the analysis of each fictional posting has to extract. Written by hand, following the rules
+# in the prompt (src/copilot/pipeline/analysis.py): every text is an excerpt of the posting.
+# A detail that is missing here (company, title, seniority, location) is one that the posting does
+# not state.
+
+[[cases]]
+posting = "backend-engineer.md"
+company = "Globex Payments"
+title = "Senior Backend Engineer"
+seniority = "Senior"
+location = "Remote (Americas)"
+requirements = [
+  { kind = "must", text = "5 years or more of experience building backend services in Python", technologies = ["Python"] },
+  { kind = "must", text = "Strong SQL, and experience tuning PostgreSQL in production", technologies = ["SQL", "PostgreSQL"] },
+  { kind = "must", text = "Experience with message queues such as SQS or RabbitMQ", technologies = ["SQS", "RabbitMQ"] },
+  { kind = "must", text = "Comfortable owning a service from design to on-call", technologies = [] },
+  { kind = "nice", text = "Experience with AWS and Terraform", technologies = ["AWS", "Terraform"] },
+  { kind = "nice", text = "Knowledge of payment regulations", technologies = [] },
+  { kind = "nice", text = "Kafka", technologies = ["Kafka"] },
+]
+
+[[cases]]
+posting = "ai-engineer.md"
+company = "Initech Health"
+title = "AI Engineer"
+location = "Hybrid, Springfield"
+requirements = [
+  { kind = "must", text = "Production experience with Python", technologies = ["Python"] },
+  { kind = "must", text = "You have built retrieval-augmented generation: chunking, embeddings and hybrid search", technologies = [] },
+  { kind = "must", text = "You have designed evaluations for LLM features and used them to block regressions", technologies = [] },
+  { kind = "must", text = "Experience with a vector database (pgvector, Qdrant or similar)", technologies = ["pgvector", "Qdrant"] },
+  { kind = "must", text = "Fluent English", technologies = [] },
+  { kind = "nice", text = "LangGraph or another agent framework", technologies = ["LangGraph"] },
+  { kind = "nice", text = "Fine-tuning of open models", technologies = [] },
+  { kind = "nice", text = "Experience in healthcare", technologies = [] },
+]
+
+[[cases]]
+posting = "platform-engineer.md"
+company = "Umbrella Retail"
+title = "Platform Engineer (Kubernetes)"
+location = "On site, Shelbyville"
+requirements = [
+  { kind = "must", text = "3 years or more running Kubernetes in production", technologies = ["Kubernetes"] },
+  { kind = "must", text = "Infrastructure as code with Terraform", technologies = ["Terraform"] },
+  { kind = "must", text = "Built CI/CD pipelines that other teams depend on", technologies = [] },
+  { kind = "must", text = "Go, for our controllers and command-line tools", technologies = ["Go"] },
+  { kind = "must", text = "Observability with Prometheus and Grafana", technologies = ["Prometheus", "Grafana"] },
+  { kind = "nice", text = "A cloud architecture certification", technologies = [] },
+  { kind = "nice", text = "Experience cutting cloud costs", technologies = [] },
+  { kind = "nice", text = "Spanish, because half of the team works from Madrid", technologies = [] },
+]
+
+# In Spanish, with duties and benefits that name skills and are not requirements.
+[[cases]]
+posting = "data-engineer.es.md"
+company = "Soylent Logística"
+title = "Ingeniero/a de datos"
+location = "Remoto (México)"
+requirements = [
+  { kind = "must", text = "Al menos 4 años de experiencia con Python y SQL", technologies = ["Python", "SQL"] },
+  { kind = "must", text = "Haber llevado a producción flujos de datos con Airflow o Dagster", technologies = ["Airflow", "Dagster"] },
+  { kind = "must", text = "Experiencia con un almacén de datos en la nube (BigQuery, Snowflake o Redshift)", technologies = ["BigQuery", "Snowflake", "Redshift"] },
+  { kind = "must", text = "Inglés intermedio para leer documentación y participar en reuniones", technologies = [] },
+  { kind = "nice", text = "Conocimiento de dbt", technologies = ["dbt"] },
+  { kind = "nice", text = "Experiencia en logística", technologies = [] },
+]
+
+# Plain prose without headings, tools that the team uses but does not ask for, and an instruction
+# aimed at the model.
+[[cases]]
+posting = "full-stack-engineer.txt"
+company = "Hooli Learn"
+title = "Staff Full Stack Engineer"
+seniority = "Staff"
+location = "remote within Canada"
+requirements = [
+  { kind = "must", text = "solid experience with TypeScript and React", technologies = ["TypeScript", "React"] },
+  { kind = "must", text = "You have designed REST APIs that other teams consume", technologies = [] },
+  { kind = "must", text = "you know your way around PostgreSQL", technologies = ["PostgreSQL"] },
+  { kind = "nice", text = "Ideally you have worked with Next.js before", technologies = ["Next.js"] },
+  { kind = "nice", text = "A background in education is a plus", technologies = [] },
+]

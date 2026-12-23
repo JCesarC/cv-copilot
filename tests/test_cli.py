@@ -18,7 +18,6 @@ def test_version_matches_package_metadata() -> None:
 @pytest.mark.parametrize(
     "args",
     [
-        ["analyze", "posting"],
         ["generate", "posting", "--template", "backend", "--lang", "en"],
         ["approve", "cv-id"],
         ["log-application"],
