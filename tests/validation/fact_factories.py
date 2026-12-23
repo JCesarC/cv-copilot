@@ -33,8 +33,10 @@ def percentage(value: str) -> Metric:
     return Metric.model_validate({"kind": "percentage", "value": value, "label": "test metric"})
 
 
-def count(value: str) -> Metric:
-    return Metric.model_validate({"kind": "count", "value": value, "label": "test metric"})
+def count(value: str, unit: str | None = None) -> Metric:
+    return Metric.model_validate(
+        {"kind": "count", "value": value, "unit": unit, "label": "test metric"}
+    )
 
 
 def amount(value: str, currency: str) -> Metric:

@@ -1,23 +1,15 @@
-"""Rule 1, and how the rules work together.
-
-`check_numbers` is an exercise with tests of its own, so here it is replaced by a stub.
-"""
+"""Rule 1, and how the rules work together."""
 
 from datetime import UTC, date, datetime
 from uuid import uuid4
 
 import pytest
-from fact_factories import make_fact, make_line
+from fact_factories import make_fact, make_line, percentage
 
 from copilot.domain import DraftLine, FactVariant, FactVariantInput, LineRule, Rejection, Technology
-from copilot.validation import check_variant, lines, validate_line
+from copilot.validation import check_variant, validate_line
 
 KAFKA = Technology(name="Kafka")
-
-
-@pytest.fixture(autouse=True)
-def numbers_pass(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(lines, "check_numbers", lambda line, facts: None)
 
 
 def rules(rejections: tuple[Rejection, ...]) -> list[LineRule]:
@@ -50,20 +42,23 @@ def test_one_valid_fact_does_not_cover_for_a_bad_one() -> None:
 
 def test_every_broken_rule_is_reported() -> None:
     fact = make_fact()
-    line = make_line("Rebuilt the billing service with kafka in 2021", fact)
+    line = make_line("Rebuilt the billing service with kafka in 2021, 40% faster", fact)
 
     rejections = validate_line(line, [fact], known_technologies=[KAFKA])
 
-    assert rules(rejections) == ["technologies", "identity"]
+    assert rules(rejections) == ["numbers", "technologies", "identity"]
 
 
 def test_fact_that_is_not_cited_does_not_support_the_line() -> None:
-    cited, other = make_fact(), make_fact(organization="Globex", technologies=(KAFKA,))
-    line = make_line("Rebuilt the billing service with Kafka at Globex", cited)
+    cited, other = (
+        make_fact(),
+        make_fact(organization="Globex", technologies=(KAFKA,), metrics=(percentage("40"),)),
+    )
+    line = make_line("Rebuilt billing with Kafka at Globex, 40% faster", cited)
 
     rejections = validate_line(line, [cited, other], known_technologies=[KAFKA])
 
-    assert rules(rejections) == ["technologies", "identity"]
+    assert rules(rejections) == ["numbers", "technologies", "identity"]
 
 
 @pytest.mark.parametrize("approved", [True, False])
@@ -97,10 +92,13 @@ def test_variant_is_checked_before_approval() -> None:
             "text": "Reconstruí el servicio de cobros en Acme Robotics",
         }
     )
-    bad = good.model_copy(update={"text": "Reconstruí el servicio de cobros con kafka en 2020"})
+    bad = good.model_copy(
+        update={"text": "Reconstruí los cobros con kafka en 2020, 40 % más rápido"}
+    )
 
     assert check_variant(good, fact, known_technologies=[KAFKA]) == ()
     assert rules(check_variant(bad, fact, known_technologies=[KAFKA])) == [
+        "numbers",
         "technologies",
         "identity",
     ]
