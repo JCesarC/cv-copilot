@@ -77,7 +77,7 @@ Rules the schema has to support:
 - **Coverage.** Each requirement has exactly one `coverage` row. Its supporting facts, if any, are in `coverage_facts`.
 - **Dropped lines** are stored with status `dropped`, no position, and the rule and reason in `rejection`. They are never rendered.
 
-Retrieval is hybrid: PostgreSQL full-text search and pgvector cosine similarity, merged with reciprocal rank fusion (RRF); see [ADR 0002](adr/0002-hybrid-search-with-rrf.md). Embeddings are computed locally; see [ADR 0001](adr/0001-local-embeddings.md).
+Retrieval is hybrid: PostgreSQL full-text search and pgvector cosine similarity, merged with reciprocal rank fusion (RRF); see [ADR 0003](adr/0003-hybrid-search-with-rrf.md). Embeddings are computed locally; see [ADR 0001](adr/0001-local-embeddings.md).
 
 - The word search covers the title, organization, summary and context of a fact, plus the names and aliases of its technologies. The vector search uses the closest of the fact and its approved variants.
 - Embeddings that are missing, because a row is new or was edited, are computed at the start of a search. Importing facts does not need the embedding model.

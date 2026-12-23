@@ -1,4 +1,4 @@
-# ADR 0002: Hybrid search inside PostgreSQL, merged with RRF
+# ADR 0003: Hybrid search inside PostgreSQL, merged with RRF
 
 - **Status:** Accepted when the pull request that adds it is merged
 - **Date:** 2026-12-23
