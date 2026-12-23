@@ -267,6 +267,26 @@ class FactVariant(FactVariantInput):
     approved_at: datetime | None
 
 
+class Requirement(DomainModel):
+    """Something that a posting asks the candidate to have."""
+
+    kind: RequirementKind
+    text: NonEmptyStr
+    """Copied from the posting, in its language."""
+    technologies: tuple[NonEmptyStr, ...]
+    """Technologies that `text` names, spelled as the posting does."""
+
+
+class PostingAnalysis(DomainModel):
+    """What a posting says. Every value is copied from it, or null if it does not say it."""
+
+    company: NonEmptyStr | None
+    title: NonEmptyStr | None
+    seniority: NonEmptyStr | None
+    location: NonEmptyStr | None
+    requirements: tuple[Requirement, ...]
+
+
 class DraftLine(DomainModel):
     """One CV line and what it claims to be based on.
 
