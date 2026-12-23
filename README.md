@@ -7,7 +7,8 @@ is invented.
 The design, validation rules and milestones are in [docs/spec.md](docs/spec.md).
 
 **Status:** M0 in progress. Facts can be imported, their variants approved, and the requirements of a
-posting extracted. The other CLI commands are declared, but they are not implemented yet.
+posting extracted. The search over facts is a module that `generate` will use. The other CLI commands
+are declared, but they are not implemented yet.
 
 ## Development
 
@@ -59,6 +60,16 @@ uv run --env-file .env pytest
 
 Without `COPILOT_DATABASE_URL`, `uv run pytest` skips the integration tests. With it, they create and
 drop their own temporary databases and never touch the data in the configured one.
+
+Tests replace the embedding model, so they need no download. To check the search with the real one,
+which downloads 1.1 GB the first time and works offline afterwards:
+
+```sh
+COPILOT_MODEL_TESTS=1 uv run --env-file .env pytest -m model
+```
+
+The model is kept in `~/.cache/cv-copilot/models`. Set `FASTEMBED_CACHE_PATH` to use another folder.
+On macOS it needs Apple silicon and macOS 14 or later.
 
 Run the evals, which compare the analysis of the fictional postings with the expected one. They call
 the real model and cost a few cents:
