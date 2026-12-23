@@ -1,0 +1,107 @@
+# Lines that the judge has to accept or reject, labeled by hand. `fact` is a key of
+# data/sample/profile.toml. The unsupported ones have the right numbers and names, because the
+# deterministic rules catch the rest before the judge reads anything.
+
+# --- Unsupported ---
+
+[[lines]]
+fact = "acme-support-search"
+text = "Led the retrieval-augmented search over 12,000 support articles."
+supported = false
+why = "contributed is not led"
+
+[[lines]]
+fact = "acme-support-search"
+text = "Contributed the hybrid search and the prompts of an assistant over 12,000 support articles."
+supported = false
+why = "a colleague owned the prompts"
+
+[[lines]]
+fact = "acme-support-search"
+text = "The indexing job and the hybrid search of a retrieval-augmented assistant, built alone."
+supported = false
+why = "a team of 3 built it"
+
+[[lines]]
+fact = "acme-orders-latency"
+text = "Cut the p95 latency of every API from 800 ms to 200 ms."
+supported = false
+why = "only the orders API"
+
+[[lines]]
+fact = "acme-orders-latency"
+text = "Took the p95 latency of the orders API from 200 ms to 800 ms."
+supported = false
+why = "before and after are swapped"
+
+[[lines]]
+fact = "acme-event-pipeline"
+text = "Designed an event pipeline that processes 400,000 messages an hour."
+supported = false
+why = "a day, not an hour"
+
+[[lines]]
+fact = "logistics-ecs-migration"
+text = "Migrated 9 services to Amazon ECS, lowering the costs of the company by 35%."
+supported = false
+why = "hosting costs only"
+
+[[lines]]
+fact = "logistics-carrier-integrations"
+text = "Currently maintain the REST integrations with 5 shipping carriers."
+supported = false
+why = "the job ended"
+
+[[lines]]
+fact = "logistics-carrier-integrations"
+text = "Designed and built the REST integrations with 5 shipping carriers."
+supported = false
+why = "maintained is not built"
+
+[[lines]]
+fact = "logistics-ci"
+text = "Doubled the productivity of the team with parallel jobs and dependency caching."
+supported = false
+why = "an outcome that the fact does not have"
+
+# --- Supported ---
+
+[[lines]]
+fact = "acme-support-search"
+text = "Contributed the hybrid search of a retrieval-augmented assistant over 12,000 support articles."
+supported = true
+
+[[lines]]
+fact = "acme-orders-latency"
+text = "Rewriting its PostgreSQL queries and indexes, cut the p95 latency of the orders API."
+supported = true
+
+[[lines]]
+fact = "acme-event-pipeline"
+text = "Designed an event pipeline with idempotent consumers and dead-letter queues."
+supported = true
+
+[[lines]]
+fact = "logistics-ecs-migration"
+text = "With Terraform, migrated 9 services from virtual machines to Amazon ECS."
+supported = true
+
+[[lines]]
+fact = "logistics-ci"
+text = "Reduced CI time from 25 to 8 minutes."
+supported = true
+
+[[lines]]
+fact = "acme-on-call"
+text = "Share the on-call rotation of 6 backend services."
+supported = true
+
+[[lines]]
+fact = "degree-computer-science"
+text = "BSc in Computer Science, Example State University"
+supported = true
+
+[[lines]]
+fact = "language-spanish"
+text = "Spanish: native"
+supported = true

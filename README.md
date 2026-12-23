@@ -6,9 +6,9 @@ is invented.
 
 The design, validation rules and milestones are in [docs/spec.md](docs/spec.md).
 
-**Status:** M0 in progress. Facts can be imported, their variants approved, and the requirements of a
-posting extracted. The search over facts is a module that `generate` will use. The other CLI commands
-are declared, but they are not implemented yet.
+**Status:** M0 in progress. Facts can be imported, their variants approved, and a posting turned into
+a CV draft in PDF and Markdown. `approve` and `log-application` are declared, but they are not
+implemented yet.
 
 ## Development
 
@@ -49,6 +49,23 @@ pbpaste | uv run --env-file .env copilot analyze -
 It stores the posting with its requirements and shows its ID. Every requirement is an excerpt of the
 posting; anything the posting does not say is discarded and listed.
 
+Generate a CV for that posting, from its ID or from the file:
+
+```sh
+uv run --env-file .env copilot generate data/sample/postings/backend-engineer.md
+```
+
+It needs approved variants in the language of the CV (`--lang`, English by default). The first run
+downloads the embedding model (1.1 GB). The result shows:
+
+- how well the facts cover each requirement,
+- the lines that differ from the text you approved,
+- the lines that were dropped, and why,
+- the facts that have no approved variant in that language.
+
+The PDF and the Markdown go to `private/cvs`, which Git ignores. They contain your contact details, so
+if you choose another folder with `--output`, keep it out of the repository.
+
 Run the same checks as CI:
 
 ```sh
@@ -71,8 +88,9 @@ COPILOT_MODEL_TESTS=1 uv run --env-file .env pytest -m model
 The model is kept in `~/.cache/cv-copilot/models`. Set `FASTEMBED_CACHE_PATH` to use another folder.
 On macOS it needs Apple silicon and macOS 14 or later.
 
-Run the evals, which compare the analysis of the fictional postings with the expected one. They call
-the real model and cost a few cents:
+Run the evals. They compare the analysis of the fictional postings with the expected one, measure the
+judge against hand-labeled lines, and run the pipeline on one posting. They call the real model and
+cost well under a dollar:
 
 ```sh
 uv run --env-file .env python -m evals

@@ -9,6 +9,7 @@ from copilot.domain import (
     FactInput,
     FactVariant,
     FactVariantInput,
+    Language,
     LineRule,
     Rejection,
     Technology,
@@ -16,6 +17,24 @@ from copilot.domain import (
 from copilot.validation.identity import LocalizedTitle, check_identity
 from copilot.validation.numbers import check_numbers
 from copilot.validation.technologies import check_technologies
+from copilot.validation.variants import check_variants
+
+
+def validate_cv_line(
+    line: DraftLine,
+    facts: Sequence[Fact],
+    *,
+    known_technologies: Iterable[Technology],
+    variants: Sequence[FactVariant],
+    language: Language,
+) -> tuple[Rejection, ...]:
+    """Apply every deterministic rule to a line of a CV in `language`: rules 1 to 4, and 7."""
+    cited = [variant for variant in variants if variant.id in line.variant_ids]
+    rejections = validate_line(line, facts, known_technologies=known_technologies, variants=cited)
+    if any(rejection.rule is LineRule.FACT_REFERENCE for rejection in rejections):
+        return rejections  # Without its facts, their variants say nothing either.
+    unapproved = check_variants(line, facts, variants, language=language)
+    return (*rejections, unapproved) if unapproved else rejections
 
 
 def validate_line(

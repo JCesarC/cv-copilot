@@ -1,0 +1,80 @@
+import json
+from typing import Any
+
+from anthropic_stub import StubServer
+
+from copilot.domain import DraftLine, LineRule, Section
+from copilot.validation import judge_lines
+from evals.sample import load_sample_profile
+
+PROFILE = load_sample_profile()
+SEARCH = PROFILE.facts["acme-support-search"]
+LATENCY = PROFILE.facts["acme-orders-latency"]
+FACTS = tuple(PROFILE.facts.values())
+
+
+def line(text: str, *facts: Any) -> DraftLine:
+    return DraftLine(section=Section.EXPERIENCE, text=text, fact_ids=tuple(f.id for f in facts))
+
+
+LINES = (line("Led the search", SEARCH), line("Cut the latency", LATENCY))
+
+
+def verdict(reference: str, *, supported: bool, reason: str = "Because.") -> dict[str, Any]:
+    return {"line": reference, "supported": supported, "reason": reason}
+
+
+def test_each_line_gets_its_own_verdict() -> None:
+    server = StubServer(
+        answer={
+            "verdicts": [
+                verdict("L2", supported=True),
+                verdict("L1", supported=False, reason="'Led', but the fact says contributed."),
+            ]
+        }
+    )
+
+    led, cut = judge_lines(server.client(), LINES, FACTS)
+
+    assert cut is None
+    assert led is not None
+    assert led.rule is LineRule.MEANING
+    assert led.reason == "'Led', but the fact says contributed."
+
+
+def test_a_line_without_one_clear_verdict_is_rejected() -> None:
+    server = StubServer(
+        answer={
+            "verdicts": [
+                verdict("L1", supported=True),
+                verdict("L1", supported=False),
+                verdict("L3", supported=True),
+            ]
+        }
+    )
+
+    results = judge_lines(server.client(), LINES, FACTS)
+
+    assert [r.reason for r in results if r] == ["the judge gave no clear verdict"] * 2
+
+
+def test_the_judge_sees_the_cited_facts_and_no_evidence() -> None:
+    answer = {"verdicts": [verdict("L1", supported=True), verdict("L2", supported=True)]}
+    server = StubServer(answer=answer)
+
+    judge_lines(server.client(), LINES, FACTS)
+
+    content = server.requests[0]["messages"][0]["content"]
+    first, second = json.loads(content)["lines"]
+    assert [fact["summary"] for fact in first["facts"]] == [SEARCH.summary]
+    assert second["facts"][0]["dates"] == "March 2022 – Present"  # noqa: RUF001
+    assert "p95 latency after: 200 millisecond" in second["facts"][0]["metrics"]
+    assert LATENCY.evidence
+    assert "example.com" not in content
+
+
+def test_no_lines_need_no_call() -> None:
+    server = StubServer()
+
+    assert judge_lines(server.client(), (), FACTS) == ()
+    assert server.requests == []

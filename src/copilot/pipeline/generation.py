@@ -1,0 +1,289 @@
+"""Generate the CV for an analyzed posting: load the facts, run the graph, render and store."""
+
+from collections.abc import Iterator, Sequence
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+from uuid import uuid4
+
+from anthropic import Anthropic
+from sqlalchemy import delete, select
+from sqlalchemy.orm import Session, selectinload
+
+from copilot.db import models
+from copilot.domain import (
+    Contact,
+    CoverageStatus,
+    CVStatus,
+    Fact,
+    FactVariant,
+    Language,
+    LineStatus,
+    PostingRequirement,
+    Rejection,
+    Section,
+    Technology,
+)
+from copilot.pipeline.coverage import Candidates
+from copilot.pipeline.graph import LineProgress, TailoringInput, TailoringResult, tailor
+from copilot.pipeline.postings import requirements_in_order
+from copilot.render import Template, build_document, render_markdown, render_pdf
+from copilot.retrieval import Embedder, retrieve_facts
+
+CANDIDATES_PER_REQUIREMENT = 8
+
+
+class GenerationError(Exception):
+    """There is no CV. The message says what the maintainer can do."""
+
+
+@dataclass(frozen=True)
+class GeneratedCV:
+    row: models.CVVersion
+    requirements: tuple[PostingRequirement, ...]
+    result: TailoringResult
+    facts: tuple[Fact, ...]
+    pdf_path: Path
+    markdown_path: Path
+
+
+def generate_cv(
+    session: Session,
+    client: Anthropic,
+    embedder: Embedder,
+    posting: models.Posting,
+    *,
+    language: Language,
+    template: Template,
+    output: Path,
+    now: datetime,
+) -> GeneratedCV:
+    """Write the files and add the rows. The caller commits.
+
+    Nothing is stored for a CV that could not be completed, whatever the reason.
+    """
+    # Everything that can be checked without paying for a model call goes first.
+    contact = _load_contact(session)
+    facts, variants = _load_facts(session, language)
+    requirements = requirements_in_order(posting)
+    if not requirements:
+        raise GenerationError("the posting has no requirements. Analyze it again")
+    try:
+        output.mkdir(parents=True, exist_ok=True)
+    except OSError as error:
+        raise GenerationError(f"cannot write to {output}: {error}") from error
+
+    given = TailoringInput(
+        requirements=tuple(PostingRequirement.model_validate(row) for row in requirements),
+        candidates=_find_candidates(session, embedder, requirements),
+        facts=facts,
+        variants=variants,
+        technologies=tuple(
+            Technology.model_validate(row) for row in session.scalars(select(models.Technology))
+        ),
+        language=language,
+        template=template,
+        today=now.date(),
+    )
+    result = tailor(client, given)
+    if not any(line.plan.section is Section.EXPERIENCE for line in result.accepted):
+        reasons = "\n".join(_describe_dropped(result.dropped))
+        raise GenerationError(f"no line about work experience passed the checks\n{reasons}")
+
+    lines = [line.line for line in result.accepted]
+    document = build_document(lines, facts, language=language, variants=variants)
+    markdown = render_markdown(document, contact)
+    pdf = render_pdf(document, contact, template)
+
+    _store_coverage(session, result, given.candidates)
+    row = _store_cv(
+        session, posting, result, language=language, template=template, markdown=markdown
+    )
+    pdf_path, markdown_path = output / f"{row.id}.pdf", output / f"{row.id}.md"
+    try:
+        pdf_path.write_bytes(pdf)
+        markdown_path.write_text(markdown, encoding="utf-8")
+    except OSError as error:
+        raise GenerationError(f"cannot write the CV: {error}") from error
+    return GeneratedCV(row, given.requirements, result, facts, pdf_path, markdown_path)
+
+
+def _load_contact(session: Session) -> Contact:
+    row = session.scalars(select(models.Profile)).one_or_none()
+    if row is None:
+        raise GenerationError("there are no contact details. Import a profile with ingest-facts")
+    return Contact.model_validate(row)
+
+
+def _load_facts(
+    session: Session, language: Language
+) -> tuple[tuple[Fact, ...], tuple[FactVariant, ...]]:
+    rows = session.scalars(
+        select(models.Fact)
+        .where(models.Fact.verified_at.is_not(None))
+        .options(selectinload(models.Fact.technologies), selectinload(models.Fact.variants))
+        .order_by(models.Fact.id)
+    ).all()
+    facts = tuple(Fact.model_validate(row) for row in rows)
+    if not facts:
+        raise GenerationError("there are no verified facts. Import a profile with ingest-facts")
+    variants = tuple(
+        FactVariant.model_validate(variant)
+        for row in rows
+        for variant in row.variants
+        if variant.approved_at is not None and variant.language is language
+    )
+    if not variants:
+        raise GenerationError(
+            f"there are no approved variants in '{language}'. Approve them with approve-variant"
+        )
+    return facts, variants
+
+
+def _find_candidates(
+    session: Session, embedder: Embedder, requirements: Sequence[models.Requirement]
+) -> Candidates:
+    found = retrieve_facts(session, embedder, requirements, limit=CANDIDATES_PER_REQUIREMENT)
+    return {
+        requirement_id: {result.fact.id: result.score for result in results}
+        for requirement_id, results in found.items()
+    }
+
+
+def _store_cv(
+    session: Session,
+    posting: models.Posting,
+    result: TailoringResult,
+    *,
+    language: Language,
+    template: Template,
+    markdown: str,
+) -> models.CVVersion:
+    base_cv = session.scalars(
+        select(models.BaseCV).where(models.BaseCV.language == language, models.BaseCV.is_active)
+    ).one_or_none()
+    cv_id = uuid4()
+    row = models.CVVersion(
+        id=cv_id,
+        posting_id=posting.id,
+        base_cv_id=base_cv.id if base_cv else None,
+        template=template.value,
+        language=language,
+        markdown=markdown,
+        # Relative to the output folder, which can move. In the demo environment it is an S3 key.
+        pdf_key=f"{cv_id}.pdf",
+        status=CVStatus.DRAFT,
+    )
+    session.add(row)
+    session.flush()
+
+    position = 0
+    for line in result.lines:
+        accepted = line.accepted
+        position += accepted
+        session.add(
+            models.CVLine(
+                cv_version_id=cv_id,
+                section=line.plan.section.value,
+                position=position if accepted else None,
+                text=line.text,
+                fact_ids=list(line.plan.fact_ids),
+                variant_ids=list(line.plan.variant_ids),
+                status=LineStatus.ACCEPTED if accepted else LineStatus.DROPPED,
+                attempts=line.attempts,
+                rejection=None if accepted else _last_rejection(line),
+            )
+        )
+    session.flush()
+    return row
+
+
+def _store_coverage(session: Session, result: TailoringResult, candidates: Candidates) -> None:
+    """Replace the coverage of the posting: the facts may have changed since the last time."""
+    ids = [item.requirement_id for item in result.coverage]
+    session.execute(delete(models.Coverage).where(models.Coverage.requirement_id.in_(ids)))
+    for item in result.coverage:
+        session.add(
+            models.Coverage(
+                requirement_id=item.requirement_id, status=item.status, rationale=item.rationale
+            )
+        )
+    session.flush()
+    session.add_all(
+        models.CoverageFact(
+            requirement_id=item.requirement_id,
+            fact_id=fact_id,
+            score=candidates[item.requirement_id][fact_id],
+        )
+        for item in result.coverage
+        for fact_id in item.fact_ids
+    )
+    session.flush()
+
+
+def _last_rejection(line: LineProgress) -> Rejection:
+    """Everything that was wrong with the last draft, as the single rejection that a row stores."""
+    rejections = line.failures[-1].rejections
+    if len(rejections) == 1:
+        return rejections[0]
+    return Rejection(
+        rule=rejections[0].rule,
+        reason="; ".join(f"{rejection.rule}: {rejection.reason}" for rejection in rejections),
+    )
+
+
+def describe_cv(cv: GeneratedCV) -> Iterator[str]:
+    """What the maintainer reads after generating: coverage, changes and what was left out."""
+    names = {fact.id: _name(fact) for fact in cv.facts}
+    coverage = {item.requirement_id: item for item in cv.result.coverage}
+    counts = [
+        f"{sum(item.status is status for item in coverage.values())} {label}"
+        for status, label in (
+            (CoverageStatus.COVERED, "covered"),
+            (CoverageStatus.PARTIAL, "partial"),
+            (CoverageStatus.GAP, "gap"),
+        )
+    ]
+    yield f"COVERAGE ({', '.join(counts)})"
+    for requirement in cv.requirements:
+        item = coverage[requirement.id]
+        yield f"  [{item.status}] {requirement.text} ({requirement.kind})"
+        yield f"      {item.rationale}"
+        for fact_id in item.fact_ids:
+            yield f"      - {names[fact_id]}"
+
+    rewritten = [line for line in cv.result.accepted if line.text != line.plan.source]
+    if rewritten:
+        yield ""
+        yield f"REWRITTEN, compared with the text you approved ({len(rewritten)})"
+        for line in rewritten:
+            yield f"  - {line.plan.source}"
+            yield f"  + {line.text}"
+    if cv.result.dropped:
+        yield ""
+        yield from _describe_dropped(cv.result.dropped)
+    if cv.result.without_variant:
+        yield ""
+        yield (
+            f"NOT USED, without an approved variant in '{cv.row.language}'"
+            f" ({len(cv.result.without_variant)})"
+        )
+        for fact in cv.result.without_variant:
+            yield f"  - {names[fact.id]}"
+
+    yield ""
+    yield f"CV {cv.row.id} (draft, {len(cv.result.accepted)} lines)"
+    yield f"  PDF: {cv.pdf_path}"
+    yield f"  Markdown: {cv.markdown_path}"
+
+
+def _describe_dropped(lines: Sequence[LineProgress]) -> Iterator[str]:
+    yield f"DROPPED, because every draft failed the checks ({len(lines)})"
+    for line in lines:
+        rejection = _last_rejection(line)
+        yield f"  - {line.text}"
+        yield f"      {rejection.rule}: {rejection.reason}"
+
+
+def _name(fact: Fact) -> str:
+    return f"{fact.summary} ({fact.organization or fact.title or fact.kind})"

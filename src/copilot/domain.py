@@ -89,6 +89,10 @@ class Section(StrEnum):
     LANGUAGES = "languages"
 
 
+MAX_LINE_ATTEMPTS = 3
+"""The first draft plus two retries (docs/spec.md, section 6)."""
+
+
 class LineStatus(StrEnum):
     ACCEPTED = "accepted"
     DROPPED = "dropped"
@@ -296,6 +300,27 @@ class Requirement(DomainModel):
     """Copied from the posting, in its language."""
     technologies: tuple[NonEmptyStr, ...]
     """Technologies that `text` names, spelled as the posting does."""
+
+
+class PostingRequirement(Requirement):
+    """A stored requirement."""
+
+    id: UUID
+
+
+class RequirementCoverage(DomainModel):
+    """How well the facts support a requirement."""
+
+    requirement_id: UUID
+    status: CoverageStatus
+    rationale: NonEmptyStr
+    fact_ids: tuple[UUID, ...] = ()
+
+    @model_validator(mode="after")
+    def _only_a_gap_has_no_facts(self) -> Self:
+        if (self.status is CoverageStatus.GAP) != (not self.fact_ids):
+            raise ValueError("a gap has no facts, and any other status needs at least one")
+        return self
 
 
 class PostingAnalysis(DomainModel):

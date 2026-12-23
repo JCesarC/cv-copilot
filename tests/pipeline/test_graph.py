@@ -1,0 +1,190 @@
+"""The whole graph over the fictional profile, with prepared answers instead of the model."""
+
+from dataclasses import replace
+from typing import Any
+
+import pytest
+from fake_model import FakeModel, Line
+from langsmith import tracing_context
+from langsmith.utils import tracing_is_enabled
+
+from copilot.domain import MAX_LINE_ATTEMPTS, LineRule, Section
+from copilot.pipeline.graph import (
+    LineProgress,
+    Outcome,
+    State,
+    TailoringResult,
+    route_after_checks,
+    tailor,
+)
+from copilot.pipeline.selection import PlannedLine
+from evals.posting_analysis import load_cases
+from evals.sample import load_sample_profile, tailoring_input
+
+PROFILE = load_sample_profile()
+CASE = next(case for case in load_cases() if case.posting == "backend-engineer.md")
+GIVEN = tailoring_input(CASE, PROFILE)
+QUEUES = "Experience with message queues such as SQS or RabbitMQ"
+APPROVED = (
+    "Designed an event pipeline on Amazon SQS that processes 400,000 messages a day, with "
+    "idempotent consumers and dead-letter queues."
+)
+
+
+def model(**changes: Any) -> FakeModel:
+    return FakeModel(support={QUEUES: ("Designed the event pipeline",)}, **changes)
+
+
+def run(fake: FakeModel) -> TailoringResult:
+    return tailor(fake.server().client(), GIVEN)
+
+
+def pipeline_line(result: TailoringResult) -> LineProgress:
+    return next(line for line in result.lines if line.plan.source == APPROVED)
+
+
+def rewrite(*texts: str) -> Any:
+    """Draft the pipeline line with each text in turn, and keep the others as they are."""
+    remaining = list(texts)
+
+    def draft(line: Line) -> str:
+        return remaining.pop(0) if line["approved_text"] == APPROVED else line["approved_text"]
+
+    return draft
+
+
+def test_approved_texts_pass_in_one_round() -> None:
+    fake = model()
+
+    result = run(fake)
+
+    assert [name for name, _ in fake.calls] == ["coverage", "draft", "judge"]
+    assert result.dropped == ()
+    assert {line.attempts for line in result.lines} == {1}
+    assert {line.plan.section for line in result.accepted} == set(Section) - {Section.SUMMARY}
+    # The only fact that supports a requirement opens the experience.
+    assert result.accepted[1].text == APPROVED
+
+
+def test_only_experience_is_adapted_and_the_judge_reads_every_line() -> None:
+    fake = model()
+
+    result = run(fake)
+
+    (drafted,), (judged,) = fake.prompts("draft"), fake.prompts("judge")
+    assert {line["section"] for line in drafted["lines"]} == {"experience"}
+    assert drafted["lines"][0]["requirements"] == [QUEUES]
+    assert [line["text"] for line in judged["lines"]] == [line.text for line in result.lines]
+
+
+def test_a_good_rewrite_is_accepted() -> None:
+    shorter = "Designed an event pipeline on Amazon SQS that processes 400,000 messages a day."
+
+    line = pipeline_line(run(model(draft=rewrite(shorter))))
+
+    assert (line.outcome, line.text, line.attempts) == (Outcome.ACCEPTED, shorter, 1)
+
+
+def test_a_rejected_line_is_drafted_again_with_the_reason_and_the_others_are_not() -> None:
+    better = "Designed an event pipeline on Amazon SQS."
+    fake = model(draft=rewrite("Designed an event pipeline on Kafka.", better))
+
+    result = run(fake)
+
+    line = pipeline_line(result)
+    assert (line.text, line.attempts) == (better, 2)
+    first, second = fake.prompts("draft")
+    assert len(first["lines"]) > 1
+    (retried,) = second["lines"]
+    assert retried["rejected_drafts"][0]["text"] == "Designed an event pipeline on Kafka."
+    assert "Kafka" in retried["rejected_drafts"][0]["reasons"][0]
+    # The rejected draft never reached the judge, and accepted lines are not judged twice.
+    assert "Kafka" not in str(fake.prompts("judge"))
+    assert [line["text"] for line in fake.prompts("judge")[1]["lines"]] == [better]
+
+
+def test_the_judge_can_send_a_line_back() -> None:
+    cut = "Processes 400,000 messages a day."
+    fake = model(
+        draft=rewrite(cut, APPROVED),
+        judge=lambda line: "It does not say who." if line["text"] == cut else None,
+    )
+
+    line = pipeline_line(run(fake))
+
+    assert (line.outcome, line.text, line.attempts) == (Outcome.ACCEPTED, APPROVED, 2)
+    assert [r.rule for r in line.failures[0].rejections] == [LineRule.MEANING]
+
+
+def test_the_last_try_is_the_approved_text() -> None:
+    fake = model(draft=rewrite("Led an event pipeline.", "Owned an event pipeline."))
+
+    line = pipeline_line(run(fake))
+
+    assert (line.outcome, line.text, line.attempts) == (Outcome.ACCEPTED, APPROVED, 3)
+    assert len(fake.prompts("draft")) == 2
+
+
+def test_a_line_is_dropped_after_two_retries_and_appears_in_the_result() -> None:
+    fake = model(
+        draft=rewrite(APPROVED, "Designed an event pipeline.", "Designed a pipeline."),
+        judge=lambda line: "Unclear." if "pipeline" in line["text"] else None,
+    )
+
+    result = run(fake)
+
+    (line,) = result.dropped
+    assert line == pipeline_line(result)
+    assert line.attempts == MAX_LINE_ATTEMPTS == 3
+    assert line.text == "Designed a pipeline."
+    assert line not in result.accepted
+    assert len(result.accepted) == len(result.lines) - 1
+
+
+def test_a_run_ends_even_if_nothing_is_ever_accepted() -> None:
+    fake = model(judge=lambda line: "No.")
+
+    result = run(fake)
+
+    assert result.accepted == ()
+    assert {line.attempts for line in result.lines} == {MAX_LINE_ATTEMPTS}
+    assert len(fake.prompts("judge")) == MAX_LINE_ATTEMPTS
+
+
+def test_facts_are_not_sent_to_langsmith() -> None:
+    seen: list[object] = []
+
+    def judge(line: Line) -> None:
+        seen.append(tracing_is_enabled())
+
+    # What LANGSMITH_TRACING=true does, without depending on how LangSmith caches the variable.
+    with tracing_context(enabled=True):
+        assert tracing_is_enabled()
+        run(model(judge=judge))
+
+    assert seen
+    assert not any(seen)
+
+
+PLAN = PlannedLine(section=Section.EXPERIENCE, source="Text", fact_ids=())
+PENDING = LineProgress(PLAN)
+ACCEPTED = replace(PENDING, draft="Text", accepted=True)
+DROPPED = replace(PENDING, failures=(None,) * MAX_LINE_ATTEMPTS)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    ("lines", "expected"),
+    [
+        ((), "finished"),
+        ((ACCEPTED, DROPPED), "finished"),
+        ((ACCEPTED, PENDING), "draft"),
+        ((replace(PENDING, failures=DROPPED.failures[1:]),), "draft"),
+    ],
+    ids=["no lines", "all decided", "one pending", "one try left"],
+)
+def test_route_after_checks(lines: tuple[LineProgress, ...], expected: str) -> None:
+    assert route_after_checks(State(lines=lines)) == expected
+
+
+def test_outcome_of_a_line() -> None:
+    assert [line.outcome for line in (PENDING, ACCEPTED, DROPPED)] == [*Outcome]

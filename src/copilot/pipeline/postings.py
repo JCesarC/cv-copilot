@@ -43,15 +43,19 @@ def store_posting(session: Session, text: str, analysis: PostingAnalysis) -> mod
     return posting
 
 
+def requirements_in_order(posting: models.Posting) -> list[models.Requirement]:
+    """The rows have no order of their own. Their texts are excerpts, so the posting gives it."""
+    return sorted(
+        posting.requirements, key=lambda row: find_excerpt(row.text, posting.raw_text) or 0
+    )
+
+
 def describe_posting(posting: models.Posting) -> Iterator[str]:
     yield f"POSTING {posting.id}"
     for name in ("title", "company", "seniority", "location"):
         yield f"  {name}: {getattr(posting, name) or '(not stated)'}"
 
-    # The rows have no order of their own. Their texts are excerpts, so the posting gives it.
-    requirements = sorted(
-        posting.requirements, key=lambda row: find_excerpt(row.text, posting.raw_text) or 0
-    )
+    requirements = requirements_in_order(posting)
     for kind, header in ((RequirementKind.MUST, "MUST"), (RequirementKind.NICE, "NICE TO HAVE")):
         rows = [row for row in requirements if row.kind is kind]
         if rows:

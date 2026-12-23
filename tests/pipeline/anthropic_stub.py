@@ -14,7 +14,7 @@ from anthropic import Anthropic, DefaultHttpxClient
 @dataclass
 class StubServer:
     answer: object = None
-    """Sent as JSON, or as it is when it is a string."""
+    """Sent as JSON, or as it is when it is a string. A function gets the request and returns it."""
     stop_reason: str = "end_turn"
     status: int = 200
     requests: list[dict[str, Any]] = field(default_factory=list)
@@ -30,7 +30,8 @@ class StubServer:
         if self.status != 200:
             error = {"type": "api_error", "message": "stub error"}
             return httpx2.Response(self.status, json={"type": "error", "error": error})
-        text = self.answer if isinstance(self.answer, str) else json.dumps(self.answer)
+        answer = self.answer(self.requests[-1]) if callable(self.answer) else self.answer
+        text = answer if isinstance(answer, str) else json.dumps(answer)
         return httpx2.Response(
             200,
             json={
