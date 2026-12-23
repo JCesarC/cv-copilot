@@ -67,6 +67,9 @@ the real model and cost a few cents:
 uv run --env-file .env python -m evals
 ```
 
+CI runs them on pull requests that change the code, the evals or the sample data. It needs the
+`ANTHROPIC_API_KEY` repository secret.
+
 After changing `src/copilot/db/models.py`, generate a migration and review it before committing:
 
 ```sh
