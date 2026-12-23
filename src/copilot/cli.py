@@ -4,7 +4,7 @@ Commands that are declared but not built yet exit with an error, so a script can
 mistake a placeholder for a successful run.
 """
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from importlib.metadata import version
@@ -15,6 +15,7 @@ from uuid import UUID
 import typer
 from sqlalchemy.orm import Session
 
+from copilot.db import models
 from copilot.db.engine import create_database_engine
 from copilot.domain import Fact, FactVariant, Language
 from copilot.facts import approval
@@ -23,7 +24,10 @@ from copilot.facts.profile_file import ProfileFileError, load_profile_file, read
 from copilot.facts.review import describe_import, describe_pending_variants, describe_variant
 from copilot.llm import LLMError, create_client
 from copilot.pipeline.analysis import analyze_posting
+from copilot.pipeline.generation import GenerationError, describe_cv, generate_cv
 from copilot.pipeline.postings import describe_posting, find_posting, store_posting
+from copilot.render import RenderError, Template
+from copilot.retrieval import LocalEmbedder
 from copilot.validation import check_variant
 
 app = typer.Typer(
@@ -129,6 +133,13 @@ def approve_variant(
         _fail(error)
 
 
+def _show_discarded(values: Sequence[str]) -> None:
+    if values:
+        typer.echo("\nDISCARDED, because the posting does not say it")
+        for value in values:
+            typer.echo(f"  - {value}")
+
+
 @app.command()
 def analyze(
     posting: Annotated[
@@ -156,22 +167,67 @@ def analyze(
                 discarded = result.discarded
             for line in describe_posting(row):
                 typer.echo(line)
-            if discarded:
-                typer.echo("\nDISCARDED, because the posting does not say it")
-                for value in discarded:
-                    typer.echo(f"  - {value}")
+            _show_discarded(discarded)
     except LLMError as error:
         _fail(error)
 
 
+def _analyzed_posting(session: Session, posting: str) -> models.Posting:
+    """The posting with this ID, or the one in this file, which is analyzed if it is new."""
+    try:
+        row = session.get(models.Posting, UUID(posting))
+    except ValueError:
+        pass
+    else:
+        return row or _fail(f"there is no posting {posting}")
+
+    try:
+        text = Path(posting).read_text(encoding="utf-8").strip()
+    except (OSError, UnicodeDecodeError) as error:
+        _fail(f"{posting} is neither the ID of a posting nor a readable file: {error}")
+    if not text:
+        _fail("the posting is empty")
+    if row := find_posting(session, text):
+        return row
+    typer.echo("Analyzing the posting...", err=True)
+    result = analyze_posting(create_client(), text)
+    row = store_posting(session, text, result.analysis)
+    session.commit()  # The analysis is paid for, whatever happens next.
+    _show_discarded(result.discarded)
+    return row
+
+
 @app.command()
 def generate(
-    posting: Annotated[str, typer.Argument(help="Job posting to tailor the CV to.")],
-    template: Annotated[str, typer.Option(help="Role template.")] = "backend",
+    posting: Annotated[
+        str, typer.Argument(help="ID of an analyzed posting, or a file with its text.")
+    ],
+    template: Annotated[Template, typer.Option(help="Role template.")] = Template.BACKEND,
     lang: Annotated[Language, typer.Option(help="Language of the CV.")] = Language.EN,
+    output: Annotated[
+        Path, typer.Option(help="Folder for the PDF and the Markdown. Keep it out of Git.")
+    ] = Path("private/cvs"),
 ) -> None:
     """Generate a validated CV draft for a job posting."""
-    _not_implemented("generate")
+    try:
+        with _database_session() as session:
+            row = _analyzed_posting(session, posting)
+            typer.echo("Generating the CV. It can take a few minutes...", err=True)
+            cv = generate_cv(
+                session,
+                create_client(),
+                LocalEmbedder(),
+                row,
+                language=lang,
+                template=template,
+                output=output,
+                now=datetime.now().astimezone(),
+            )
+            session.commit()
+            for line in describe_cv(cv):
+                typer.echo(line)
+    except (LLMError, GenerationError, RenderError) as error:
+        _fail(error)
 
 
 @app.command()

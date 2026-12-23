@@ -18,7 +18,6 @@ def test_version_matches_package_metadata() -> None:
 @pytest.mark.parametrize(
     "args",
     [
-        ["generate", "posting", "--template", "backend", "--lang", "en"],
         ["approve", "cv-id"],
         ["log-application"],
     ],
@@ -31,7 +30,8 @@ def test_spec_command_exists_and_fails_until_implemented(args: list[str]) -> Non
     assert f"copilot {args[0]}: not implemented yet" in result.stderr
 
 
-def test_generate_rejects_unsupported_language() -> None:
-    result = runner.invoke(app, ["generate", "posting", "--lang", "fr"])
+@pytest.mark.parametrize("option", [["--lang", "fr"], ["--template", "designer"]])
+def test_generate_rejects_unsupported_options(option: list[str]) -> None:
+    result = runner.invoke(app, ["generate", "posting", *option])
 
     assert result.exit_code == 2
