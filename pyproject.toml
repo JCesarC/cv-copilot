@@ -6,6 +6,7 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.20",
+    "anthropic>=2.25",
     "pgvector>=0.5",
     "psycopg[binary]>=3.3",
     "pydantic>=2.14",
@@ -45,10 +46,11 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM", "PT", "RUF"]
 
 [tool.mypy]
 strict = true
-files = ["src", "tests"]
+files = ["src", "tests", "evals"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 addopts = ["--strict-markers", "--strict-config", "-ra"]
 xfail_strict = true
 markers = [
