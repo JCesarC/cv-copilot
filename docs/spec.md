@@ -157,7 +157,7 @@ How the deterministic rules read a line. When in doubt they reject it: a rejecte
 - **Posting analysis (M0):** `uv run python -m evals` reports the F1 of the requirements, of their technologies, of must against nice and of the posting details. It fails if the model returns anything that the posting does not say, even though the code discards it.
 - **Golden cases (M1):** real tailoring sessions converted into anonymized cases (posting, expected facts, approved lines). The public repository uses only the fictional profile.
 - **Metrics:** unsupported claims (must be 0), requirement extraction F1, coverage accuracy, fact selection precision@k against the golden cases, judge agreement with human labels, and ATS readability checks (text extractable from the PDF, single column, standard headings).
-- **CI:** evals run on changes to prompts, the pipeline or the validators, and fail on any unsupported claim from M0. From M2 they also fail on a metric drop beyond its threshold. GitHub can only enforce this as a required check on a public repository or a paid plan; until then, the maintainer does not merge a red pull request.
+- **CI:** evals run on changes to prompts, the pipeline or the validators, and fail on any unsupported claim from M0. From M2 they also fail on a metric drop beyond its threshold. A merge to `main` requires both checks, `checks` and `evals`. The second one runs on every pull request and passes without calling the model when nothing it measures has changed.
 
 ## 10. Privacy
 
