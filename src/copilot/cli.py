@@ -21,6 +21,9 @@ from copilot.facts import approval
 from copilot.facts.ingest import apply_import, pending_variants, plan_import
 from copilot.facts.profile_file import ProfileFileError, load_profile_file, read_base_cv
 from copilot.facts.review import describe_import, describe_pending_variants, describe_variant
+from copilot.llm import LLMError, create_client
+from copilot.pipeline.analysis import analyze_posting
+from copilot.pipeline.postings import describe_posting, find_posting, store_posting
 from copilot.validation import check_variant
 
 app = typer.Typer(
@@ -128,10 +131,37 @@ def approve_variant(
 
 @app.command()
 def analyze(
-    posting: Annotated[str, typer.Argument(help="Job posting to analyze.")],
+    posting: Annotated[
+        typer.FileText,
+        typer.Argument(encoding="utf-8", help="File with the text of the posting, or - for stdin."),
+    ],
+    again: Annotated[
+        bool, typer.Option("--again", help="Analyze a posting that is already stored once more.")
+    ] = False,
 ) -> None:
-    """Extract the requirements of a job posting."""
-    _not_implemented("analyze")
+    """Extract the requirements of a job posting and store them."""
+    text = posting.read().strip()
+    if not text:
+        _fail("the posting is empty")
+    try:
+        with _database_session() as session:
+            row = None if again else find_posting(session, text)
+            if row is not None:
+                typer.echo("Already analyzed. Use --again to repeat it.")
+                discarded: tuple[str, ...] = ()
+            else:
+                result = analyze_posting(create_client(), text)
+                row = store_posting(session, text, result.analysis)
+                session.commit()
+                discarded = result.discarded
+            for line in describe_posting(row):
+                typer.echo(line)
+            if discarded:
+                typer.echo("\nDISCARDED, because the posting does not say it")
+                for value in discarded:
+                    typer.echo(f"  - {value}")
+    except LLMError as error:
+        _fail(error)
 
 
 @app.command()

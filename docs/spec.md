@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Draft 0.4 |
+| Status | Draft 0.5 |
 | Maintainer | JCesarC |
-| Last updated | 2026-12-22 |
+| Last updated | 2026-12-23 |
 | Repository | `cv-copilot` |
 
 ## 1. Summary
@@ -105,6 +105,7 @@ flowchart TD
 - Drafting uses approved variants verbatim whenever possible. Constrained rewrites can only shorten or reorder; they never add information.
 - **Language:** CVs are in English by default. Spanish is generated only when the maintainer asks for it with `--lang es`. The pipeline never translates: a line can only come from variants approved in the language of the CV. Facts without one are left out and listed in the result, so the maintainer can write and approve the missing variant.
 - **Base CV:** the diff uses the active base CV in the same language. If there is none, every line is shown as new.
+- **Analysis:** the title, the company and every requirement are excerpts of the posting, in its language. Code discards whatever the posting does not say, and the maintainer sees what was discarded. A list item is one requirement even if it names several things: coverage can mark it as partial. See [ADR 0004](adr/0004-quote-the-posting.md).
 - **Rendering:** a line carries only its own text. The section heading, job title, organization and dates around it are printed from the facts the line cites, so no model writes them.
   - `cv_lines.section` is one of `summary`, `skills`, `experience`, `education`, `credentials` (certifications and courses) and `languages`. They are printed in that order. Education, credentials and languages only take facts of their own kinds, and experience only takes work.
   - Lines of the same job are grouped, with the current or latest job first. Different dates or titles are different jobs. A line that cites two jobs, or an unverified fact, stops the rendering.
@@ -143,6 +144,7 @@ How the deterministic rules read a line. When in doubt they reject it: a rejecte
   - It shows what is new or changed and saves it, as verified, only after the maintainer confirms. If the answer is no, nothing is saved.
   - Each fact has a `key` that never changes, and its ID is derived from it. Running the import again therefore updates edited facts and does not duplicate the rest. The same fact under another key is rejected.
   - Facts that are not in the file are left alone, so a small file is the way to add a course or certificate in M0. A variant that is removed from its fact stays stored, because CV lines may cite it, but loses its approval.
+  - `analyze` reads the posting from a text file, or from standard input with `-`, stores it with its requirements and shows its ID. The same text is not sent to the model twice unless the maintainer asks with `--again`, which stores a new analysis.
   - `--lang` defaults to `en`.
   - `log-application` is a basic record: posting, approved CV version, date, channel, status and notes.
 - **MCP server (M1):** tools `search_facts`, `analyze_posting`, `coverage_report`, `generate_cv`, `validate_cv`, `record_application`, `add_credential` and `gap_radar`. The server does not trust the model: every tool validates its inputs and outputs server-side.
@@ -152,6 +154,7 @@ How the deterministic rules read a line. When in doubt they reject it: a rejecte
 ## 9. Evaluation
 
 - **Sample set (M0):** a small set of fictional postings with expected requirements, facts and lines, run by CI as soon as posting analysis exists. It contains no real data.
+- **Posting analysis (M0):** `uv run python -m evals` reports the F1 of the requirements, of their technologies, of must against nice and of the posting details. It fails if the model returns anything that the posting does not say, even though the code discards it.
 - **Golden cases (M1):** real tailoring sessions converted into anonymized cases (posting, expected facts, approved lines). The public repository uses only the fictional profile.
 - **Metrics:** unsupported claims (must be 0), requirement extraction F1, coverage accuracy, fact selection precision@k against the golden cases, judge agreement with human labels, and ATS readability checks (text extractable from the PDF, single column, standard headings).
 - **CI:** evals run on changes to prompts, the pipeline or the validators, and fail on any unsupported claim from M0. From M2 they also fail on a metric drop beyond its threshold. GitHub can only enforce this as a required check on a public repository or a paid plan; until then, the maintainer does not merge a red pull request.
@@ -187,9 +190,10 @@ cv-copilot/
   src/copilot/
     cli.py
     domain.py       # types shared by every module; no database or model access
+    llm.py          # calls to the Anthropic API with typed answers
     facts/          # profile file, import and variant approval
     mcp/            # MCP server and tools
-    pipeline/       # LangGraph graph and nodes
+    pipeline/       # posting analysis, LangGraph graph and nodes
     retrieval/      # full-text search, pgvector and RRF
     validation/     # deterministic validators and LLM judge
     render/         # Markdown and PDF, with one Typst template per role
@@ -197,7 +201,7 @@ cv-copilot/
     api/            # FastAPI (M3)
   data/sample/      # fictional profile, base CV and postings
   private/          # real data and base CVs (git-ignored)
-  evals/
+  evals/            # runner, scoring and expected results
   infra/            # Terraform
   docs/
     spec.md

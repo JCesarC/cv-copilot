@@ -253,6 +253,10 @@ class Posting(Base):
     raw_text: Mapped[str]
     fetched_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
+    requirements: Mapped[list["Requirement"]] = relationship(
+        cascade="all, delete-orphan", passive_deletes=True
+    )
+
 
 class Requirement(Base):
     __tablename__ = "requirements"
