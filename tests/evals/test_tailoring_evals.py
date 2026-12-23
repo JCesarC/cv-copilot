@@ -1,0 +1,59 @@
+"""The labels of the judge and how they are scored. The evals themselves call the model."""
+
+import pytest
+from fake_model import FakeModel
+
+from copilot.domain import DraftLine, Language, LineRule, Rejection, Section
+from copilot.pipeline.graph import tailor
+from copilot.validation import validate_line
+from evals.posting_analysis import load_cases
+from evals.sample import load_sample_profile, tailoring_input
+from evals.tailoring import (
+    LabeledLine,
+    describe_judge,
+    describe_result,
+    load_labeled_lines,
+    score_judge,
+)
+
+PROFILE = load_sample_profile()
+LINES = load_labeled_lines()
+REJECTION = Rejection(rule=LineRule.MEANING, reason="Because.")
+
+
+@pytest.mark.parametrize("item", LINES, ids=lambda item: item.text)
+def test_labeled_lines_get_past_the_deterministic_rules(item: LabeledLine) -> None:
+    # Otherwise they would never reach the judge, and the eval would measure nothing.
+    fact = PROFILE.facts[item.fact]
+    line = DraftLine(section=Section.EXPERIENCE, text=item.text, fact_ids=(fact.id,))
+
+    assert validate_line(line, [fact], known_technologies=PROFILE.technologies) == ()
+    assert item.supported or item.why
+
+
+def test_judge_score_separates_both_kinds_of_error() -> None:
+    bad = LabeledLine(fact="x", text="Led", supported=False, why="contributed is not led")
+    good = LabeledLine(fact="x", text="Contributed", supported=True)
+
+    perfect = score_judge([bad, good], [REJECTION, None])
+    inverted = score_judge([bad, good], [None, REJECTION])
+
+    assert perfect.agreement == 1
+    assert (inverted.agreement, inverted.missed, inverted.refused) == (
+        0,
+        (bad,),
+        ((good, REJECTION),),
+    )
+    assert "accepted, but contributed is not led: Led" in "\n".join(describe_judge(inverted))
+
+
+@pytest.mark.parametrize("language", list(Language))
+@pytest.mark.parametrize("case", load_cases(), ids=lambda case: case.posting)
+def test_the_sample_runs_through_the_pipeline(case: object, language: Language) -> None:
+    given = tailoring_input(case, PROFILE, language=language)  # type: ignore[arg-type]
+
+    result = tailor(FakeModel().server().client(), given)
+
+    assert result.accepted
+    assert result.dropped == ()
+    assert "0 dropped" in "\n".join(describe_result(given, result, PROFILE))

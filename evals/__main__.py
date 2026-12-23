@@ -1,7 +1,8 @@
-"""Run the evals against the real model: `uv run python -m evals`. It costs a few cents.
+"""Run the evals against the real model: `uv run python -m evals`. It costs well under a dollar.
 
-It fails if the model claims something that a posting does not say. The other metrics are reported
-and do not fail the run until M2 sets their thresholds (docs/spec.md, sections 9 and 14).
+It fails if the analysis claims something that a posting does not say, or if the judge accepts a
+line that its fact does not support. The other metrics are reported and do not fail the run until M2
+sets their thresholds (docs/spec.md, sections 9 and 14).
 """
 
 import sys
@@ -11,7 +12,10 @@ from anthropic import Anthropic
 
 from copilot.llm import MODEL, LLMError, create_client
 from copilot.pipeline.analysis import analyze_posting
+from copilot.pipeline.graph import tailor
 from evals.posting_analysis import HEADER, Case, Score, describe, load_cases, score
+from evals.sample import load_sample_profile, tailoring_input
+from evals.tailoring import POSTING, describe_judge, describe_result, run_judge
 
 
 def main() -> int:
@@ -21,6 +25,12 @@ def main() -> int:
         print(f"Error: {error}", file=sys.stderr)
         return 1
 
+    # Both always run, so that one failure does not hide the other.
+    results = [check_analysis(client), check_tailoring(client)]
+    return 0 if all(results) else 1
+
+
+def check_analysis(client: Anthropic) -> bool:
     def run(case: Case) -> Score | LLMError:
         return run_case(client, case)
 
@@ -46,7 +56,26 @@ def main() -> int:
         print(f"\nFAILED: {errors} postings without an answer")
     if total.discarded:
         print(f"\nFAILED: {total.discarded} values that the postings do not say")
-    return 1 if errors or total.discarded else 0
+    return not (errors or total.discarded)
+
+
+def check_tailoring(client: Anthropic) -> bool:
+    print(f"\nTailoring with {MODEL}, on the fictional profile\n")
+    profile = load_sample_profile()
+    case = next(case for case in load_cases() if case.posting == POSTING)
+    given = tailoring_input(case, profile)
+    try:
+        judged = run_judge(client, profile)
+        for text in describe_judge(judged):
+            print(text)
+        for text in describe_result(given, tailor(client, given), profile):
+            print(text)
+    except LLMError as error:
+        print(f"\nFAILED: {error}")
+        return False
+    if judged.missed:
+        print(f"\nFAILED: the judge accepted {len(judged.missed)} unsupported lines")
+    return not judged.missed
 
 
 def run_case(client: Anthropic, case: Case) -> Score | LLMError:
