@@ -6,7 +6,7 @@ is invented.
 
 The design, validation rules and milestones are in [docs/spec.md](docs/spec.md).
 
-**Status:** M0 in progress. Facts can be imported. The other CLI commands are declared, but they are
+**Status:** M0 in progress. Facts can be imported and their variants approved. The other CLI commands are declared, but they are
 not implemented yet.
 
 ## Development
@@ -29,6 +29,13 @@ uv run --env-file .env copilot ingest-facts data/sample/profile.toml
 
 [data/sample/profile.toml](data/sample/profile.toml) documents the format. Import a file again after
 editing it: edited facts are updated, and the rest are not duplicated.
+
+The import ends with the variants that need your approval. Each one is checked against its fact
+first, and only shown to you if its numbers, names and dates are supported:
+
+```sh
+uv run --env-file .env copilot approve-variant <variant_id>
+```
 
 Run the same checks as CI:
 
