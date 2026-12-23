@@ -1,4 +1,4 @@
-"""Plain text that the maintainer reads before confirming an import."""
+"""Plain text that the maintainer reads before confirming an import or approving a variant."""
 
 from collections.abc import Iterable, Iterator, Sequence
 from datetime import date
@@ -11,6 +11,7 @@ from copilot.domain import (
     Evidence,
     FactInput,
     FactKind,
+    FactVariantInput,
     Metric,
     MetricKind,
     ProfileLink,
@@ -60,9 +61,7 @@ def _describe_fact(plan: FactPlan) -> Iterator[str]:
     fact = plan.fact
     status = "NEW" if plan.row is None else "CHANGED"
     yield f"{status} {fact.kind} [{fact.language}] {plan.entry.key}"
-    header = ", ".join(part for part in (fact.title, fact.organization) if part)
-    yield "  " + " | ".join(part for part in (header, format_dates(fact)) if part)
-    yield f"  {fact.summary}"
+    yield from _headline(fact)
     if plan.row is None:
         yield from _fields(fact, ("context", "metrics", "technologies", "evidence"))
     else:
@@ -76,6 +75,23 @@ def _describe_fact(plan: FactPlan) -> Iterator[str]:
             yield from (f"  {line}" for line in _describe_changes(variant.changes))
     for row in plan.withdrawn_approvals:
         yield f"  variant [{_slot(row)}] loses its approval"
+
+
+def _headline(fact: FactInput) -> Iterator[str]:
+    header = ", ".join(part for part in (fact.title, fact.organization) if part)
+    yield "  " + " | ".join(part for part in (header, format_dates(fact)) if part)
+    yield f"  {fact.summary}"
+
+
+def describe_variant(variant: FactVariantInput, fact: FactInput) -> Iterator[str]:
+    """A variant above the fact that it has to match."""
+    yield f"VARIANT [{_slot(variant)}]"
+    yield from _fields(variant, ("title",))
+    yield f"  {variant.text}"
+    yield ""
+    yield f"FACT [{fact.language}]"
+    yield from _headline(fact)
+    yield from _fields(fact, ("context", "metrics", "technologies"))
 
 
 def format_dates(fact: FactInput) -> str:

@@ -16,10 +16,12 @@ import typer
 from sqlalchemy.orm import Session
 
 from copilot.db.engine import create_database_engine
-from copilot.domain import Language
+from copilot.domain import Fact, FactVariant, Language
+from copilot.facts import approval
 from copilot.facts.ingest import apply_import, pending_variants, plan_import
 from copilot.facts.profile_file import ProfileFileError, load_profile_file, read_base_cv
-from copilot.facts.review import describe_import, describe_pending_variants
+from copilot.facts.review import describe_import, describe_pending_variants, describe_variant
+from copilot.validation import check_variant
 
 app = typer.Typer(
     help="Tailor a CV to a job posting using only verified facts.",
@@ -101,9 +103,27 @@ def approve_variant(
     variant_id: Annotated[UUID, typer.Argument(help="Variant to approve.")],
 ) -> None:
     """Approve a variant, so that CVs in its language can use it."""
-    # copilot.facts.approval needs the validator of rules 2 to 4. Approving without it would let an
-    # unsupported number in.
-    _not_implemented("approve-variant")
+
+    def confirm(variant: FactVariant, fact: Fact) -> bool:
+        for line in describe_variant(variant, fact):
+            typer.echo(line)
+        typer.echo()
+        return typer.confirm("Does the variant say the same as the fact?")
+
+    try:
+        with _database_session() as session:
+            approved = approval.approve_variant(
+                session, variant_id, check=check_variant, confirm=confirm, now=datetime.now(UTC)
+            )
+            if not approved:
+                typer.echo("The variant was not approved.")
+                raise typer.Exit(code=1)
+            session.commit()
+            typer.echo("Approved.")
+    except approval.VariantRejectedError as error:
+        _fail(f"the variant claims something that its fact does not show.\n{error}")
+    except approval.ApprovalError as error:
+        _fail(error)
 
 
 @app.command()
