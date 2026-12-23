@@ -113,14 +113,15 @@ flowchart TD
 
 Rules 2 to 4 also run when a variant is submitted for approval, so an unsupported number cannot enter through a variant.
 
-How the deterministic rules read a line. When in doubt they reject it: a rejected line is drafted again, an invented claim reaches a company.
+How the deterministic rules read a line. When in doubt they reject it: a rejected line is drafted again, an invented claim reaches a company. The reasons are in [ADR 0002](adr/0002-reject-what-the-facts-do-not-show.md).
 
 - **Rule 1:** every cited fact must exist and be verified. One valid ID does not cover for a wrong one.
+- **Rule 2** compares a number together with what it measures: "40%", "40 ms", "$40" and "40 services" are different claims. A bare "$" means US dollars; other currencies need their code ("$1,200 MXN"). What a count counts is left to the judge.
 - **Rule 3** recognizes the technologies of the whole fact base and the ones the posting asks for.
 - **Names:** any other word that looks like a name (a capital letter inside a sentence, an acronym, a mixed-case word) must appear in the cited facts. This is how an unknown employer or technology is caught.
 - **Titles** must match whole: neither adding nor dropping "Senior" is allowed.
 - **Ranges:** both ends of a date range must belong to the same organization and title, so that two jobs cannot add up to a longer one. A four-digit number such as 2000 reads as a year; quantities take a separator (2,000).
-- **Left to the judge (rule 5):** numbers written as words ("doubled", "five engineers"), and an unknown one-word name that opens a sentence, which looks the same as a verb.
+- **Left to the judge (rule 5):** numbers written as words ("doubled", "five engineers"), a real number attached to the wrong thing, and an unknown one-word name that opens a sentence, which looks the same as a verb.
 
 ## 8. Interfaces
 
