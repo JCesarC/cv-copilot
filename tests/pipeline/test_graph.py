@@ -1,14 +1,17 @@
 """The whole graph over the fictional profile, with prepared answers instead of the model."""
 
+from collections.abc import Sequence
 from dataclasses import replace
 from typing import Any
+from uuid import uuid4
 
 import pytest
 from fake_model import FakeModel, Line
 from langsmith import tracing_context
 from langsmith.utils import tracing_is_enabled
 
-from copilot.domain import MAX_LINE_ATTEMPTS, LineRule, Section
+from copilot import render
+from copilot.domain import MAX_LINE_ATTEMPTS, DraftLine, Language, LineRule, Section
 from copilot.pipeline.graph import (
     LineProgress,
     Outcome,
@@ -17,9 +20,10 @@ from copilot.pipeline.graph import (
     route_after_checks,
     tailor,
 )
-from copilot.pipeline.selection import PlannedLine
+from copilot.pipeline.selection import MAX_LINES_PER_JOB, MAX_LINES_PER_JOB_WITH_ROOM, PlannedLine
+from copilot.render import build_document
 from evals.posting_analysis import load_cases
-from evals.sample import load_sample_profile, tailoring_input
+from evals.sample import CONTACT, load_sample_profile, tailoring_input
 
 PROFILE = load_sample_profile()
 CASE = next(case for case in load_cases() if case.posting == "backend-engineer.md")
@@ -218,6 +222,37 @@ def test_facts_are_not_sent_to_langsmith() -> None:
 
     assert seen
     assert not any(seen)
+
+
+def test_a_long_job_uses_the_room_of_its_page() -> None:
+    # The fictional job with ten more achievements, all of them about the same requirement.
+    pipeline = next(fact for fact in GIVEN.facts if fact.summary.startswith("Designed the event"))
+    variant = next(variant for variant in GIVEN.variants if variant.fact_id == pipeline.id)
+    facts = [pipeline.model_copy(update={"id": uuid4()}) for _ in range(10)]
+    variants = [variant.model_copy(update={"id": uuid4(), "fact_id": fact.id}) for fact in facts]
+    everything = {fact.id: 0.0 for fact in (*GIVEN.facts, *facts)}
+
+    def count_pages(lines: Sequence[DraftLine]) -> int:
+        cv = build_document(lines, all_facts, language=Language.EN, variants=all_variants)
+        return render.count_pages(cv, CONTACT)
+
+    all_facts, all_variants = (*GIVEN.facts, *facts), (*GIVEN.variants, *variants)
+    given = replace(
+        GIVEN,
+        facts=all_facts,
+        variants=all_variants,
+        candidates={requirement.id: everything for requirement in GIVEN.requirements},
+        count_pages=count_pages,
+    )
+
+    result = tailor(model().server().client(), given)
+
+    lines = [line.line for line in result.accepted]
+    long_job = [line for line in lines if line.text == APPROVED]
+    # Every line takes two rows, so the page is full before the job reaches its limit.
+    assert MAX_LINES_PER_JOB < len(long_job) < MAX_LINES_PER_JOB_WITH_ROOM
+    assert len(result.left_out) == 11 - len(long_job)
+    assert (count_pages(lines), count_pages([*lines, long_job[0]])) == (1, 2)
 
 
 PLAN = PlannedLine(section=Section.EXPERIENCE, source="Text", fact_ids=())

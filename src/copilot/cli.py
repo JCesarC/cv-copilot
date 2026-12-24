@@ -247,7 +247,7 @@ def generate(
     lang: Annotated[Language, typer.Option(help="Language of the CV.")] = Language.EN,
     role: Annotated[
         Role | None,
-        typer.Option(help="Role of the summary. By default, the one that the title names."),
+        typer.Option(help="Role that the CV is for. By default, the one that the title names."),
     ] = None,
     output: Annotated[
         Path, typer.Option(help="Folder for the PDF and the Markdown. Keep it out of Git.")

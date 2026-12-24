@@ -20,7 +20,6 @@ from anthropic import Anthropic
 from pydantic import model_validator
 
 from copilot.domain import (
-    Contact,
     CoverageStatus,
     DomainModel,
     Language,
@@ -38,10 +37,9 @@ from copilot.render import build_document, render_markdown
 from copilot.validation import judge_lines, validate_cv_line
 from evals.coverage import level
 from evals.posting_analysis import ROOT, load_cases
-from evals.sample import SampleProfile, tailoring_input
+from evals.sample import CONTACT, SampleProfile, tailoring_input
 
 CASES = ROOT / "evals" / "cases" / "tailoring.toml"
-CONTACT = Contact(full_name="Ada Example", email="ada@example.com")
 
 
 class ExpectedCoverage(DomainModel):

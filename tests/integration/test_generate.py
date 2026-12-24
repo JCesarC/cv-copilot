@@ -15,6 +15,7 @@ from typer.testing import CliRunner
 from copilot import cli
 from copilot.db import models
 from copilot.domain import CoverageStatus, CVStatus, LineRule, LineStatus
+from copilot.pipeline import selection
 from evals.posting_analysis import POSTINGS
 from evals.sample import PROFILE
 
@@ -67,6 +68,19 @@ def test_a_posting_becomes_a_stored_cv(
         assert "400,000 messages a day" in text
     assert str(cv.id) in output
     assert "NOT USED" not in output
+    assert "LEFT OUT" not in output
+
+
+def test_a_fact_over_the_limits_is_listed(
+    approved_profile: Engine, fake: FakeModel, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(selection, "MAX_PROJECTS", 0)
+    monkeypatch.setattr(selection, "MAX_PROJECTS_WITH_ROOM", 0)
+
+    output = generate(tmp_path)
+
+    assert "LEFT OUT, over the limits or without room (1)" in output
+    assert "25 hiking trails (Trail Alerts)" in output
 
 
 def test_coverage_is_stored_and_shown(

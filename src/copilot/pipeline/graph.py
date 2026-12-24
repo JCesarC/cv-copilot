@@ -28,14 +28,14 @@ from copilot.domain import (
     Rejection,
     Requirement,
     RequirementCoverage,
+    Role,
     Section,
     Summary,
     Technology,
 )
 from copilot.pipeline.coverage import Candidates, assess_coverage
 from copilot.pipeline.drafting import DraftRequest, draft_texts
-from copilot.pipeline.selection import PlannedLine, Selection, select_lines
-from copilot.render import Template
+from copilot.pipeline.selection import PageCounter, PlannedLine, Selection, select_lines
 from copilot.validation import check_details, judge_lines, validate_cv_line
 
 
@@ -49,7 +49,11 @@ class TailoringInput:
     technologies: tuple[Technology, ...]
     """The whole vocabulary of the fact base."""
     language: Language
-    template: Template
+    role: Role
+    """It decides which phrasing of a fact goes first."""
+    count_pages: PageCounter
+    """How long a CV is. A function, so that the contact details, which take room too, are not part
+    of the state."""
     today: date
     summary: Summary | None = None
     """The approved one for the role of the posting. Without it, the CV has no summary."""
@@ -99,12 +103,7 @@ class LineProgress:
 
     @property
     def line(self) -> DraftLine:
-        return DraftLine(
-            section=self.plan.section,
-            text=self.text,
-            fact_ids=self.plan.fact_ids,
-            variant_ids=self.plan.variant_ids,
-        )
+        return self.plan.with_text(self.text)
 
     def rejected(self, *rejections: Rejection) -> "LineProgress":
         failure = Failure(self.text, rejections)
@@ -117,6 +116,7 @@ class TailoringResult:
     lines: tuple[LineProgress, ...]
     """Accepted and dropped lines, in the order to print them."""
     without_variant: tuple[Fact, ...]
+    left_out: tuple[Fact, ...]
 
     @property
     def accepted(self) -> tuple[LineProgress, ...]:
@@ -159,7 +159,8 @@ def _select(state: State) -> State:
         requirements=given.requirements,
         coverage=state["coverage"],
         language=given.language,
-        template=given.template,
+        role=given.role,
+        count_pages=given.count_pages,
         summary=given.summary,
     )
     return {"selection": selection, "lines": tuple(map(LineProgress, selection.lines))}
@@ -302,4 +303,5 @@ def tailor(client: Anthropic, given: TailoringInput) -> TailoringResult:
         coverage=state["coverage"],
         lines=state["lines"],
         without_variant=state["selection"].without_variant,
+        left_out=state["selection"].left_out,
     )

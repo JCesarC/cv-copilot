@@ -5,15 +5,18 @@ explained. What needs judgment, whether a fact supports a requirement, is alread
 """
 
 from collections import defaultdict
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
+from operator import add
 from uuid import UUID
 
 from copilot.domain import (
     PRACTICE_KINDS,
+    WORK_KINDS,
     Angle,
     CoverageStatus,
+    DraftLine,
     Fact,
     FactKind,
     FactVariant,
@@ -21,21 +24,26 @@ from copilot.domain import (
     PostingRequirement,
     RequirementCoverage,
     RequirementKind,
+    Role,
     Section,
     Summary,
     Technology,
 )
-from copilot.render import Template
+from copilot.validation.names import find_names, technology_names
 
 MAX_LINES_PER_JOB = 5
+MAX_LINES_PER_JOB_WITH_ROOM = 8
+"""The lines after the fifth only appear if they do not make the CV a page longer."""
 MIN_LINES_PER_JOB = 3
 """A job with little to do with the posting keeps some lines: without them it would be a hole in the
 history of the candidate."""
 MAX_PROJECTS = 3
+MAX_PROJECTS_WITH_ROOM = 5
 MAX_LINES_PER_PROJECT = 3
 """Unlike a job, a project that is missing leaves no hole, so only the most relevant ones appear."""
 MAX_CREDENTIALS = 6
-MAX_SKILLS = 15
+MAX_SKILLS = 25
+"""The technologies that the posting names always appear, even if they are more."""
 
 _POINTS = {
     (RequirementKind.MUST, CoverageStatus.COVERED): 4,
@@ -45,9 +53,13 @@ _POINTS = {
 }
 
 _ANGLES = {
-    Template.BACKEND: (Angle.BACKEND, Angle.ANY, Angle.FULL_STACK, Angle.CLOUD, Angle.AI),
+    Role.SOFTWARE: (Angle.ANY, Angle.BACKEND, Angle.FULL_STACK, Angle.CLOUD, Angle.AI),
+    Role.BACKEND: (Angle.BACKEND, Angle.ANY, Angle.FULL_STACK, Angle.CLOUD, Angle.AI),
+    Role.CLOUD: (Angle.CLOUD, Angle.ANY, Angle.BACKEND, Angle.FULL_STACK, Angle.AI),
+    Role.AI: (Angle.AI, Angle.ANY, Angle.BACKEND, Angle.FULL_STACK, Angle.CLOUD),
+    Role.FULL_STACK: (Angle.FULL_STACK, Angle.ANY, Angle.BACKEND, Angle.CLOUD, Angle.AI),
 }
-"""Which phrasing of a fact each role template prefers."""
+"""Which phrasing of a fact each role prefers."""
 
 _SECTIONS = {
     FactKind.ACHIEVEMENT: Section.EXPERIENCE,
@@ -70,6 +82,15 @@ class PlannedLine:
     fact_ids: tuple[UUID, ...]
     variant_ids: tuple[UUID, ...] = ()
 
+    def with_text(self, text: str) -> DraftLine:
+        return DraftLine(
+            section=self.section, text=text, fact_ids=self.fact_ids, variant_ids=self.variant_ids
+        )
+
+
+type PageCounter = Callable[[Sequence[DraftLine]], int]
+"""How many pages a CV with these lines takes."""
+
 
 @dataclass(frozen=True)
 class Selection:
@@ -77,6 +98,9 @@ class Selection:
     """In the order to print them."""
     without_variant: tuple[Fact, ...]
     """Facts that cannot be used until the maintainer approves a variant in this language."""
+    left_out: tuple[Fact, ...]
+    """Facts that could be in the CV and are not, because of a limit or because there is no room.
+    Work that has nothing to do with the posting is not listed."""
 
 
 def select_lines(
@@ -84,21 +108,16 @@ def select_lines(
     facts: Iterable[Fact],
     variants: Iterable[FactVariant],
     requirements: Sequence[PostingRequirement],
-    coverage: Iterable[RequirementCoverage],
+    coverage: Sequence[RequirementCoverage],
     language: Language,
-    template: Template,
+    role: Role,
+    count_pages: PageCounter,
     summary: Summary | None = None,
 ) -> Selection:
+    verified = [fact for fact in facts if fact.verified_at is not None]
     points = _relevance(requirements, coverage)
-    phrasings: defaultdict[UUID, list[FactVariant]] = defaultdict(list)
-    for variant in variants:
-        if variant.approved_at is not None and variant.language is language:
-            phrasings[variant.fact_id].append(variant)
-    angles = _ANGLES[template]
-    chosen = {
-        fact_id: min(options, key=lambda variant: (angles.index(variant.angle), variant.id))
-        for fact_id, options in phrasings.items()
-    }
+    angles = _ANGLES[role]
+    chosen = _phrasings(verified, variants, requirements, language, angles)
 
     def rank(fact: Fact) -> tuple[object, ...]:
         """What the posting asks for goes first, then what suits the role, then the latest."""
@@ -112,63 +131,160 @@ def select_lines(
             fact.id,
         )
 
-    ranked = sorted((fact for fact in facts if fact.verified_at is not None), key=rank)
+    ranked = sorted(verified, key=rank)
+    usable = [fact for fact in ranked if fact.id in chosen]
     by_section: defaultdict[Section, list[Fact]] = defaultdict(list)
-    for fact in ranked:
-        if fact.id in chosen:
-            by_section[_SECTIONS[fact.kind]].append(fact)
-    by_section[Section.EXPERIENCE] = _best_of_each_job(by_section[Section.EXPERIENCE], points)
-    by_section[Section.PROJECTS] = _best_projects(by_section[Section.PROJECTS])
+    for fact in usable:
+        by_section[_SECTIONS[fact.kind]].append(fact)
+    jobs = _by_heading(by_section[Section.EXPERIENCE])
+    projects = _by_heading(by_section[Section.PROJECTS])
+    by_section[Section.EXPERIENCE] = [fact for job in jobs for fact in job]
+    by_section[Section.PROJECTS] = [fact for project in projects for fact in project]
     by_section[Section.EDUCATION].sort(key=lambda fact: fact.end_date or date.max, reverse=True)
-    del by_section[Section.CREDENTIALS][MAX_CREDENTIALS:]
 
-    lines = [
-        PlannedLine(
-            section=section,
-            source=" ".join(chosen[fact.id].text.split()),
-            fact_ids=(fact.id,),
-            variant_ids=(chosen[fact.id].id,),
-        )
-        for section in Section
-        for fact in by_section[section]
-    ]
-    if skills := _skills([fact for fact in ranked if fact.kind in PRACTICE_KINDS], requirements):
-        lines.insert(0, skills)
+    opening = []
     if summary:
-        opening = PlannedLine(
-            section=Section.SUMMARY, source=summary.text, fact_ids=summary.fact_ids
+        opening.append(
+            PlannedLine(section=Section.SUMMARY, source=summary.text, fact_ids=summary.fact_ids)
         )
-        lines.insert(0, opening)
+    practice = [fact for fact in ranked if fact.kind in PRACTICE_KINDS]
+    if skills := _skills(practice, requirements, coverage):
+        opening.append(skills)
+
+    def plan(kept: set[UUID]) -> tuple[PlannedLine, ...]:
+        return (
+            *opening,
+            *(
+                PlannedLine(
+                    section=section,
+                    source=" ".join(chosen[fact.id].text.split()),
+                    fact_ids=(fact.id,),
+                    variant_ids=(chosen[fact.id].id,),
+                )
+                for section in Section
+                for fact in by_section[section]
+                if fact.id in kept
+            ),
+        )
+
+    def pages(kept: set[UUID]) -> int:
+        # With the approved texts, because nothing is drafted yet. A draft is hardly ever longer: it
+        # can only add an article, a preposition or "and".
+        return count_pages([line.with_text(line.source) for line in plan(kept)])
+
+    kept = {
+        fact.id
+        for fact in (
+            *_best_of_each_job(jobs, points, MAX_LINES_PER_JOB),
+            *_best_projects(projects, MAX_PROJECTS),
+            *by_section[Section.EDUCATION],
+            *by_section[Section.CREDENTIALS][:MAX_CREDENTIALS],
+            *by_section[Section.LANGUAGES],
+        )
+    }
+    kept |= _missing_evidence(usable, coverage, kept)
+
+    with_room = {
+        fact.id
+        for fact in (
+            *_best_of_each_job(jobs, points, MAX_LINES_PER_JOB_WITH_ROOM),
+            *_best_projects(projects, MAX_PROJECTS_WITH_ROOM),
+        )
+    }
+    if extra := [fact.id for fact in usable if fact.id in with_room - kept]:
+        limit = pages(kept)
+        for fact_id in extra:
+            # One that does not fit does not stop the rest, which can be shorter.
+            if pages(kept | {fact_id}) <= limit:
+                kept.add(fact_id)
+
     return Selection(
-        lines=tuple(lines),
+        lines=plan(kept),
         without_variant=tuple(fact for fact in ranked if fact.id not in chosen),
+        left_out=tuple(
+            fact
+            for fact in usable
+            if fact.id not in kept and (points[fact.id] > 0 or fact.kind not in WORK_KINDS)
+        ),
     )
 
 
+def _phrasings(
+    facts: Iterable[Fact],
+    variants: Iterable[FactVariant],
+    requirements: Iterable[PostingRequirement],
+    language: Language,
+    angles: Sequence[Angle],
+) -> Mapping[UUID, FactVariant]:
+    """The approved variant to use for each fact that has one in the language.
+
+    The one that names more of the technologies of the posting, and then the one for the role.
+    """
+    requested = {name.casefold() for item in requirements for name in item.technologies}
+    options: defaultdict[UUID, list[FactVariant]] = defaultdict(list)
+    for variant in variants:
+        if variant.approved_at is not None and variant.language is language:
+            options[variant.fact_id].append(variant)
+
+    def preference(fact: Fact, variant: FactVariant) -> tuple[object, ...]:
+        names = [technology_names([technology]) for technology in fact.technologies]
+        shown = sum(
+            any(name.casefold() in requested for name in group)
+            and bool(find_names(variant.text, group))
+            for group in names
+        )
+        return -shown, angles.index(variant.angle), variant.id
+
+    return {
+        fact.id: min(options[fact.id], key=lambda variant: preference(fact, variant))
+        for fact in facts
+        if fact.id in options
+    }
+
+
 def _relevance(
-    requirements: Sequence[PostingRequirement], coverage: Iterable[RequirementCoverage]
+    requirements: Sequence[PostingRequirement],
+    coverage: Iterable[RequirementCoverage],
+    combine: Callable[[int, int], int] = add,
 ) -> Mapping[UUID, int]:
     """Points of each fact: one that supports several requirements gets the points of all."""
     kinds = {requirement.id: requirement.kind for requirement in requirements}
     points: defaultdict[UUID, int] = defaultdict(int)
     for item in coverage:
         for fact_id in item.fact_ids:
-            points[fact_id] += _POINTS[kinds[item.requirement_id], item.status]
+            earned = _POINTS[kinds[item.requirement_id], item.status]
+            points[fact_id] = combine(points[fact_id], earned)
     return points
 
 
-def _best_of_each_job(ranked: Sequence[Fact], points: Mapping[UUID, int]) -> list[Fact]:
+def _missing_evidence(
+    usable: Sequence[Fact], coverage: Iterable[RequirementCoverage], kept: set[UUID]
+) -> set[UUID]:
+    """The best fact of each supported requirement that the CV would say nothing about.
+
+    The points of a fact add up over requirements, so the only evidence of one of them can be below
+    the limit of its job. The limits are for repetition, and this is not.
+    """
+    missing: set[UUID] = set()
+    for item in coverage:
+        if not set(item.fact_ids) & (kept | missing):
+            missing.update([fact.id for fact in usable if fact.id in item.fact_ids][:1])
+    return missing
+
+
+def _best_of_each_job(
+    jobs: Iterable[Sequence[Fact]], points: Mapping[UUID, int], limit: int
+) -> list[Fact]:
     return [
         fact
-        for job in _by_heading(ranked)
-        for position, fact in enumerate(job[:MAX_LINES_PER_JOB])
+        for job in jobs
+        for position, fact in enumerate(job[:limit])
         if points[fact.id] > 0 or position < MIN_LINES_PER_JOB
     ]
 
 
-def _best_projects(ranked: Sequence[Fact]) -> list[Fact]:
-    projects = _by_heading(ranked)[:MAX_PROJECTS]
-    return [fact for project in projects for fact in project[:MAX_LINES_PER_PROJECT]]
+def _best_projects(projects: Sequence[Sequence[Fact]], limit: int) -> list[Fact]:
+    return [fact for project in projects[:limit] for fact in project[:MAX_LINES_PER_PROJECT]]
 
 
 def _by_heading(ranked: Sequence[Fact]) -> list[list[Fact]]:
@@ -181,9 +297,14 @@ def _by_heading(ranked: Sequence[Fact]) -> list[list[Fact]]:
 
 
 def _skills(
-    practice: Sequence[Fact], requirements: Sequence[PostingRequirement]
+    practice: Sequence[Fact],
+    requirements: Sequence[PostingRequirement],
+    coverage: Iterable[RequirementCoverage],
 ) -> PlannedLine | None:
     """List the technologies used at work or in projects, the ones that the posting names first.
+
+    Then the ones of the facts that support a requirement. A posting often asks for "automated
+    tests" without naming a tool, and the tools are in the facts behind that requirement.
 
     A technology of a course goes with the course, where nobody can take it for experience. Names
     need no translation, so facts without an approved variant count too.
@@ -194,11 +315,16 @@ def _skills(
     evidence: dict[str, Fact] = {}
     uses: defaultdict[str, int] = defaultdict(int)
     technologies: dict[str, Technology] = {}
+    # By the best requirement that a fact supports, and not by the sum: a tool for the only
+    # requirement about tests matters as much as one that is used everywhere.
+    support = _relevance(requirements, coverage, combine=max)
+    relevance: defaultdict[str, int] = defaultdict(int)
     for fact in practice:
         for technology in fact.technologies:
             technologies[technology.name] = technology
             evidence.setdefault(technology.name, fact)
             uses[technology.name] += 1
+            relevance[technology.name] = max(relevance[technology.name], support[fact.id])
 
     requested = [
         name
@@ -216,10 +342,15 @@ def _skills(
                     spelled.setdefault(name, known)
     others = sorted(
         technologies.keys() - spelled.keys(),
-        # If there is no room for all of them, the ones used at work stay.
-        key=lambda name: (evidence[name].kind is FactKind.PROJECT, -uses[name], name),
+        # If they are too many, the relevant ones stay, and then the ones used at work.
+        key=lambda name: (
+            -relevance[name],
+            evidence[name].kind is FactKind.PROJECT,
+            -uses[name],
+            name,
+        ),
     )
-    names = [*spelled, *others][:MAX_SKILLS]
+    names = [*spelled, *others[: max(0, MAX_SKILLS - len(spelled))]]
     if not names:
         return None
     return PlannedLine(
