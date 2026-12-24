@@ -107,7 +107,7 @@ def test_a_cv_is_approved_once(cv_id: UUID, folder: Path) -> None:
 
 
 def test_a_rewritten_line_is_shown_with_its_approved_text(
-    approved_profile: Engine, fake: FakeModel, folder: Path
+    approved_profile: Engine, fake: FakeModel, no_room: None, folder: Path
 ) -> None:
     fake.draft = lambda line: line["approved_text"].replace("Reduced CI time", "CI time")
 

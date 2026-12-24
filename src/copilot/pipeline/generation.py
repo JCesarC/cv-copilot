@@ -316,6 +316,11 @@ def describe_cv(cv: GeneratedCV) -> Iterator[str]:
         for line in rewritten:
             yield f"  - {line.plan.source}"
             yield f"  + {line.text}"
+            if refused := line.why_not_approved:
+                reasons = "; ".join(f"{item.rule}: {item.reason}" for item in refused)
+                yield f"      your text did not pass: {reasons}"
+            else:
+                yield "      your text would have made the CV a page longer"
     if cv.result.dropped:
         yield ""
         yield from _describe_dropped(cv.result.dropped)

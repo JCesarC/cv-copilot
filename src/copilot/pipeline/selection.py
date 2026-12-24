@@ -222,6 +222,31 @@ def select_lines(
     )
 
 
+def restore_texts(
+    lines: Sequence[DraftLine], approved: Mapping[int, str], count_pages: PageCounter
+) -> Set[int]:
+    """Which lines can take their approved text back without making the CV longer.
+
+    `approved` has that text by the position of the line. The lines are tried in the order of the
+    CV, so when there is not room for all of them, the ones that are read first win.
+    """
+    current = list(lines)
+    pages = count_pages(current)
+    restored: set[int] = set()
+    for position, text in sorted(approved.items()):
+        trial = list(current)
+        trial[position] = current[position].model_copy(update={"text": text})
+        if count_pages(trial) <= pages:
+            current = trial
+            restored.add(position)
+    return restored
+
+
+def shortest_skills(skills: Sequence[Skill]) -> Sequence[Skill]:
+    """The list that the page is measured with. The other names only take the room left over."""
+    return skills[: _fewest_skills(skills)]
+
+
 def fit_skills(
     skills: Sequence[Skill], others: Sequence[DraftLine], count_pages: PageCounter
 ) -> Sequence[Skill]:
