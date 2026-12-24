@@ -193,7 +193,7 @@ def _uses_approved_text(line: LineProgress) -> bool:
     """Whether the next draft is the approved text itself, without asking the model."""
     if not line.failures:
         # There is nothing to adapt in the name of a degree or in a list of skills.
-        return line.plan.section is not Section.EXPERIENCE
+        return line.plan.section not in (Section.EXPERIENCE, Section.PROJECTS)
     # A good fact must not be lost to bad rewrites: the last try is the text that was approved.
     tried = {failure.text for failure in line.failures}
     return len(line.failures) == MAX_LINE_ATTEMPTS - 1 and line.plan.source not in tried

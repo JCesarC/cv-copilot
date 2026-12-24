@@ -11,7 +11,7 @@ from datetime import date
 from uuid import UUID
 
 from copilot.domain import (
-    WORK_KINDS,
+    PRACTICE_KINDS,
     Angle,
     CoverageStatus,
     Fact,
@@ -30,6 +30,9 @@ MAX_LINES_PER_JOB = 5
 MIN_LINES_PER_JOB = 3
 """A job with little to do with the posting keeps some lines: without them it would be a hole in the
 history of the candidate."""
+MAX_PROJECTS = 3
+MAX_LINES_PER_PROJECT = 3
+"""Unlike a job, a project that is missing leaves no hole, so only the most relevant ones appear."""
 MAX_CREDENTIALS = 6
 MAX_SKILLS = 15
 
@@ -48,6 +51,7 @@ _ANGLES = {
 _SECTIONS = {
     FactKind.ACHIEVEMENT: Section.EXPERIENCE,
     FactKind.RESPONSIBILITY: Section.EXPERIENCE,
+    FactKind.PROJECT: Section.PROJECTS,
     FactKind.EDUCATION: Section.EDUCATION,
     FactKind.CERTIFICATION: Section.CREDENTIALS,
     FactKind.COURSE: Section.CREDENTIALS,
@@ -112,6 +116,7 @@ def select_lines(
         if fact.id in chosen:
             by_section[_SECTIONS[fact.kind]].append(fact)
     by_section[Section.EXPERIENCE] = _best_of_each_job(by_section[Section.EXPERIENCE], points)
+    by_section[Section.PROJECTS] = _best_projects(by_section[Section.PROJECTS])
     by_section[Section.EDUCATION].sort(key=lambda fact: fact.end_date or date.max, reverse=True)
     del by_section[Section.CREDENTIALS][MAX_CREDENTIALS:]
 
@@ -125,7 +130,7 @@ def select_lines(
         for section in Section
         for fact in by_section[section]
     ]
-    if skills := _skills([fact for fact in ranked if fact.kind in WORK_KINDS], requirements):
+    if skills := _skills([fact for fact in ranked if fact.kind in PRACTICE_KINDS], requirements):
         lines.insert(0, skills)
     return Selection(
         lines=tuple(lines),
@@ -146,29 +151,43 @@ def _relevance(
 
 
 def _best_of_each_job(ranked: Sequence[Fact], points: Mapping[UUID, int]) -> list[Fact]:
-    jobs: defaultdict[tuple[object, ...], list[Fact]] = defaultdict(list)
-    for fact in ranked:
-        # The same grouping as the renderer: other dates or another title are another job.
-        jobs[fact.organization, fact.title, fact.start_date, fact.end_date].append(fact)
     return [
         fact
-        for job in jobs.values()
+        for job in _by_heading(ranked)
         for position, fact in enumerate(job[:MAX_LINES_PER_JOB])
         if points[fact.id] > 0 or position < MIN_LINES_PER_JOB
     ]
 
 
-def _skills(work: Sequence[Fact], requirements: Sequence[PostingRequirement]) -> PlannedLine | None:
-    """List the technologies used at work, the ones that the posting names first.
+def _best_projects(ranked: Sequence[Fact]) -> list[Fact]:
+    projects = _by_heading(ranked)[:MAX_PROJECTS]
+    return [fact for project in projects for fact in project[:MAX_LINES_PER_PROJECT]]
 
-    Only at work: a technology of a course goes with the course, where nobody can take it for
-    experience. Names need no translation, so facts without an approved variant count too.
+
+def _by_heading(ranked: Sequence[Fact]) -> list[list[Fact]]:
+    """The facts of each job or project, the one with the most relevant fact first."""
+    groups: defaultdict[tuple[object, ...], list[Fact]] = defaultdict(list)
+    for fact in ranked:
+        # The same grouping as the renderer: other dates or another title are another job.
+        groups[fact.organization, fact.title, fact.start_date, fact.end_date].append(fact)
+    return list(groups.values())
+
+
+def _skills(
+    practice: Sequence[Fact], requirements: Sequence[PostingRequirement]
+) -> PlannedLine | None:
+    """List the technologies used at work or in projects, the ones that the posting names first.
+
+    A technology of a course goes with the course, where nobody can take it for experience. Names
+    need no translation, so facts without an approved variant count too.
     """
-    # `work` has the most relevant fact first, and that is the one that each technology cites.
+    # Each technology cites its most relevant fact, and a job is better evidence than a project.
+    # Sorting keeps the order of relevance inside each group.
+    practice = sorted(practice, key=lambda fact: fact.kind is FactKind.PROJECT)
     evidence: dict[str, Fact] = {}
     uses: defaultdict[str, int] = defaultdict(int)
     technologies: dict[str, Technology] = {}
-    for fact in work:
+    for fact in practice:
         for technology in fact.technologies:
             technologies[technology.name] = technology
             evidence.setdefault(technology.name, fact)
@@ -188,7 +207,11 @@ def _skills(work: Sequence[Fact], requirements: Sequence[PostingRequirement]) ->
                 if known.casefold() == request.casefold():
                     # As the posting spells it, because that is what an ATS looks for.
                     spelled.setdefault(name, known)
-    others = sorted(technologies.keys() - spelled.keys(), key=lambda name: (-uses[name], name))
+    others = sorted(
+        technologies.keys() - spelled.keys(),
+        # If there is no room for all of them, the ones used at work stay.
+        key=lambda name: (evidence[name].kind is FactKind.PROJECT, -uses[name], name),
+    )
     names = [*spelled, *others][:MAX_SKILLS]
     if not names:
         return None

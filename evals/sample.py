@@ -59,7 +59,7 @@ def tailoring_input(
 ) -> TailoringInput:
     """What `generate` gives to the graph, without a database.
 
-    The search is replaced by offering every fact for every requirement, which 12 facts allow.
+    The search is replaced by offering every fact for every requirement, which 13 facts allow.
     """
     requirements = tuple(
         PostingRequirement(

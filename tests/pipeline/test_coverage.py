@@ -77,6 +77,22 @@ def test_only_found_facts_are_shown_with_the_date() -> None:
     assert prompt["today"] == "2026-01-15"
 
 
+def test_the_dates_of_a_project_are_not_shown() -> None:
+    # Whatever the model does, it cannot add them to the years of experience.
+    project = PROFILE.facts["project-trail-alerts"]
+    server = StubServer(answer={"requirements": [answer("R1", "gap")]})
+    candidates = {QUEUES.id: {project.id: 0.02, PIPELINE.id: 0.01}}
+
+    assess_coverage(server.client(), (QUEUES,), FACTS, candidates, today=date(2026, 1, 15))
+
+    content = server.requests[0]["messages"][0]["content"]
+    facts = {fact["summary"]: fact for fact in json.loads(content)["facts"].values()}
+    assert facts[project.summary]["kind"] == "project"
+    assert "dates" not in facts[project.summary]
+    assert "dates" in facts[PIPELINE.summary]
+    assert "2016" not in content
+
+
 def test_support_from_a_fact_that_was_not_found_is_a_gap() -> None:
     server, _ = assess(answer("R1", "gap"), answer("R2", "gap"))
     on_call = reference_of(server, ON_CALL.summary)

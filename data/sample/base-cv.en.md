@@ -17,6 +17,12 @@ ada@example.com | +1 555 0100 | Springfield (remote)
 - Reduced the CI time of the main repository from 25 to 8 minutes.
 - Maintained the REST integrations with 5 shipping carriers.
 
+## Projects
+
+### Trail Alerts (2016 to 2019)
+
+- Built a web service that sends storm alerts for 25 hiking trails.
+
 ## Education
 
 - BSc in Computer Science, Example State University (2015 to 2019)

@@ -66,13 +66,13 @@ def test_approved_texts_pass_in_one_round() -> None:
     assert result.accepted[1].text == APPROVED
 
 
-def test_only_experience_is_adapted_and_the_judge_reads_every_line() -> None:
+def test_only_experience_and_projects_are_adapted_and_the_judge_reads_every_line() -> None:
     fake = model()
 
     result = run(fake)
 
     (drafted,), (judged,) = fake.prompts("draft"), fake.prompts("judge")
-    assert {line["section"] for line in drafted["lines"]} == {"experience"}
+    assert {line["section"] for line in drafted["lines"]} == {"experience", "projects"}
     assert drafted["lines"][0]["requirements"] == [QUEUES]
     assert [line["text"] for line in judged["lines"]] == [line.text for line in result.lines]
 
