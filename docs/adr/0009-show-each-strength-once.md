@@ -12,6 +12,7 @@ The first CVs for a real posting had no false claim, and were weaker than the ba
 - **The five lines of a job repeated the same strength.** The points of a fact add up over requirements, so several facts about the same requirements won over the only good evidence of another one. Nothing told the maintainer what was left out.
 - **Skills cut by how often they are used.** The posting asked for tests without naming a tool, so the testing tools, used in few facts, were the first to go.
 - **The phrasing followed the template.** There is a single template, `backend`, so a full stack CV used the backend phrasing of each fact, even if the full stack one had the numbers and technologies that the posting wanted.
+- **Evidence that nobody counted.** A must-have was supported only by a project, although a line of a job showed it too. The reason written by the model mentioned that job, and its list of facts did not. That list decides the points, so the line lost its place. The search could hide a fact in the same way: it offered at most 8 for each requirement, and more facts than that can share a common technology.
 - **Drafts that lost their best part.** The model shortened an approved line by cutting its percentage. No rule noticed, because what was left was true.
 
 A first version of this change let a job grow to eight lines if the page had room. The maintainer read the result and rejected it: there were already many lines, and what was missing was a better choice.
@@ -23,6 +24,8 @@ What the choice has to satisfy: the same coverage still gives the same CV, every
 - **A job shows at most 5 lines, chosen one at a time.** Each time that a requirement was already shown, by any job, one more proof of it is worth half. A strong line can still repeat a requirement, but not five times while another one is missing. The points are the ones of ADR 0005.
 - **Two projects instead of three,** chosen in the same way after the jobs, so that they show what the jobs do not.
 - **The only evidence of a must-have requirement always appears,** even over the limits. The report says that the requirement is supported, so the CV has to show it. A nice-to-have does not justify a longer CV.
+- **A project does not stand in for a job.** If a job shows a must-have too, the CV has a line of that job, even over the limits.
+- **Every fact that shows a requirement counts.** The coverage model names all of them, and the search offers, besides the first 8, every fact that used a technology that the requirement names.
 - **The result lists what was left out,** so the maintainer does not have to discover it by comparing.
 - **Languages go in one line of the header.** They are still lines with their facts and their checks. Only the place changes.
 - **Skills add up use and relevance.** After the ones that the posting names, each technology gets a point for every fact that uses it, plus the points of the best requirement that one of those facts supports. The line holds 25 names instead of 15, and up to 40 if they do not make the CV a page longer. What the posting names is never cut. A relevant technology of a project can now go before an irrelevant one of a job.
@@ -37,6 +40,8 @@ What the choice has to satisfy: the same coverage still gives the same CV, every
 | More lines if the page has room | It was tried. It adds the repeated lines too, and a reader skims a long list |
 | Show a requirement once and give no value to a second proof | A line that proves three important requirements would lose to one that proves a minor one |
 | Let a model choose the lines that stand out | Two runs could give two CVs, and "the model preferred it" explains nothing |
+| Offer more than 8 facts for every requirement | It adds noise to the ones that name no technology, and a fixed number fails again when the profile grows |
+| Give points to every fact that has the technology, without asking the model | Having used a tool does not show "3 years in production", so it would skip the judgment that coverage exists for |
 | No projects in a CV with years of experience | A project can be the only evidence of something that the posting asks for |
 | Order the skills only by relevance | A tool of one relevant fact goes before a framework used in several |
 | Put frameworks and databases before other skills | The technologies have no category. It is worth doing together with skills in groups |
