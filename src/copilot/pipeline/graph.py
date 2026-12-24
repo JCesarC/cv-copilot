@@ -6,7 +6,7 @@ It reads neither the database nor files: `copilot.pipeline.generation` loads the
 the result. That way the tests and the evals run exactly the same graph (docs/spec.md, section 6).
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
 from datetime import date
 from enum import StrEnum
@@ -26,6 +26,7 @@ from copilot.domain import (
     Language,
     PostingRequirement,
     Rejection,
+    Requirement,
     RequirementCoverage,
     Section,
     Summary,
@@ -206,17 +207,20 @@ def _uses_approved_text(line: LineProgress) -> bool:
     return len(line.failures) == MAX_LINE_ATTEMPTS - 1 and line.plan.source not in tried
 
 
+def known_technologies(
+    technologies: Iterable[Technology], requirements: Iterable[Requirement]
+) -> list[Technology]:
+    """What rule 3 has to recognize: the fact base, and also the posting.
+
+    The technologies of the posting are the likeliest to leak into a draft.
+    """
+    asked = (Technology(name=name) for item in requirements for name in item.technologies)
+    return [*technologies, *asked]
+
+
 def _validate(state: State) -> State:
     given = state["input"]
-    # The posting's technologies are the likeliest to leak into a draft, so rule 3 has to know them.
-    known = [
-        *given.technologies,
-        *(
-            Technology(name=name)
-            for requirement in given.requirements
-            for name in requirement.technologies
-        ),
-    ]
+    known = known_technologies(given.technologies, given.requirements)
 
     def check(line: LineProgress) -> LineProgress:
         rejections = validate_cv_line(

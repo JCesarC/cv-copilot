@@ -1,17 +1,28 @@
 import os
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
+from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
 import pytest
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import Connection, Engine, create_engine, text
+from fake_model import FakeModel
+from sqlalchemy import Connection, Engine, create_engine, text, update
 from sqlalchemy.orm import Session
+from typer.testing import CliRunner
 
+from copilot import cli
+from copilot.db import models
 from copilot.db.engine import DATABASE_URL_VARIABLE, database_url
+from copilot.db.models import EMBEDDING_DIMENSIONS
+from copilot.pipeline.analysis import AnalysisResult
+from evals.posting_analysis import load_cases
+from evals.sample import PROFILE
 
+TUNING = "Strong SQL, and experience tuning PostgreSQL in production"
+"""The only requirement of the backend posting that `fake` finds support for."""
 PYPROJECT = Path(__file__).parents[2] / "pyproject.toml"
 
 
@@ -72,3 +83,37 @@ def cli_database(monkeypatch: pytest.MonkeyPatch) -> Iterator[Engine]:
         url = engine.url.set(drivername="postgresql").render_as_string(hide_password=False)
         monkeypatch.setenv(DATABASE_URL_VARIABLE, url)
         yield engine
+
+
+class SameEmbedder:
+    """Every text is equally close, so only the words decide."""
+
+    def embed_documents(self, texts: Sequence[str]) -> list[list[float]]:
+        return [[1.0, *[0.0] * (EMBEDDING_DIMENSIONS - 1)] for _ in texts]
+
+    embed_queries = embed_documents
+
+
+@pytest.fixture
+def fake(monkeypatch: pytest.MonkeyPatch) -> FakeModel:
+    """The commands of the CLI with prepared answers instead of the models."""
+    case = next(case for case in load_cases() if case.posting == "backend-engineer.md")
+    fake = FakeModel(support={TUNING: ("Reduced the p95 latency",)})
+    client = fake.server().client()
+    monkeypatch.setattr(cli, "create_client", lambda: client)
+    monkeypatch.setattr(cli, "LocalEmbedder", SameEmbedder)
+    monkeypatch.setattr(
+        cli, "analyze_posting", lambda client, text: AnalysisResult(case.expected, ())
+    )
+    return fake
+
+
+@pytest.fixture
+def approved_profile(cli_database: Engine) -> Engine:
+    """The fictional profile, with every variant approved."""
+    assert CliRunner().invoke(cli.app, ["ingest-facts", str(PROFILE)], input="y\n").exit_code == 0
+    with Session(cli_database) as session:
+        session.execute(update(models.FactVariant).values(approved_at=datetime.now(UTC)))
+        session.execute(update(models.Summary).values(approved_at=datetime.now(UTC)))
+        session.commit()
+    return cli_database

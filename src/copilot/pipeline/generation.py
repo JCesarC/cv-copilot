@@ -320,6 +320,7 @@ def describe_cv(cv: GeneratedCV) -> Iterator[str]:
     yield f"CV {cv.row.id} (draft, {len(cv.result.accepted)} lines)"
     yield f"  PDF: {cv.pdf_path}"
     yield f"  Markdown: {cv.markdown_path}"
+    yield f"  Next: copilot approve {cv.row.id}"
 
 
 def _describe_dropped(lines: Sequence[LineProgress]) -> Iterator[str]:
