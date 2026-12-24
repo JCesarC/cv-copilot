@@ -323,7 +323,7 @@ def test_what_the_summary_says_gets_a_line_unless_a_must_needs_it() -> None:
     told, better = make_fact("told"), make_fact("better")
     facts = [*musts, told, better]
     proofs = [
-        *((MUST, (), [fact]) for fact in musts),
+        *((kind, (), [fact]) for fact in musts for kind in (MUST, NICE)),
         (NICE, (), [told]),
         (NICE, (), [better]),
         (NICE, ("AWS",), [better]),
@@ -344,7 +344,8 @@ def test_what_the_summary_says_gets_a_line_unless_a_must_needs_it() -> None:
 
     # One more must takes the last place: the summary was not written for this posting.
     needed = make_fact("needed")
-    full = texts(select_proofs([*facts, needed], *proofs, (MUST, (), [needed]), summary=summary))
+    more = [(MUST, (), [needed]), (NICE, (), [needed])]
+    full = texts(select_proofs([*facts, needed], *proofs, *more, summary=summary))
     assert "needed" in full
     assert "told" not in full
 
