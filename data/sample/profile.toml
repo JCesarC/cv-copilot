@@ -8,6 +8,9 @@
 #   work and projects are current, and education and courses are in progress.
 # - Every number that a CV may show has to be in `metrics`, and every technology in `technologies`.
 # - Each variant, headline and summary needs your approval before a CV can use it.
+# - The skills section is printed in groups. Common technologies already have one. To choose it, or
+#   for a name under "Other", set `category` in `technologies`: languages, backend, frontend,
+#   databases, cloud_devops or ai.
 
 technologies = [
   { name = "Amazon Web Services", aliases = ["AWS"] },
@@ -15,7 +18,7 @@ technologies = [
   { name = "Amazon SQS", aliases = ["SQS"] },
   { name = "GitHub Actions" },
   { name = "PostgreSQL", aliases = ["Postgres"] },
-  { name = "pgvector" },
+  { name = "pgvector", category = "ai" },
   { name = "Python" },
 ]
 

@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Draft 0.19 |
+| Status | Draft 0.20 |
 | Maintainer | JCesarC |
 | Last updated | 2026-12-24 |
 | Repository | `cv-copilot` |
@@ -57,7 +57,7 @@ Positioning: **fact-grounded tailoring with evaluation**, not a CV generator and
 | `fact_variants` | id, fact_id, language (en, es), angle, title, text, approved_at, embedding (vector(1024)) |
 | `role_texts` | id, section (headline, summary), role, language (en, es), text, approved_at; one for each section, role and language |
 | `role_text_facts` | role_text_id, fact_id |
-| `technologies` | id, name, aliases (text[]) |
+| `technologies` | id, name, aliases (text[]), category (languages, backend, frontend, databases, cloud_devops, ai; null for the usual one) |
 | `fact_technologies` | fact_id, technology_id |
 | `postings` | id, source (pasted, greenhouse, lever, ashby), url, company, title, seniority, location, raw_text, fetched_at |
 | `requirements` | id, posting_id, kind (must, nice), text, technologies (text[]), embedding (vector(1024)) |
@@ -117,6 +117,7 @@ flowchart TD
 - **Drafting** keeps the approved text of a line. A model is asked for another one only when that text fails a check, or when the CV takes more than a page with the approved texts and a shorter line can save room. Constrained rewrites can only shorten or reorder; they never add information. Only experience and project lines are shortened for room, and the last try is the approved text itself. A shorter line keeps every number and technology (rule 8). See [ADR 0005](adr/0005-draft-only-with-approved-words.md).
 - **Restoring:** when every line is decided, a rewritten line gets its approved text back if the CV does not get a page longer with it. The lines are tried in the order of the CV, so if there is not room for all of them, the ones that are read first win. The approved text passes the rules and the judge before it goes back, and one that failed them is not tried again. The result lists the rewritten lines that are left, each with its reason. See [ADR 0010](adr/0010-keep-the-approved-text-when-it-fits.md).
 - **Skills** are one line written by code: the technologies of verified work facts and projects, the ones that the posting names first and spelled as it spells them. The rest are ordered by how many facts use them and by the best requirement that those facts support, because a posting that asks for automated tests may name no tool. The line holds 25 names, and always the ones that the posting names. The checks read up to 40, and code prints the ones that fit in the page once the other lines are final. A technology that was used in both cites the job. The technologies of a course stay with the course. They are names, so they need no variant and no translation.
+- **Skill groups:** the section is printed as one row for each group: Languages, Backend, Frontend, Databases, Cloud & DevOps and AI, in that order. Each technology is in one group. Code has the usual group of common names, the maintainer can choose another in the profile file, and a name without a group is printed under Other and listed in the result. Inside a group, the names keep the order of the skills line. Grouping happens at rendering: the line that the rules check and the database stores is still one list. See [ADR 0017](adr/0017-group-skills-when-printing.md).
 - **Role:** it decides the headline, the summary and which phrasing of a fact goes first. The title of the posting names it: code looks for full stack, backend, AI and cloud, in that order, and otherwise it is software. The maintainer can choose another.
 - **Headline:** the approved headline of the role goes under the name, word for word, with the same checks, the same single try and the same warning as the summary. Its facts do not change the selection of lines. See [ADR 0013](adr/0013-a-headline-names-the-work.md).
 - **Summary:** the CV opens with the approved summary of the role, word for word. A summary that a check rejects is dropped without a retry, because its text cannot change. Without an approved one for the role and the language, the CV has no summary and the result says why. See [ADR 0007](adr/0007-summaries-are-written-by-the-maintainer.md).
