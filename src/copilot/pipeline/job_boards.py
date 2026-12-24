@@ -2,7 +2,7 @@
 
 The address that the user or a model gives is never requested. It is only parsed, and the request
 goes to the API of the board that it names, so a link cannot make the copilot call anything else.
-See docs/adr/0015-read-postings-from-job-board-apis.md.
+See docs/adr/0016-read-postings-from-job-board-apis.md.
 """
 
 import json

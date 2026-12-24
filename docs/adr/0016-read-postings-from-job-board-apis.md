@@ -1,4 +1,4 @@
-# ADR 0015: Read postings from the APIs of the job boards, never from the given address
+# ADR 0016: Read postings from the APIs of the job boards, never from the given address
 
 - **Status:** Accepted when the pull request that adds it is merged
 - **Date:** 2026-12-24

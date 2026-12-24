@@ -129,7 +129,7 @@ flowchart TD
   - The Markdown uses the layout of the base CV, so that the diff compares content.
   - A PDF is only produced if a parser can recover its text: a character that the font cannot draw is an error.
   - Contact details are a separate input of the renderer. The rendered Markdown and PDF contain them, so neither is ever part of a prompt.
-- **Posting ingestion:** pasted text, or since M1 a link to one posting on Greenhouse, Lever or Ashby, read through their public job board APIs. The given address is only parsed: the request goes to the API of the board, and follows no redirect. See [ADR 0015](adr/0015-read-postings-from-job-board-apis.md). No LinkedIn scraping.
+- **Posting ingestion:** pasted text, or since M1 a link to one posting on Greenhouse, Lever or Ashby, read through their public job board APIs. The given address is only parsed: the request goes to the API of the board, and follows no redirect. See [ADR 0016](adr/0016-read-postings-from-job-board-apis.md). No LinkedIn scraping.
   - A link is analyzed and stored like pasted text: the title, then the company and the location when the board states them, then the description without its HTML. The title, company and location of the board replace the ones that the model read.
   - A stored link is not read again, so it still works after the company closes the posting. `analyze --again` reads it again.
   - A link of another site, or a posting that the board no longer has, is an error that asks for the text.
