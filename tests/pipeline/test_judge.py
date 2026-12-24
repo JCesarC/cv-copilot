@@ -1,10 +1,11 @@
 import json
 from typing import Any
 
+import pytest
 from anthropic_stub import StubServer
 
 from copilot.domain import DraftLine, LineRule, Section
-from copilot.llm import LARGER_MODEL
+from copilot.llm import LARGER_MODEL, MODE_VARIABLE, MODEL, LLMError, Mode
 from copilot.validation import judge_lines
 from evals.sample import load_sample_profile
 
@@ -12,6 +13,11 @@ PROFILE = load_sample_profile()
 SEARCH = PROFILE.facts["acme-support-search"]
 LATENCY = PROFILE.facts["acme-orders-latency"]
 FACTS = tuple(PROFILE.facts.values())
+
+
+@pytest.fixture(autouse=True)
+def default_mode(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv(MODE_VARIABLE, raising=False)
 
 
 def line(text: str, *facts: Any) -> DraftLine:
@@ -68,6 +74,31 @@ def test_the_judge_uses_the_larger_model() -> None:
     judge_lines(server.client(), LINES, FACTS)
 
     assert server.requests[0]["model"] == LARGER_MODEL
+
+
+def test_the_economy_mode_judges_with_the_small_model_and_its_rules(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(MODE_VARIABLE, "economy")
+    server = StubServer(answer={"verdicts": []})
+
+    judge_lines(server.client(), LINES, FACTS)
+    judge_lines(server.client(), LINES, FACTS, mode=Mode.QUALITY)
+
+    economy, quality = server.requests
+    assert (economy["model"], economy["output_config"]["effort"]) == (MODEL, "high")
+    assert (quality["model"], quality["output_config"]["effort"]) == (LARGER_MODEL, "medium")
+    assert economy["system"].startswith(quality["system"])
+    assert len(economy["system"]) > len(quality["system"])
+
+
+def test_an_unknown_mode_is_an_error_before_any_call(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(MODE_VARIABLE, "cheap")
+    server = StubServer(answer={"verdicts": []})
+
+    with pytest.raises(LLMError, match="economy"):
+        judge_lines(server.client(), LINES, FACTS)
+    assert not server.requests
 
 
 def test_the_judge_sees_the_cited_facts_and_no_evidence() -> None:
