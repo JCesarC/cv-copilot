@@ -23,6 +23,7 @@ What the choice has to satisfy: the same coverage still gives the same CV, every
 - **The result lists what was left out,** so the maintainer does not have to discover it by comparing.
 - **Skills add up use and relevance.** After the ones that the posting names, each technology gets a point for every fact that uses it, plus the points of the best requirement that one of those facts supports. The line holds 25 names instead of 15, and up to 40 if the page has room. What the posting names is never cut. A relevant technology of a project can now go before an irrelevant one of a job.
 - **The room goes first to work and projects that support a requirement,** then to more skills, and then to projects that do not.
+- **The skills are cut at the end.** The checks read the longest list, and once every other line is final, code prints the names that fit. Fewer names cannot add a claim, so there is nothing to check again.
 - **The phrasing is the one that names more of the technologies of the posting,** and then the one for the role. The template only decides how the CV looks.
 - **A draft cannot lose a number or a technology (rule 8).** Code checks it, and the line is drafted again with the reason. As always, the last try is the approved text. The prompt also asks to keep the result of the work, and to cut only above 35 words instead of 25, because a line of 35 words takes the same two lines of the page.
 
@@ -43,7 +44,7 @@ What the choice has to satisfy: the same coverage still gives the same CV, every
 ## Consequences
 
 - The graph receives a function that counts pages. It holds the contact details, which take room too, so they stay out of the state and of every prompt.
-- The room is measured with the approved texts. If drafts are shorter, or a line is dropped, some room can be left.
+- The lines are chosen with the approved texts. If drafts are shorter, or a line is dropped, the room goes to more skills and not to more lines.
 - A second page that is almost empty counts as room, so a CV that needs one can grow inside it.
 - Rule 8 leaves less to shorten: a long text full of numbers stays long. The place to fix that is the variant.
 - When the page is full, the skills after the 25th are left out, even a common one that the posting does not ask for.

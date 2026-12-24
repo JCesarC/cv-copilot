@@ -1,6 +1,6 @@
 """The state machine that turns the facts found for a posting into checked CV lines.
 
-    assess coverage -> select -> draft -> validate -> judge -> finished, or back to draft
+    assess coverage -> select -> draft -> validate -> judge -> fit the skills, or back to draft
 
 It reads neither the database nor files: `copilot.pipeline.generation` loads the input and stores
 the result. That way the tests and the evals run exactly the same graph (docs/spec.md, section 6).
@@ -35,7 +35,15 @@ from copilot.domain import (
 )
 from copilot.pipeline.coverage import Candidates, assess_coverage
 from copilot.pipeline.drafting import DraftRequest, draft_texts
-from copilot.pipeline.selection import PageCounter, PlannedLine, Selection, select_lines
+from copilot.pipeline.selection import (
+    SKILL_SEPARATOR,
+    PageCounter,
+    PlannedLine,
+    Selection,
+    fit_skills,
+    select_lines,
+    skills_line,
+)
 from copilot.validation import check_details, judge_lines, validate_cv_line
 
 
@@ -274,6 +282,33 @@ def route_after_checks(state: State) -> Literal["draft", "finished"]:
     return "draft" if pending else "finished"
 
 
+def _fit(state: State) -> State:
+    """Leave the skills that fit in the page, now that no other line can change."""
+    selection = state["selection"]
+    accepted = [line for line in state["lines"] if line.accepted]
+    listed = next((line for line in accepted if line.plan.section is Section.SKILLS), None)
+    if listed is None:
+        return {}
+    # A retry can have removed names from the list.
+    names = set(listed.text.split(SKILL_SEPARATOR))
+    skills = fit_skills(
+        [skill for skill in selection.skills if skill.name in names],
+        [line.line for line in accepted if line is not listed],
+        pages=selection.pages,
+        count_pages=state["input"].count_pages,
+    )
+    if not skills or len(skills) == len(names):
+        return {}
+    # The plan is cut at the same skill, so that the result does not show this as a rewrite.
+    last = selection.skills.index(skills[-1])
+    fitted = replace(
+        listed,
+        plan=skills_line(selection.skills[: last + 1]),
+        draft=skills_line(skills).source,
+    )
+    return {"lines": tuple(fitted if line is listed else line for line in state["lines"])}
+
+
 def _build_graph() -> CompiledStateGraph[State, Context, State, State]:
     graph = StateGraph(State, context_schema=Context)
     graph.add_node("assess", _assess)
@@ -281,12 +316,14 @@ def _build_graph() -> CompiledStateGraph[State, Context, State, State]:
     graph.add_node("draft", _draft)
     graph.add_node("validate", _validate)
     graph.add_node("judge", _judge)
+    graph.add_node("fit", _fit)
     graph.add_edge(START, "assess")
     graph.add_edge("assess", "select")
     graph.add_edge("select", "draft")
     graph.add_edge("draft", "validate")
     graph.add_edge("validate", "judge")
-    graph.add_conditional_edges("judge", route_after_checks, {"draft": "draft", "finished": END})
+    graph.add_conditional_edges("judge", route_after_checks, {"draft": "draft", "finished": "fit"})
+    graph.add_edge("fit", END)
     return graph.compile()
 
 

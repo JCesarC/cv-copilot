@@ -45,6 +45,7 @@ MAX_CREDENTIALS = 6
 MAX_SKILLS = 25
 MAX_SKILLS_WITH_ROOM = 40
 """The technologies that the posting names always appear, even if they are more."""
+SKILL_SEPARATOR = ", "
 
 _POINTS = {
     (RequirementKind.MUST, CoverageStatus.COVERED): 4,
@@ -94,9 +95,21 @@ type PageCounter = Callable[[Sequence[DraftLine]], int]
 
 
 @dataclass(frozen=True)
+class Skill:
+    name: str
+    fact_id: UUID
+    requested: bool
+    """Whether the posting names it."""
+
+
+@dataclass(frozen=True)
 class Selection:
     lines: tuple[PlannedLine, ...]
-    """In the order to print them."""
+    """In the order to print them. The skills are the longest list that can appear."""
+    skills: tuple[Skill, ...]
+    """The ones of that list, the first ones to print first."""
+    pages: int
+    """How long the CV can be."""
     without_variant: tuple[Fact, ...]
     """Facts that cannot be used until the maintainer approves a variant in this language."""
     left_out: tuple[Fact, ...]
@@ -149,12 +162,14 @@ def select_lines(
             PlannedLine(section=Section.SUMMARY, source=summary.text, fact_ids=summary.fact_ids)
         )
     practice = [fact for fact in ranked if fact.kind in PRACTICE_KINDS]
-    skills = _skills(practice, requirements, coverage)
+    found = _skills(practice, requirements, coverage)
+    fewest = _fewest_skills(found)
+    skills = found[: max(fewest, MAX_SKILLS_WITH_ROOM)]
 
     def plan(kept: set[UUID], skill_count: int) -> tuple[PlannedLine, ...]:
         return (
             *opening,
-            *([_skills_line(skills[:skill_count])] if skills else []),
+            *([skills_line(skills[:skill_count])] if skills else []),
             *(
                 PlannedLine(
                     section=section,
@@ -193,7 +208,7 @@ def select_lines(
         )
     }
     extra = [fact for fact in usable if fact.id in with_room - kept]
-    skill_count = max(MAX_SKILLS, sum(skill.requested for skill in skills))
+    skill_count = fewest
     limit = pages(kept, skill_count)
 
     def add_if_it_fits(candidates: Iterable[Fact]) -> None:
@@ -205,21 +220,52 @@ def select_lines(
     # What supports a requirement says more than a list of names, and the list says more than a
     # project that has nothing to do with the posting.
     add_if_it_fits(fact for fact in extra if points[fact.id] > 0)
-    while (
-        skill_count < min(len(skills), MAX_SKILLS_WITH_ROOM)
-        and pages(kept, skill_count + 1) <= limit
-    ):
+    while skill_count < len(skills) and pages(kept, skill_count + 1) <= limit:
         skill_count += 1
     add_if_it_fits(fact for fact in extra if points[fact.id] == 0)
 
     return Selection(
-        lines=plan(kept, skill_count),
+        lines=plan(kept, len(skills)),
+        skills=tuple(skills),
+        pages=limit,
         without_variant=tuple(fact for fact in ranked if fact.id not in chosen),
         left_out=tuple(
             fact
             for fact in usable
             if fact.id not in kept and (points[fact.id] > 0 or fact.kind not in WORK_KINDS)
         ),
+    )
+
+
+def fit_skills(
+    skills: Sequence[Skill], others: Sequence[DraftLine], *, pages: int, count_pages: PageCounter
+) -> Sequence[Skill]:
+    """The skills to print next to the final text of the other lines.
+
+    Final texts can be shorter than the approved ones, which is the room that `select_lines` could
+    not count on. Removing names from a list that passed the checks cannot add a claim to it.
+    """
+    count = len(skills)
+    fewest = _fewest_skills(skills)
+
+    def fits() -> bool:
+        line = skills_line(skills[:count])
+        return count_pages([line.with_text(line.source), *others]) <= pages
+
+    while count > fewest and not fits():
+        count -= 1
+    return skills[:count]
+
+
+def _fewest_skills(skills: Sequence[Skill]) -> int:
+    return min(len(skills), max(MAX_SKILLS, sum(skill.requested for skill in skills)))
+
+
+def skills_line(skills: Sequence[Skill]) -> PlannedLine:
+    return PlannedLine(
+        section=Section.SKILLS,
+        source=SKILL_SEPARATOR.join(skill.name for skill in skills),
+        fact_ids=tuple(dict.fromkeys(skill.fact_id for skill in skills)),
     )
 
 
@@ -310,27 +356,11 @@ def _by_heading(ranked: Sequence[Fact]) -> list[list[Fact]]:
     return list(groups.values())
 
 
-@dataclass(frozen=True)
-class _Skill:
-    name: str
-    fact_id: UUID
-    requested: bool
-    """Whether the posting names it."""
-
-
-def _skills_line(skills: Sequence[_Skill]) -> PlannedLine:
-    return PlannedLine(
-        section=Section.SKILLS,
-        source=", ".join(skill.name for skill in skills),
-        fact_ids=tuple(dict.fromkeys(skill.fact_id for skill in skills)),
-    )
-
-
 def _skills(
     practice: Sequence[Fact],
     requirements: Sequence[PostingRequirement],
     coverage: Iterable[RequirementCoverage],
-) -> list[_Skill]:
+) -> list[Skill]:
     """The technologies used at work or in projects, the ones that the posting names first.
 
     The rest are ordered by how many facts use them plus the points of the best requirement that
@@ -381,6 +411,6 @@ def _skills(
         ),
     )
     return [
-        _Skill(spelled.get(name, name), evidence[name].id, requested=name in spelled)
+        Skill(spelled.get(name, name), evidence[name].id, requested=name in spelled)
         for name in (*spelled, *others)
     ]

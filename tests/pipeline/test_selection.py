@@ -35,6 +35,7 @@ from copilot.pipeline.selection import (
     MIN_LINES_PER_JOB,
     PageCounter,
     Selection,
+    fit_skills,
     select_lines,
 )
 from evals.sample import NOW
@@ -156,10 +157,13 @@ def supported_by_all(facts: Sequence[Fact]) -> dict[str, Any]:
     }
 
 
-def select_similar(facts: Sequence[Fact], count_pages: PageCounter) -> Selection:
+def select_similar(
+    facts: Sequence[Fact], count_pages: PageCounter, others: Sequence[Fact] = ()
+) -> Selection:
+    """Every one of `facts` supports the same requirement, and `others` support none."""
     return select_lines(
-        facts=facts,
-        variants=[phrase(fact) for fact in facts],
+        facts=[*facts, *others],
+        variants=[phrase(fact) for fact in (*facts, *others)],
         **supported_by_all(facts),
         language=Language.EN,
         role=Role.BACKEND,
@@ -293,7 +297,7 @@ def test_facts_without_an_approved_variant_in_the_language_are_left_out_and_list
 def test_unverified_facts_are_ignored() -> None:
     selection = select([make_fact("fact", verified_at=None)])
 
-    assert selection == Selection(lines=(), without_variant=(), left_out=())
+    assert selection == Selection(lines=(), skills=(), pages=0, without_variant=(), left_out=())
 
 
 def test_every_line_cites_its_fact_and_variant() -> None:
@@ -400,62 +404,60 @@ def many_tools(prefix: str, count: int = MAX_SKILLS + 5) -> tuple[Technology, ..
     return tuple(Technology(name=f"{prefix}{number:02}") for number in range(count))
 
 
-@pytest.mark.parametrize("room", [0, 3, 100])
-def test_skills_grow_only_if_the_page_has_room(room: int) -> None:
-    def count_pages(lines: Sequence[DraftLine]) -> int:
-        names = next(line.text for line in lines if line.section == Section.SKILLS).split(", ")
-        return 1 if len(names) <= MAX_SKILLS + room else 2
-
-    fact = make_fact("fact", technologies=many_tools("Tool", MAX_SKILLS_WITH_ROOM + 5))
-
-    source, _ = skills(select([fact], count_pages=count_pages))
-
-    assert len(source.split(", ")) == min(MAX_SKILLS + room, MAX_SKILLS_WITH_ROOM)
+def fitted(selection: Selection, room: int) -> list[str]:
+    """The skills to print if the page has room for this many letters."""
+    found = fit_skills(
+        selection.skills, [], pages=1, count_pages=lambda lines: ceil(len(lines[0].text) / room)
+    )
+    return [skill.name for skill in found]
 
 
-def test_relevant_work_takes_the_room_before_more_skills_and_other_projects() -> None:
+@pytest.mark.parametrize(
+    ("names", "expected"),
+    [(1, MAX_SKILLS), (MAX_SKILLS + 3, MAX_SKILLS + 3), (100, MAX_SKILLS_WITH_ROOM)],
+    ids=["no room", "room for three", "a lot of room"],
+)
+def test_skills_grow_only_if_the_page_has_room(names: int, expected: int) -> None:
+    tools = many_tools("Tool", MAX_SKILLS_WITH_ROOM + 5)
+
+    selection = select([make_fact("fact", technologies=tools)])
+
+    assert len(selection.skills) == MAX_SKILLS_WITH_ROOM
+    assert fitted(selection, room=names * len("Tool00, ")) == [t.name for t in tools[:expected]]
+
+
+def test_projects_that_the_posting_does_not_ask_for_take_the_room_last() -> None:
     tools = many_tools("Tool", MAX_SKILLS + 1)
     facts = [make_fact(f"fact {n}", technologies=tools) for n in range(MAX_LINES_PER_JOB + 1)]
     projects = [
         make_fact(f"project {n}", FactKind.PROJECT, title=f"P{n}") for n in range(MAX_PROJECTS + 1)
     ]
-
-    def used(lines: Sequence[DraftLine]) -> tuple[int, int, int]:
-        sections = [line.section for line in lines]
-        names = next(line.text for line in lines if line.section == Section.SKILLS).split(", ")
-        return sections.count(Section.EXPERIENCE), len(names), sections.count(Section.PROJECTS)
-
     base = MAX_LINES_PER_JOB + MAX_SKILLS + MAX_PROJECTS
 
-    def with_room(room: int) -> tuple[int, int, int]:
-        selection = select_lines(
-            facts=[*facts, *projects],
-            variants=[phrase(fact) for fact in (*facts, *projects)],
-            **supported_by_all(facts),
-            language=Language.EN,
-            role=Role.BACKEND,
-            count_pages=lambda lines: 1 if sum(used(lines)) <= base + room else 2,
-        )
-        return used([line.with_text(line.source) for line in selection.lines])
+    def used(lines: Sequence[DraftLine]) -> int:
+        names = next(line.text for line in lines if line.section == Section.SKILLS)
+        return len(lines) - 1 + len(names.split(", "))
 
-    assert with_room(1) == (MAX_LINES_PER_JOB + 1, MAX_SKILLS, MAX_PROJECTS)
-    assert with_room(2) == (MAX_LINES_PER_JOB + 1, MAX_SKILLS + 1, MAX_PROJECTS)
-    assert with_room(3) == (MAX_LINES_PER_JOB + 1, MAX_SKILLS + 1, MAX_PROJECTS + 1)
+    def with_room(room: int) -> tuple[int, int]:
+        selection = select_similar(
+            facts, lambda lines: 1 if used(lines) <= base + room else 2, others=projects
+        )
+        return len(texts(selection)), len(texts(selection, Section.PROJECTS))
+
+    assert with_room(0) == (MAX_LINES_PER_JOB, MAX_PROJECTS)
+    assert with_room(1) == (MAX_LINES_PER_JOB + 1, MAX_PROJECTS)
+    # The second place is for one more skill.
+    assert with_room(2) == (MAX_LINES_PER_JOB + 1, MAX_PROJECTS)
+    assert with_room(3) == (MAX_LINES_PER_JOB + 1, MAX_PROJECTS + 1)
 
 
 def test_what_the_posting_names_is_never_cut_from_the_skills() -> None:
     tools = many_tools("Tool")
     fact = make_fact("fact", technologies=(*tools, PYTHON))
 
-    source, _ = skills(
-        select(
-            [fact],
-            asked=[(MUST, tool.name) for tool in tools],
-            count_pages=lambda lines: sum(len(line.text) for line in lines),
-        )
-    )
+    selection = select([fact], asked=[(MUST, tool.name) for tool in tools])
 
-    assert source.split(", ") == [tool.name for tool in tools]
+    assert fitted(selection, room=1) == [tool.name for tool in tools]
 
 
 def test_the_tools_behind_a_requirement_go_before_the_rest() -> None:

@@ -11,7 +11,7 @@ from langsmith import tracing_context
 from langsmith.utils import tracing_is_enabled
 
 from copilot import render
-from copilot.domain import MAX_LINE_ATTEMPTS, DraftLine, Language, LineRule, Section
+from copilot.domain import MAX_LINE_ATTEMPTS, DraftLine, Language, LineRule, Section, Technology
 from copilot.pipeline.graph import (
     LineProgress,
     Outcome,
@@ -20,7 +20,13 @@ from copilot.pipeline.graph import (
     route_after_checks,
     tailor,
 )
-from copilot.pipeline.selection import MAX_LINES_PER_JOB, MAX_LINES_PER_JOB_WITH_ROOM, PlannedLine
+from copilot.pipeline.selection import (
+    MAX_LINES_PER_JOB,
+    MAX_LINES_PER_JOB_WITH_ROOM,
+    MAX_SKILLS,
+    MAX_SKILLS_WITH_ROOM,
+    PlannedLine,
+)
 from copilot.render import build_document
 from evals.posting_analysis import load_cases
 from evals.sample import CONTACT, load_sample_profile, tailoring_input
@@ -253,6 +259,52 @@ def test_a_long_job_uses_the_room_of_its_page() -> None:
     assert MAX_LINES_PER_JOB < len(long_job) < MAX_LINES_PER_JOB_WITH_ROOM
     assert len(result.left_out) == 11 - len(long_job)
     assert (count_pages(lines), count_pages([*lines, long_job[0]])) == (1, 2)
+
+
+def test_skills_use_the_room_that_shorter_lines_leave() -> None:
+    fact = GIVEN.facts[0]
+    tools = [Technology(name=f"Tool{number:02}") for number in range(MAX_SKILLS_WITH_ROOM)]
+    more = fact.model_copy(update={"technologies": (*fact.technologies, *tools)})
+    facts = (more, *GIVEN.facts[1:])
+    shorter = "Designed an event pipeline on Amazon SQS that processes 400,000 messages a day."
+
+    def letters(lines: Sequence[DraftLine]) -> int:
+        return sum(len(line.text) for line in lines)
+
+    def count_pages(lines: Sequence[DraftLine]) -> int:
+        return 1 if letters(lines) <= length + 30 else 2
+
+    # The page is full with the approved texts and the fewest skills, except for some letters.
+    given = replace(GIVEN, facts=facts, technologies=(*GIVEN.technologies, *tools))
+    approved = tailor(model().server().client(), replace(given, count_pages=letters))
+    fewest = approved.lines[1].text
+    length = letters([line.line for line in approved.lines])
+    given = replace(given, count_pages=count_pages)
+
+    kept, cut = (
+        tailor(model(**changes).server().client(), given)
+        for changes in ({}, {"draft": rewrite(shorter)})
+    )
+
+    assert fewest.count(",") + 1 == MAX_SKILLS
+    before, after = kept.lines[1], cut.lines[1]
+    assert MAX_SKILLS < before.text.count(",") + 1 < after.text.count(",") + 1
+    assert after.text.startswith(before.text)
+    assert after.text == after.plan.source  # It is not shown as a rewrite.
+    assert {count_pages([line.line for line in r.accepted]) for r in (kept, cut)} == {1}
+
+
+def test_a_skill_that_was_rejected_does_not_come_back() -> None:
+    def judge(line: Line) -> str | None:
+        return "Not Docker." if "Docker" in line["text"] and line["section"] == "skills" else None
+
+    def draft(line: Line) -> str:
+        return str(line["approved_text"]).replace("Docker, ", "")
+
+    skills = run(model(judge=judge, draft=draft)).lines[1]
+
+    assert (skills.outcome, skills.attempts) == (Outcome.ACCEPTED, 2)
+    assert "Docker" not in skills.text
 
 
 PLAN = PlannedLine(section=Section.EXPERIENCE, source="Text", fact_ids=())
