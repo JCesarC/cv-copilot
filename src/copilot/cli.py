@@ -400,5 +400,20 @@ def update_application(
         _fail(error)
 
 
+@app.command()
+def mcp() -> None:
+    """Serve the tools to an MCP client, such as Claude Desktop, over standard input and output."""
+    # The SDK takes a moment to import, and no other command needs it.
+    from copilot.mcp.server import build_server
+    from copilot.mcp.tools import Copilot
+
+    try:
+        engine = create_database_engine()
+    except RuntimeError as error:
+        _fail(error)
+    copilot = Copilot(engine, client=create_client, embedder=LocalEmbedder(), output=CVS_FOLDER)
+    build_server(copilot).run("stdio")
+
+
 if __name__ == "__main__":
     app()

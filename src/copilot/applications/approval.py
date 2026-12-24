@@ -1,6 +1,6 @@
 """Approve a CV after reviewing its diff against the base CV (docs/spec.md, section 7, rule 6)."""
 
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -67,16 +67,7 @@ def approve_cv(
         raise CVApprovalError(f"CV {cv_id} is already {row.status}")
 
     posting = session.get_one(models.Posting, row.posting_id)
-    lines = [
-        DraftLine.model_validate(line, from_attributes=True, extra="ignore")
-        for line in session.scalars(
-            select(models.CVLine)
-            .where(
-                models.CVLine.cv_version_id == cv_id, models.CVLine.status == LineStatus.ACCEPTED
-            )
-            .order_by(models.CVLine.position)
-        )
-    ]
+    lines = [line for _, line in _accepted_lines(session, cv_id)]
     facts, variants = _load_cited(session, lines)
     if problems := _check_again(session, row, posting, lines, facts, variants):
         raise _outdated(row, problems)
@@ -110,6 +101,40 @@ def approve_cv(
     row.approved_at = now
     row.base_cv_id = base_cv.id if base_cv else None
     return True
+
+
+def check_cv(
+    session: Session, row: models.CVVersion, changes: Mapping[int, str] | None = None
+) -> list[str]:
+    """What rules 1 to 4 and 7 find in a stored CV today. Nothing is changed.
+
+    `changes` tries another text for the line at a position, which keeps its facts and variants.
+    """
+    posting = session.get_one(models.Posting, row.posting_id)
+    changes = changes or {}
+    lines = _accepted_lines(session, row.id)
+    if unknown := sorted(changes.keys() - {position for position, _ in lines}):
+        listed = ", ".join(map(str, unknown))
+        raise CVApprovalError(f"CV {row.id} has no line at position {listed}")
+    drafts = [
+        line.model_copy(update={"text": changes[position]}) if position in changes else line
+        for position, line in lines
+    ]
+    facts, variants = _load_cited(session, drafts)
+    return _check_again(session, row, posting, drafts, facts, variants)
+
+
+def _accepted_lines(session: Session, cv_id: UUID) -> list[tuple[int, DraftLine]]:
+    rows = session.scalars(
+        select(models.CVLine)
+        .where(models.CVLine.cv_version_id == cv_id, models.CVLine.status == LineStatus.ACCEPTED)
+        .order_by(models.CVLine.position)
+    )
+    # An accepted line always has a position.
+    return [
+        (row.position or 0, DraftLine.model_validate(row, from_attributes=True, extra="ignore"))
+        for row in rows
+    ]
 
 
 def _load_cited(
