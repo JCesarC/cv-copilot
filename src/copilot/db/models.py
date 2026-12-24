@@ -48,6 +48,7 @@ from copilot.domain import (
     RequirementKind,
     Role,
     Section,
+    SkillCategory,
 )
 
 EMBEDDING_DIMENSIONS = 1024
@@ -130,6 +131,7 @@ class Technology(Base):
     id: Mapped[UUID] = _uuid_primary_key()
     name: Mapped[str]
     aliases: Mapped[list[str]] = mapped_column(server_default=sql("'{}'"))
+    category: Mapped[SkillCategory | None] = mapped_column(enum_column(SkillCategory, "category"))
 
 
 class Fact(Base):
