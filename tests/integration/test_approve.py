@@ -238,6 +238,7 @@ def test_an_approved_cv_can_be_logged(approved_profile: Engine, cv_id: UUID, fol
         assert application.notes == "Ask about the team."
         assert datetime.now(UTC) - application.applied_at < timedelta(minutes=1)
         assert cv.status is CVStatus.SENT
+        assert f"copilot update-application {application.id} --status" in result.output
 
 
 def test_an_older_application_keeps_its_date_and_status(
