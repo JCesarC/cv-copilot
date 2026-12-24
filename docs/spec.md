@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Draft 0.17 |
+| Status | Draft 0.18 |
 | Maintainer | JCesarC |
 | Last updated | 2026-12-24 |
 | Repository | `cv-copilot` |
@@ -219,7 +219,7 @@ How the deterministic rules read a line. When in doubt they reject it: a rejecte
 ## 12. Tech stack
 
 - Python 3.12+, uv, FastAPI, the official MCP Python SDK, LangGraph, Anthropic API (Claude), Pydantic v2, Typer.
-- Models: Claude Haiku 5.5, and Claude Sonnet 5.6 for coverage and the judge. A step moves to the larger one only if it does not pass the evals ([ADR 0011](adr/0011-use-the-smallest-model-that-passes.md)).
+- Models: Claude Haiku 5.5, and Claude Sonnet 5.6 for coverage and the judge. A step moves to the larger one only if it does not pass the evals ([ADR 0011](adr/0011-use-the-smallest-model-that-passes.md)). `COPILOT_MODELS=economy` runs coverage and the judge on Haiku too, with more effort and rules of its own; `quality` is the default ([ADR 0014](adr/0014-an-economy-mode-for-the-review-steps.md)).
 - SQLAlchemy 2 with Alembic migrations, psycopg 3, pgvector; FastEmbed for local embeddings ([ADR 0001](adr/0001-local-embeddings.md)).
 - Typst for PDF rendering, through the `typst` Python package pinned in `uv.lock`.
 - pytest, ruff, mypy; Terraform; GitHub Actions.

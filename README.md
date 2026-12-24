@@ -193,6 +193,14 @@ uv run copilot spend
 
 [Model cost and quality](docs/costs.md) compares Opus, Sonnet and Haiku on each step.
 
+`COPILOT_MODELS` chooses which models review a CV. `quality`, the default, uses Claude Sonnet 5.6 for
+coverage and the judge. `economy` uses Claude Haiku 5.5, which is about six times cheaper per run of
+the evals. Set it in `.env`, or for one command:
+
+```sh
+COPILOT_MODELS=quality uv run --env-file .env copilot generate posting.md
+```
+
 After changing `src/copilot/db/models.py`, generate a migration and review it before committing:
 
 ```sh

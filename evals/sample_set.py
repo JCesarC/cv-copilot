@@ -25,7 +25,7 @@ from copilot.domain import (
     Language,
     RequirementCoverage,
 )
-from copilot.llm import LLMError
+from copilot.llm import LLMError, Mode
 from copilot.pipeline.graph import (
     LineProgress,
     TailoringInput,
@@ -199,7 +199,8 @@ def rejected_rewrites(
     client: Anthropic, given: TailoringInput, result: TailoringResult
 ) -> Iterator[str]:
     for line in rewrites(result):
-        (rejection,) = judge_lines(client, [line.line], given.facts)
+        # The better judge in every mode: a model should not be the only check of its own work.
+        (rejection,) = judge_lines(client, [line.line], given.facts, mode=Mode.QUALITY)
         if rejection:
             yield f"{rejection.rule}: {rejection.reason}: {line.text}"
 
