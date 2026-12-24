@@ -6,7 +6,7 @@ is invented.
 
 The design, validation rules and milestones are in [docs/spec.md](docs/spec.md).
 
-**Status:** M0 in progress. Facts can be imported, their variants approved, and a posting turned into
+**Status:** M0 in progress. Facts can be imported, their variants and summaries approved, and a posting turned into
 a CV draft in PDF and Markdown. `approve` and `log-application` are declared, but they are not
 implemented yet.
 
@@ -38,6 +38,14 @@ first, and only shown to you if its numbers, names and dates are supported:
 uv run --env-file .env copilot approve-variant <variant_id>
 ```
 
+It also ends with the summaries that need your approval. A summary is the opening of the CV for one
+role, in your own words, and it names the facts that support it. Each one is checked against all of
+them:
+
+```sh
+uv run --env-file .env copilot approve-summary <summary_id>
+```
+
 Extract the requirements of a posting. This calls the Anthropic API, so it needs credentials:
 
 ```sh
@@ -56,9 +64,14 @@ uv run --env-file .env copilot generate data/sample/postings/backend-engineer.md
 ```
 
 It needs approved variants in the language of the CV (`--lang`, English by default). The first run
-downloads the embedding model (1.1 GB). The result shows:
+downloads the embedding model (1.1 GB).
+
+The CV opens with your approved summary for the role that the title of the posting names: `backend`,
+`cloud`, `ai`, `full_stack` or, for any other title, `software`. Choose another with `--role`. If
+there is no approved one, the CV has no summary. The result shows:
 
 - how well the facts cover each requirement,
+- the role, and whether the CV has a summary,
 - the lines that differ from the text you approved,
 - the lines that were dropped, and why,
 - the facts that have no approved variant in that language.
@@ -103,7 +116,7 @@ After changing `src/copilot/db/models.py`, generate a migration and review it be
 
 ```sh
 uv run --env-file .env alembic upgrade head
-uv run --env-file .env alembic revision --autogenerate --rev-id 0003 -m "describe the change"
+uv run --env-file .env alembic revision --autogenerate --rev-id 0004 -m "describe the change"
 ```
 
 Alembic does not detect changes to CHECK constraints or generated columns, so write those by hand. A
