@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Draft 0.16 |
+| Status | Draft 0.18 |
 | Maintainer | JCesarC |
 | Last updated | 2026-12-24 |
 | Repository | `cv-copilot` |
@@ -177,8 +177,15 @@ How the deterministic rules read a line. When in doubt they reject it: a rejecte
   - `list-applications` shows every application, the newest first, with its status, notes and ID. `--status` shows only one status, and can be repeated.
   - `copilot spend` adds up the model calls of the spend ledger (section 11) by day, command and model.
   - `update-application` changes the status, the notes or both, and shows the old values. New notes replace the stored ones. It never changes the CV, the posting, the date or the channel, because they say what was sent.
-- **MCP server (M1):** tools `search_facts`, `analyze_posting`, `coverage_report`, `generate_cv`, `validate_cv`, `record_application`, `add_credential` and `gap_radar`. The server does not trust the model: every tool validates its inputs and outputs server-side.
-  - `add_credential` records a course or certification from any MCP client. It stays unverified until the maintainer runs `copilot verify-fact <fact_id>` (also M1): a model can propose a fact, but only the maintainer can make it usable.
+- **MCP server (M1):** `copilot mcp` serves it over standard input and output. Its tools run the same code as the CLI, with the same checks. The server does not trust the model: every tool takes IDs and short texts, loads everything else itself and returns only declared fields. See [ADR 0014](adr/0014-mcp-tools-never-approve.md).
+  - `search_facts`, `analyze_posting`, `coverage_report`, `generate_cv` and `validate_cv`, plus `record_application`, `list_applications` and `update_application`.
+  - There is no tool that approves. Only the maintainer approves a CV, in a terminal (rule 6).
+  - `coverage_report` returns the stored coverage of a posting, and asks the model only when there is none or when the client asks to refresh it.
+  - `generate_cv` can take longer than a client waits for a call. After 40 seconds it answers that the CV is still running, and the same call again picks it up without starting another one.
+  - `validate_cv` runs rules 1 to 4 and 7 on a stored CV, as `approve` does, and can try another text for some of its lines. It stores nothing and does not call the judge.
+  - No tool returns contact details or evidence, including a copy of one written inside a fact, a posting or a note.
+  - `add_credential` (M1) records a course or certification from any MCP client. It stays unverified until the maintainer runs `copilot verify-fact <fact_id>` (also M1): a model can propose a fact, but only the maintainer can make it usable.
+  - `gap_radar` comes with the gap radar, in M3.
 - **REST API and web UI (M3, optional):** FastAPI endpoints for a Next.js interface with the diff, approvals and an applications dashboard.
 
 ## 9. Evaluation
@@ -196,6 +203,7 @@ How the deterministic rules read a line. When in doubt they reject it: a rejecte
 
 - Real personal data is stored only on the maintainer's machine: the local database and a `private/` folder listed in `.gitignore`, which also holds the base CVs.
 - **Accepted exception:** analyzing postings, drafting and judging send the posting text and the relevant facts, variants and draft lines to the Anthropic API. The maintainer accepts this. By default, Anthropic deletes API inputs and outputs [within 30 days](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data), with exceptions such as content flagged for policy violations, and [does not train on them](https://platform.claude.com/docs/en/build-with-claude/api-and-data-retention) without permission.
+- **Accepted exception for MCP (M1):** what a tool returns (facts, requirements, coverage, CV lines and applications) enters the conversation of the MCP client, and with a hosted client such as Claude it leaves the machine. The maintainer accepts this. Contact details and evidence are never returned, and the PDF and the Markdown, which have the contact details, are only named by their path.
 - LangGraph can send its state to LangSmith. The pipeline turns that off, whatever the environment says.
 - Evidence (links and documents) is not part of any prompt.
 - The `profile` table (name, email, phone, location, links) is never sent to the API. The template adds it when rendering.
@@ -208,7 +216,7 @@ How the deterministic rules read a line. When in doubt they reject it: a rejecte
 - **Local:** Docker Compose with PostgreSQL 16 and pgvector. Typst and the embedding model run inside the Python process.
 - **Demo environment (M1):** AWS with Terraform. A private S3 bucket for PDFs (served through presigned URLs) and the API on ECS Fargate or Lambda; the database option (RDS or Aurora Serverless v2) is decided in an ADR. Seeded with the fictional profile.
 - **CI/CD:** GitHub Actions with OIDC to AWS; no long-lived keys.
-- **Spend ledger (M1):** each model call of the CLI and of the evals is appended to `private/spend.jsonl`, run from the repository folder: date, command, model, tokens and cost at the price of that day. It holds no text of a posting, a fact or a CV. [`docs/costs.md`](costs.md) compares the models with measured numbers.
+- **Spend ledger (M1):** each model call of the CLI, of the MCP server and of the evals is appended to `private/spend.jsonl`, run from the repository folder: date, command, model, tokens and cost at the price of that day. It holds no text of a posting, a fact or a CV. [`docs/costs.md`](costs.md) compares the models with measured numbers.
 - **Observability (M2):** OpenTelemetry traces per posting, with tokens, cost and latency for each LLM call, following the GenAI semantic conventions.
 
 ## 12. Tech stack

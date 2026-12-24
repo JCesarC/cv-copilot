@@ -7,7 +7,8 @@ is invented.
 The design, validation rules and milestones are in [docs/spec.md](docs/spec.md).
 
 **Status:** every command of M0 works: import facts, approve their texts, turn a posting into a CV
-in PDF and Markdown, approve it against your base CV and log the application.
+in PDF and Markdown, approve it against your base CV and log the application. From M1, an MCP client
+such as Claude can do the same, except approving.
 
 ## Development
 
@@ -114,6 +115,41 @@ uv run --env-file .env copilot update-application <application_id> --status inte
 The statuses are `applied`, `interviewing`, `offer`, `rejected` and `withdrawn`, and any of them can
 follow any other. New notes replace the old ones, which the command shows for the last time. The CV,
 the date and the channel never change, because they say what was sent.
+
+## Use it from Claude
+
+`copilot mcp` is an MCP server over standard input and output. From a client such as Claude you can
+paste a posting, see what your facts cover, generate the CV, try a different wording against the
+rules and record the application. Approving a CV stays in your terminal.
+
+For Claude Desktop, open Settings > Developer > Edit Config and add the server with absolute paths
+(`which uv` prints the one of `uv`), then restart the app:
+
+```json
+{
+  "mcpServers": {
+    "cv-copilot": {
+      "command": "/absolute/path/to/uv",
+      "args": ["run", "--directory", "/absolute/path/to/cv-copilot", "--env-file", ".env", "copilot", "mcp"]
+    }
+  }
+}
+```
+
+For Claude Code, run this in the repository folder:
+
+```sh
+claude mcp add cv-copilot -- uv run --directory "$PWD" --env-file .env copilot mcp
+```
+
+The database has to be running (`docker compose up --detach --wait db`), and `.env` needs
+`ANTHROPIC_API_KEY` unless you signed in with `ant auth login`. Analyzing, coverage and generating
+call the paid API, as their commands do, and are recorded by `copilot spend` under `mcp`.
+
+What the tools return enters the conversation: facts, requirements, coverage, CV lines and
+applications. They never return your contact details or your evidence.
+
+## Checks
 
 Run the same checks as CI:
 

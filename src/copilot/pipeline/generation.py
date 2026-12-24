@@ -2,9 +2,9 @@
 
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from anthropic import Anthropic
 from sqlalchemy import delete, select
@@ -22,12 +22,13 @@ from copilot.domain import (
     LineStatus,
     PostingRequirement,
     Rejection,
+    RequirementCoverage,
     Role,
     RoleText,
     Section,
     Technology,
 )
-from copilot.pipeline.coverage import Candidates
+from copilot.pipeline.coverage import Candidates, assess_coverage
 from copilot.pipeline.graph import LineProgress, TailoringInput, TailoringResult, tailor
 from copilot.pipeline.postings import requirements_in_order
 from copilot.pipeline.roles import role_from_title
@@ -122,7 +123,7 @@ def generate_cv(
     markdown = render_markdown(document, contact)
     pdf = render_pdf(document, contact, template)
 
-    _store_coverage(session, result, given.candidates)
+    _store_coverage(session, result.coverage, given.candidates)
     row = _store_cv(
         session, posting, result, language=language, template=template, markdown=markdown
     )
@@ -145,6 +146,64 @@ def generate_cv(
     )
 
 
+def report_coverage(
+    session: Session,
+    client: Anthropic,
+    embedder: Embedder,
+    posting: models.Posting,
+    *,
+    today: date,
+    refresh: bool = False,
+) -> tuple[RequirementCoverage, ...]:
+    """The stored coverage of the posting, in its order, or a new one. The caller commits.
+
+    The model is only asked when there is none for every requirement, or with `refresh`, which is
+    how the maintainer sees the effect of facts that changed since the last time.
+    """
+    requirements = requirements_in_order(posting)
+    if not requirements:
+        raise GenerationError("the posting has no requirements. Analyze it again")
+    if not refresh and (stored := _stored_coverage(session, requirements)):
+        return stored
+    facts = _load_verified_facts(session)[0]
+    candidates = _find_candidates(session, embedder, requirements)
+    asked = tuple(PostingRequirement.model_validate(row) for row in requirements)
+    coverage = assess_coverage(client, asked, facts, candidates, today=today)
+    _store_coverage(session, coverage, candidates)
+    return coverage
+
+
+def _stored_coverage(
+    session: Session, requirements: Sequence[models.Requirement]
+) -> tuple[RequirementCoverage, ...] | None:
+    """None unless every requirement has its coverage."""
+    ids = [requirement.id for requirement in requirements]
+    rows = {
+        row.requirement_id: row
+        for row in session.scalars(
+            select(models.Coverage).where(models.Coverage.requirement_id.in_(ids))
+        )
+    }
+    if len(rows) != len(ids):
+        return None
+    facts: dict[UUID, list[UUID]] = {}
+    for link in session.scalars(
+        select(models.CoverageFact)
+        .where(models.CoverageFact.requirement_id.in_(ids))
+        .order_by(models.CoverageFact.score.desc(), models.CoverageFact.fact_id)
+    ):
+        facts.setdefault(link.requirement_id, []).append(link.fact_id)
+    return tuple(
+        RequirementCoverage(
+            requirement_id=id_,
+            status=rows[id_].status,
+            rationale=rows[id_].rationale,
+            fact_ids=tuple(facts.get(id_, ())),
+        )
+        for id_ in ids
+    )
+
+
 def _load_contact(session: Session) -> Contact:
     row = session.scalars(select(models.Profile)).one_or_none()
     if row is None:
@@ -152,9 +211,7 @@ def _load_contact(session: Session) -> Contact:
     return Contact.model_validate(row)
 
 
-def _load_facts(
-    session: Session, language: Language
-) -> tuple[tuple[Fact, ...], tuple[FactVariant, ...]]:
+def _load_verified_facts(session: Session) -> tuple[tuple[Fact, ...], Sequence[models.Fact]]:
     rows = session.scalars(
         select(models.Fact)
         .where(models.Fact.verified_at.is_not(None))
@@ -164,6 +221,13 @@ def _load_facts(
     facts = tuple(Fact.model_validate(row) for row in rows)
     if not facts:
         raise GenerationError("there are no verified facts. Import a profile with ingest-facts")
+    return facts, rows
+
+
+def _load_facts(
+    session: Session, language: Language
+) -> tuple[tuple[Fact, ...], tuple[FactVariant, ...]]:
+    facts, rows = _load_verified_facts(session)
     variants = tuple(
         FactVariant.model_validate(variant)
         for row in rows
@@ -256,11 +320,13 @@ def _store_cv(
     return row
 
 
-def _store_coverage(session: Session, result: TailoringResult, candidates: Candidates) -> None:
+def _store_coverage(
+    session: Session, coverage: Sequence[RequirementCoverage], candidates: Candidates
+) -> None:
     """Replace the coverage of the posting: the facts may have changed since the last time."""
-    ids = [item.requirement_id for item in result.coverage]
+    ids = [item.requirement_id for item in coverage]
     session.execute(delete(models.Coverage).where(models.Coverage.requirement_id.in_(ids)))
-    for item in result.coverage:
+    for item in coverage:
         session.add(
             models.Coverage(
                 requirement_id=item.requirement_id, status=item.status, rationale=item.rationale
@@ -273,7 +339,7 @@ def _store_coverage(session: Session, result: TailoringResult, candidates: Candi
             fact_id=fact_id,
             score=candidates[item.requirement_id][fact_id],
         )
-        for item in result.coverage
+        for item in coverage
         for fact_id in item.fact_ids
     )
     session.flush()
