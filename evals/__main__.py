@@ -7,12 +7,14 @@ fail the run until M2 sets their thresholds (docs/spec.md, sections 9 and 14).
 """
 
 import sys
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 
 from anthropic import Anthropic
 
 from copilot.llm import MODEL, LLMError, create_client
 from copilot.pipeline.analysis import analyze_posting
+from evals.cost import Meter, describe_cost, start_meter
 from evals.coverage import describe_coverage, run_coverage
 from evals.posting_analysis import HEADER, Case, Score, describe, load_cases, score
 from evals.sample import SampleProfile, load_sample_profile
@@ -29,13 +31,24 @@ def main() -> int:
         return 1
 
     profile = load_sample_profile()
+    meter = start_meter()
+    costs: list[str] = []
     # All of them always run, so that one failure does not hide another.
     results = [
-        check_analysis(client),
-        check_labels(client, profile),
-        check_sample_set(client, profile),
+        measured(meter, costs, "Posting analysis", lambda: check_analysis(client)),
+        measured(meter, costs, "Labeled cases", lambda: check_labels(client, profile)),
+        measured(meter, costs, "Whole CVs", lambda: check_sample_set(client, profile)),
     ]
+    print(f"\nCost of this run with {MODEL}\n")
+    print("\n".join([*costs, describe_cost("TOTAL", meter.spent)]))
     return 0 if all(results) else 1
+
+
+def measured(meter: Meter, costs: list[str], name: str, check: Callable[[], bool]) -> bool:
+    before = meter.spent
+    passed = check()
+    costs.append(describe_cost(name, meter.spent - before))
+    return passed
 
 
 def check_analysis(client: Anthropic) -> bool:

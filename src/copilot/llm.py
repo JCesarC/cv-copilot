@@ -1,13 +1,17 @@
 """Calls to the Anthropic API that return a typed answer."""
 
+import logging
 from typing import Literal
 
 import anthropic
 from anthropic import Anthropic, transform_schema
 from pydantic import BaseModel, ValidationError
 
-MODEL = "claude-opus-5-6"
+MODEL = "claude-haiku-5-5"
+"""The cheapest model that passes the evals (docs/adr/0011)."""
 MAX_TOKENS = 16_000
+
+logger = logging.getLogger(__name__)
 
 type Effort = Literal["low", "medium", "high", "xhigh", "max"]
 
@@ -53,6 +57,15 @@ def generate[T: BaseModel](
     except anthropic.AnthropicError as error:
         raise LLMError(f"the Anthropic API call failed: {error}") from error
 
+    # Logged before the answer is checked: an answer that is thrown away is billed too.
+    logger.info(
+        "model call",
+        extra={
+            "model": message.model,
+            "input_tokens": message.usage.input_tokens,
+            "output_tokens": message.usage.output_tokens,
+        },
+    )
     if message.stop_reason != "end_turn":
         raise LLMError(f"the model did not finish its answer: {message.stop_reason}")
     answer = next((block.text for block in reversed(message.content) if block.type == "text"), "")
