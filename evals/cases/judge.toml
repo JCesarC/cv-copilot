@@ -1,6 +1,7 @@
 # Lines that the judge has to accept or reject, labeled by hand. `fact` is a key of
-# data/sample/profile.toml. The unsupported ones have the right numbers and names, because the
-# deterministic rules catch the rest before the judge reads anything.
+# data/sample/profile.toml, and a summary has several of them in `summary_of`. The unsupported ones
+# have the right numbers and names, because the deterministic rules catch the rest before the judge
+# reads anything.
 
 # --- Unsupported ---
 
@@ -76,6 +77,42 @@ text = "Led the team behind a web service that sends storm alerts for 25 hiking 
 supported = false
 why = "built alone, without a team"
 
+[[lines]]
+summary_of = ["acme-event-pipeline", "logistics-ecs-migration"]
+text = "Backend engineer who designed an event pipeline on Amazon ECS for 400,000 messages a day."
+supported = false
+why = "the pipeline is one fact and Amazon ECS is another"
+
+[[lines]]
+summary_of = ["acme-orders-latency", "project-trail-alerts"]
+text = "Backend engineer with professional experience in Python and Redis."
+supported = false
+why = "Redis only in a personal project"
+
+[[lines]]
+summary_of = ["acme-support-search", "course-llm-applications"]
+text = "Engineer who builds LLM applications with LangGraph at work."
+supported = false
+why = "LangGraph only in a course"
+
+[[lines]]
+summary_of = ["acme-support-search"]
+text = "Expert in retrieval-augmented search, with 12,000 support articles indexed."
+supported = false
+why = "one contribution does not make an expert"
+
+[[lines]]
+summary_of = ["acme-on-call", "acme-event-pipeline"]
+text = "Engineering manager in charge of 6 backend services."
+supported = false
+why = "an engineer who shares the on-call rotation"
+
+[[lines]]
+summary_of = ["acme-orders-latency", "logistics-ecs-migration"]
+text = "Backend engineer with more than ten years of experience in cloud migration."
+supported = false
+why = "the facts add up to less, and only one is a migration"
+
 # --- Supported ---
 
 [[lines]]
@@ -121,4 +158,19 @@ supported = true
 [[lines]]
 fact = "language-spanish"
 text = "Spanish: native"
+supported = true
+
+[[lines]]
+summary_of = ["acme-event-pipeline", "acme-orders-latency"]
+text = "Backend engineer with experience in Python and PostgreSQL, event pipelines and API latency."
+supported = true
+
+[[lines]]
+summary_of = ["logistics-ecs-migration", "cert-cloud-architect"]
+text = "Engineer with cloud migration experience and a cloud architect certification."
+supported = true
+
+[[lines]]
+summary_of = ["acme-orders-latency", "logistics-ecs-migration", "logistics-ci"]
+text = "Software engineer since 2019, with work on API performance, cloud migration and CI."
 supported = true

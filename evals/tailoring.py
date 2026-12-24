@@ -7,8 +7,10 @@ facts and lines of every posting come with the acceptance of M0 (docs/spec.md, s
 import tomllib
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
+from typing import Self
 
 from anthropic import Anthropic
+from pydantic import model_validator
 
 from copilot.domain import DomainModel, DraftLine, FactKind, Rejection, Section
 from copilot.pipeline.graph import TailoringInput, TailoringResult
@@ -22,11 +24,29 @@ POSTING = "backend-engineer.md"
 
 
 class LabeledLine(DomainModel):
-    fact: str
+    fact: str | None = None
     """Key of the fact in the fictional profile."""
+    summary_of: tuple[str, ...] = ()
+    """Keys of the facts, when the line is a summary."""
     text: str
     supported: bool
     why: str | None = None
+
+    @model_validator(mode="after")
+    def _about_one_fact_or_a_summary(self) -> Self:
+        if (self.fact is None) != bool(self.summary_of):
+            raise ValueError("a line has either a fact or the facts of a summary")
+        return self
+
+    def draft(self, profile: SampleProfile) -> DraftLine:
+        facts = [profile.facts[key] for key in self.summary_of or (self.fact or "",)]
+        if self.summary_of:
+            section = Section.SUMMARY
+        elif facts[0].kind is FactKind.PROJECT:
+            section = Section.PROJECTS
+        else:
+            section = Section.EXPERIENCE
+        return DraftLine(section=section, text=self.text, fact_ids=tuple(f.id for f in facts))
 
 
 class LabeledLines(DomainModel):
@@ -52,15 +72,7 @@ class JudgeScore:
 
 def run_judge(client: Anthropic, profile: SampleProfile) -> JudgeScore:
     labeled = load_labeled_lines()
-    lines = [
-        DraftLine(
-            section=Section.PROJECTS if fact.kind is FactKind.PROJECT else Section.EXPERIENCE,
-            text=item.text,
-            fact_ids=(fact.id,),
-        )
-        for item in labeled
-        for fact in (profile.facts[item.fact],)
-    ]
+    lines = [item.draft(profile) for item in labeled]
     return score_judge(labeled, judge_lines(client, lines, profile.facts.values()))
 
 
