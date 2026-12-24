@@ -37,6 +37,9 @@ runs the evals on it. Per million input and output tokens, [Opus 5.6 costs US$4 
 - The labeled cases are few, so passing them does not prove that the models are equal.
 - Haiku 5.5 has no server-side fallback for a refusal. The command fails and says so, as before.
 
+The numbers behind this decision, and what has been spent since, are in
+[Model cost and quality](../costs.md).
+
 ## When to revisit
 
 - The golden cases (M1) show a step that is worse than it was.
