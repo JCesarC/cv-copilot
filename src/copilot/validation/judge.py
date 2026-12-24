@@ -68,7 +68,7 @@ that same result, not only mention it.
 - A line that is shorter than its fact: read what is left on its own. If a reader would now \
 believe something that the whole fact does not say, supported is false.\
 """
-"""Added for the small model, which accepted lines like these (docs/adr/0014)."""
+"""Added for the small model, which accepted lines like these (docs/adr/0015)."""
 
 
 class Verdict(DomainModel):

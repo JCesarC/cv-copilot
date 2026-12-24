@@ -71,7 +71,7 @@ work done in it. Having studied, at any school or university, is not work in the
 - A requirement of production or company experience with something that only a project shows is \
 "partial", not "gap": the candidate can use it, but not in a company.\
 """
-"""Added for the small model, which missed both (docs/adr/0014)."""
+"""Added for the small model, which missed both (docs/adr/0015)."""
 
 UNSUPPORTED = "The answer named no fact that the search had found for this requirement."
 
