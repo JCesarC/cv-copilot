@@ -204,6 +204,37 @@ def test_only_a_must_goes_over_the_limit_to_show_its_only_evidence(
     assert len(selection.left_out) == 1 - lines
 
 
+def test_a_project_does_not_replace_the_job_that_shows_a_must() -> None:
+    strong = [make_fact(f"strong {number}") for number in range(MAX_LINES_PER_JOB)]
+    at_work = make_fact("at work")
+    project = make_fact("project", FactKind.PROJECT, title="Project")
+    facts = [*strong, at_work, project]
+    evidence = [*([fact] for fact in strong), [project, at_work]]
+    requirements = [
+        PostingRequirement(id=uuid4(), kind=MUST, text="Text", technologies=()) for _ in evidence
+    ]
+
+    selection = select_lines(
+        facts=facts,
+        variants=[phrase(fact) for fact in facts],
+        requirements=requirements,
+        coverage=[
+            RequirementCoverage(
+                requirement_id=requirement.id,
+                status=PARTIAL if at_work in shown else COVERED,
+                rationale="Because.",
+                fact_ids=tuple(fact.id for fact in shown),
+            )
+            for requirement, shown in zip(requirements, evidence, strict=True)
+        ],
+        language=Language.EN,
+        role=Role.BACKEND,
+    )
+
+    assert texts(selection, Section.PROJECTS) == ["project"]
+    assert "at work" in texts(selection)
+
+
 def test_a_job_without_relevant_facts_still_appears() -> None:
     old = [
         make_fact(f"old {number}", organization="Globex", end_date=date(2023, 1, 1))

@@ -347,12 +347,16 @@ def _missing_evidence(
 ) -> set[UUID]:
     """The best fact of each supported requirement that the CV would say nothing about.
 
-    The limits are there to avoid repetition, and this is not repetition.
+    The limits are there to avoid repetition, and this is not repetition. A project is weaker
+    evidence than a job, so it does not stand in for one that shows the same.
     """
     missing: set[UUID] = set()
     for item in coverage:
-        if not set(item.fact_ids) & (kept | missing):
-            missing.update([fact.id for fact in usable if fact.id in item.fact_ids][:1])
+        evidence = [fact for fact in usable if fact.id in item.fact_ids]
+        if any(fact.kind in WORK_KINDS for fact in evidence):
+            evidence = [fact for fact in evidence if fact.kind is not FactKind.PROJECT]
+        if evidence and not any(fact.id in kept | missing for fact in evidence):
+            missing.add(evidence[0].id)
     return missing
 
 
