@@ -3,6 +3,7 @@
 - **Status:** Accepted when the pull request that adds it is merged
 - **Date:** 2026-12-24
 - **Decider:** JCesarC
+- **Amended by:** [ADR 0009](0009-use-the-room-of-the-page.md), which changes the number of projects and the order of the skills
 
 ## Context
 

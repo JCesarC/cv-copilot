@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Draft 0.9 |
+| Status | Draft 0.10 |
 | Maintainer | JCesarC |
 | Last updated | 2026-12-24 |
 | Repository | `cv-copilot` |
@@ -109,10 +109,12 @@ flowchart TD
 
 - The pipeline is a LangGraph state machine with at most two retries per line. Lines that still fail are dropped and listed in the result. Accepted lines are not drafted or judged again.
 - **Coverage:** a model reads the facts that the search found for each requirement and decides between covered, partial and gap. Code discards any fact that the search had not found, and a requirement left without facts is a gap. Generating again replaces the coverage of the posting. A project never adds years of experience: the model does not see its dates. By itself, it covers a requirement of professional experience partially at most.
-- **Selection** is done by code, so the same coverage gives the same CV. A fact gets points for each requirement it supports, and must-have requirements count more. Each job keeps its most relevant facts, and a few others if it has little to do with the posting, so that no job disappears. Projects are different, because one that is missing leaves no hole: up to three appear, the most relevant first, with up to three lines each. Education and languages always appear.
-- **Drafting** uses approved variants verbatim whenever possible. Constrained rewrites can only shorten or reorder; they never add information. Only experience and project lines are adapted, and the last try is the approved text itself. See [ADR 0005](adr/0005-draft-only-with-approved-words.md).
-- **Skills** are one line written by code: the technologies of verified work facts and projects, the ones that the posting names first and spelled as it spells them. A technology that was used in both cites the job. The technologies of a course stay with the course. They are names, so they need no variant and no translation.
-- **Summary:** the CV opens with the approved summary of the role, word for word. The title of the posting names the role: code looks for full stack, backend, AI and cloud, in that order, and otherwise it is software. The maintainer can choose another. A summary that a check rejects is dropped without a retry, because its text cannot change. Without an approved one for the role and the language, the CV has no summary and the result says why. See [ADR 0007](adr/0007-summaries-are-written-by-the-maintainer.md).
+- **Selection** is done by code, so the same coverage gives the same CV. A fact gets points for each requirement it supports, and must-have requirements count more. Each job keeps its five most relevant facts, and a few others if it has little to do with the posting, so that no job disappears. Projects are different, because one that is missing leaves no hole: three appear, the most relevant first, with up to three lines each. If the last page has room, a job grows to eight relevant lines and the projects to five, but never onto another page. The only evidence of a requirement appears whatever the limits say. Education and languages always appear. The result lists the relevant facts and the projects that were left out. See [ADR 0009](adr/0009-use-the-room-of-the-page.md).
+- **Phrasing:** when a fact has several approved variants, the CV uses the one that names more of the technologies of the posting, and then the one written for the role.
+- **Drafting** uses approved variants verbatim whenever possible. Constrained rewrites can only shorten or reorder; they never add information. Only experience and project lines are adapted, and the last try is the approved text itself. A shorter line keeps every number and technology (rule 8). See [ADR 0005](adr/0005-draft-only-with-approved-words.md).
+- **Skills** are one line written by code: the technologies of verified work facts and projects, the ones that the posting names first and spelled as it spells them. Then come the ones of the facts that support a requirement, because a posting that asks for automated tests may name no tool. The line holds 25 names, or more if the posting names more. A technology that was used in both cites the job. The technologies of a course stay with the course. They are names, so they need no variant and no translation.
+- **Role:** it decides the summary and which phrasing of a fact goes first. The title of the posting names it: code looks for full stack, backend, AI and cloud, in that order, and otherwise it is software. The maintainer can choose another.
+- **Summary:** the CV opens with the approved summary of the role, word for word. A summary that a check rejects is dropped without a retry, because its text cannot change. Without an approved one for the role and the language, the CV has no summary and the result says why. See [ADR 0007](adr/0007-summaries-are-written-by-the-maintainer.md).
 - **Language:** CVs are in English by default. Spanish is generated only when the maintainer asks for it with `--lang es`. The pipeline never translates: except for the skills, a line can only come from a variant or a summary approved in the language of the CV. Facts without one are left out and listed in the result, so the maintainer can write and approve the missing variant.
 - **Base CV:** the diff uses the active base CV in the same language. If there is none, every line is shown as new.
 - **Diff:** it compares content and not positions, because a tailored CV reorders its lines on purpose. Each line is paired with the most similar one of the base CV and shown as equal, changed or new, and what only the base CV has is listed at the end. A line under another job is a change, even with the same words. Case, a final period and the way to write a range of dates are not. See [ADR 0008](adr/0008-approve-by-content-and-check-again.md).
@@ -135,6 +137,7 @@ flowchart TD
 5. The LLM judge compares each line with its facts and rejects changes in meaning (for example, "led" where the fact says "contributed").
 6. A CV version can only be marked approved after the maintainer reviews its diff against the base CV. Just before the review, rules 1 to 4 and 7 run again with the facts as they are now.
 7. Every line must cite variants of the referenced facts that are approved in the language of the CV, and can only use their words. There are two exceptions, which cite no variant: the skills line can only list technologies of its facts, and the summary has to be the approved one, word for word and with its facts.
+8. A draft that shortens a line must keep the numbers and the technologies of the approved text. The exception is a line whose approved text was itself rejected, because the part to cut can be one of them.
 
 Rules 2 to 4 also run when a variant is submitted for approval, and rules 1 to 4 when a summary is, so an unsupported number cannot enter through them.
 
@@ -147,6 +150,7 @@ How the deterministic rules read a line. When in doubt they reject it: a rejecte
 - **Titles** must match whole: neither adding nor dropping "Senior" is allowed. A position in lower case ("backend engineer") is a description, also when it opens a summary, and the judge decides whether the facts show it.
 - **Ranges:** both ends of a date range must belong to the same organization and title, so that two jobs cannot add up to a longer one. A four-digit number such as 2000 reads as a year; quantities take a separator (2,000).
 - **Rule 7:** a line can add articles, prepositions and "and" to the words of its variants, and nothing else.
+- **Rule 8** only runs while drafting. It protects the value of a line and not its truth, so an older CV that breaks it can still be approved.
 - **Rule 5:** the judge sees each line with its facts, and not the posting. A line without a clear verdict is rejected.
 - **Left to the judge (rule 5):** what a draft changes by cutting or moving words, numbers written as words ("doubled", "five engineers"), a real number attached to the wrong thing, and an unknown one-word name that opens a sentence, which looks the same as a verb.
 
@@ -158,9 +162,9 @@ How the deterministic rules read a line. When in doubt they reject it: a rejecte
   - Each fact has a `key` that never changes, and its ID is derived from it. Running the import again therefore updates edited facts and does not duplicate the rest. The same fact under another key is rejected.
   - Facts that are not in the file are left alone, so a small file is the way to add a course or certificate in M0. A variant that is removed from its fact stays stored, because CV lines may cite it, but loses its approval. A summary that is not in the file is left alone, like a fact.
   - `analyze` reads the posting from a text file, or from standard input with `-`, stores it with its requirements and shows its ID. The same text is not sent to the model twice unless the maintainer asks with `--again`, which stores a new analysis.
-  - `generate` takes the ID of an analyzed posting or a text file, which it analyzes first if it is new. It shows the coverage, the lines that differ from their approved text, the dropped lines and the facts without an approved variant.
+  - `generate` takes the ID of an analyzed posting or a text file, which it analyzes first if it is new. It shows the coverage, the lines that differ from their approved text, the dropped lines, the facts without an approved variant and what was left out for lack of room.
   - It stores the CV as a draft and writes the PDF and the Markdown to `private/cvs`, or to the folder given with `--output`. If no experience line passes the checks, it stores nothing.
-  - `--lang` defaults to `en`. `--role` chooses the summary, and by default the title of the posting does.
+  - `--lang` defaults to `en`. `--role` chooses the summary and the phrasing of the facts, and by default the title of the posting does.
   - `approve` checks the draft again, shows its diff against the base CV and the lines that a model rewrote, and asks. If a fact, a text or a contact detail has changed since the CV was generated, it refuses and asks for a new one. It also makes sure that the PDF in the folder is the one of the approved lines.
   - `log-application` is a basic record: posting, approved CV version, date, channel, status and notes. It only takes an approved CV that was not sent before. The date is today unless `--date` says otherwise, and never in the future.
 - **MCP server (M1):** tools `search_facts`, `analyze_posting`, `coverage_report`, `generate_cv`, `validate_cv`, `record_application`, `add_credential` and `gap_radar`. The server does not trust the model: every tool validates its inputs and outputs server-side.
