@@ -143,8 +143,10 @@ generate a CV for every posting to look for claims that no fact supports. They c
 uv run --env-file .env python -m evals
 ```
 
-They end with the tokens and the cost of the run. CI runs them on pull requests that change the code,
-the evals or the sample data. It needs the `ANTHROPIC_API_KEY` repository secret.
+They end with the tokens and the cost of the run. CI does not run them by itself, because each run costs money. Start them for a branch from Actions >
+Evals > Run workflow, or with `gh workflow run evals.yml --ref <branch>`, when a change can alter a
+decision of the pipeline ([ADR 0012](docs/adr/0012-run-the-evals-by-hand.md)). The workflow needs
+the `ANTHROPIC_API_KEY` repository secret.
 
 After changing `src/copilot/db/models.py`, generate a migration and review it before committing:
 
