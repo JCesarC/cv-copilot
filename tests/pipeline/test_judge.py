@@ -4,6 +4,7 @@ from typing import Any
 from anthropic_stub import StubServer
 
 from copilot.domain import DraftLine, LineRule, Section
+from copilot.llm import LARGER_MODEL
 from copilot.validation import judge_lines
 from evals.sample import load_sample_profile
 
@@ -55,7 +56,18 @@ def test_a_line_without_one_clear_verdict_is_rejected() -> None:
 
     results = judge_lines(server.client(), LINES, FACTS)
 
-    assert [r.reason for r in results if r] == ["the judge gave no clear verdict"] * 2
+    answered = "it answered for 'L1', 'L1', 'L3'"
+    assert [r.reason for r in results if r] == [
+        f"the judge gave no clear verdict for {reference}, {answered}" for reference in ("L1", "L2")
+    ]
+
+
+def test_the_judge_uses_the_larger_model() -> None:
+    server = StubServer(answer={"verdicts": []})
+
+    judge_lines(server.client(), LINES, FACTS)
+
+    assert server.requests[0]["model"] == LARGER_MODEL
 
 
 def test_the_judge_sees_the_cited_facts_and_no_evidence() -> None:

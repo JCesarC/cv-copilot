@@ -7,18 +7,22 @@ fail the run until M2 sets their thresholds (docs/spec.md, sections 9 and 14).
 """
 
 import sys
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 
 from anthropic import Anthropic
 
-from copilot.llm import MODEL, LLMError, create_client
+from copilot.llm import LARGER_MODEL, MODEL, LLMError, create_client
 from copilot.pipeline.analysis import analyze_posting
+from evals.cost import Meter, describe_cost, start_meter
 from evals.coverage import describe_coverage, run_coverage
 from evals.posting_analysis import HEADER, Case, Score, describe, load_cases, score
 from evals.sample import SampleProfile, load_sample_profile
 from evals.sample_set import HEADER as HEADER_RUNS
 from evals.sample_set import Run, RunScore, describe_run, load_runs, run_sample
 from evals.tailoring import describe_judge, run_judge
+
+MODELS = f"{MODEL} (coverage and judge with {LARGER_MODEL})"
 
 
 def main() -> int:
@@ -29,13 +33,24 @@ def main() -> int:
         return 1
 
     profile = load_sample_profile()
+    meter = start_meter()
+    costs: list[str] = []
     # All of them always run, so that one failure does not hide another.
     results = [
-        check_analysis(client),
-        check_labels(client, profile),
-        check_sample_set(client, profile),
+        measured(meter, costs, "Posting analysis", lambda: check_analysis(client)),
+        measured(meter, costs, "Labeled cases", lambda: check_labels(client, profile)),
+        measured(meter, costs, "Whole CVs", lambda: check_sample_set(client, profile)),
     ]
+    print(f"\nCost of this run with {MODELS}\n")
+    print("\n".join([*costs, describe_cost("TOTAL", meter.spent)]))
     return 0 if all(results) else 1
+
+
+def measured(meter: Meter, costs: list[str], name: str, check: Callable[[], bool]) -> bool:
+    before = meter.spent
+    passed = check()
+    costs.append(describe_cost(name, meter.spent - before))
+    return passed
 
 
 def check_analysis(client: Anthropic) -> bool:
@@ -68,7 +83,7 @@ def check_analysis(client: Anthropic) -> bool:
 
 
 def check_labels(client: Anthropic, profile: SampleProfile) -> bool:
-    print(f"\nLabeled cases with {MODEL}, on the fictional profile\n")
+    print(f"\nLabeled cases with {MODELS}, on the fictional profile\n")
     try:
         covered = run_coverage(client, profile)
         for text in describe_coverage(covered):
@@ -94,7 +109,7 @@ def check_sample_set(client: Anthropic, profile: SampleProfile) -> bool:
     with ThreadPoolExecutor() as pool:
         results = list(pool.map(run, runs))
 
-    print(f"\nWhole pipeline with {MODEL}, {len(runs)} CVs for the fictional postings\n")
+    print(f"\nWhole pipeline with {MODELS}, {len(runs)} CVs for the fictional postings\n")
     print(HEADER_RUNS)
     scores = []
     for item, result in zip(runs, results, strict=True):

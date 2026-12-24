@@ -21,7 +21,7 @@ What the choice has to satisfy:
 - **Code checks every value against the posting.** It ignores case, spaces, typographic quotes and Markdown emphasis, and compares whole words. A technology must be in the text of its own requirement.
 - **What fails the check is discarded and shown,** instead of failing the whole analysis: one bad value should not cost the other ten.
 - **A list item is one requirement,** even if it names several things. Coverage already has "partial" for the fact base that has only some of them, and splitting would lose the difference between "AWS and Terraform" and "SQS or RabbitMQ".
-- **Claude Opus 5.6 at medium effort, with structured outputs.** The schema guarantees the shape of the answer. The check above covers its content.
+- **Claude Opus 5.6 at medium effort, with structured outputs** (the model was replaced by [ADR 0011](0011-use-the-smallest-model-that-passes.md)). The schema guarantees the shape of the answer. The check above covers its content.
 
 ## Options considered
 

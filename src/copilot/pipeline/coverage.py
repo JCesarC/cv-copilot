@@ -21,7 +21,7 @@ from copilot.domain import (
     RequirementCoverage,
 )
 from copilot.facts.payload import fact_payload
-from copilot.llm import LLMError, generate
+from copilot.llm import LARGER_MODEL, LLMError, generate
 
 type Candidates = Mapping[UUID, Mapping[UUID, float]]
 """For each requirement, the facts that the search found, with their scores."""
@@ -113,6 +113,7 @@ def assess_coverage(
         system=SYSTEM_PROMPT,
         prompt=json.dumps(prompt, ensure_ascii=False, indent=1),
         output=CoverageAnswers,
+        model=LARGER_MODEL,
     )
     answers = {item.requirement: item for item in answer.requirements}
     expected = {f"R{number}" for number in range(1, len(requirements) + 1)}

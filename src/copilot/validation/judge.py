@@ -12,7 +12,7 @@ from anthropic import Anthropic
 
 from copilot.domain import DomainModel, DraftLine, Fact, LineRule, Rejection
 from copilot.facts.payload import fact_payload
-from copilot.llm import generate
+from copilot.llm import LARGER_MODEL, generate
 
 SYSTEM_PROMPT = """\
 You check the lines of a CV before a company reads them. Each line comes with the facts it is \
@@ -50,8 +50,10 @@ name for the same work is fine: a developer can be called an engineer.
 The dates, the title and the organization of the facts are printed next to the line, so a \
 line does not have to repeat them. A summary is the exception, because it stands alone.
 
-Give one verdict for each line, with the reason in one sentence. If supported is false, quote the \
-words that are the problem and say what the facts say instead, so that the line can be corrected.\
+Give exactly one verdict for each line, even if it has several problems, with the reason in one \
+sentence. In "line", copy only the reference of the line, such as L1. If supported is false, quote \
+the words that are the problem and say what the facts say instead, so that the line can be \
+corrected.\
 """
 
 
@@ -93,14 +95,19 @@ def judge_lines(
         system=SYSTEM_PROMPT,
         prompt=json.dumps(prompt, ensure_ascii=False, indent=1),
         output=Verdicts,
+        model=LARGER_MODEL,
     )
     return tuple(_rejection(reference, answer.verdicts) for reference in references)
 
 
-def _rejection(reference: str, verdicts: Iterable[Verdict]) -> Rejection | None:
+def _rejection(reference: str, verdicts: Sequence[Verdict]) -> Rejection | None:
     own = [verdict for verdict in verdicts if verdict.line == reference]
     if len(own) != 1:
-        return Rejection(rule=LineRule.MEANING, reason="the judge gave no clear verdict")
+        answered = ", ".join(repr(verdict.line) for verdict in verdicts) or "nothing"
+        return Rejection(
+            rule=LineRule.MEANING,
+            reason=f"the judge gave no clear verdict for {reference}, it answered for {answered}",
+        )
     if own[0].supported:
         return None
     return Rejection(

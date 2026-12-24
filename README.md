@@ -143,8 +143,8 @@ generate a CV for every posting to look for claims that no fact supports. They c
 uv run --env-file .env python -m evals
 ```
 
-CI runs them on pull requests that change the code, the evals or the sample data. It needs the
-`ANTHROPIC_API_KEY` repository secret.
+They end with the tokens and the cost of the run. CI runs them on pull requests that change the code,
+the evals or the sample data. It needs the `ANTHROPIC_API_KEY` repository secret.
 
 After changing `src/copilot/db/models.py`, generate a migration and review it before committing:
 
