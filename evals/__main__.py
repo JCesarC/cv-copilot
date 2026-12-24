@@ -22,7 +22,7 @@ from evals.sample_set import HEADER as HEADER_RUNS
 from evals.sample_set import Run, RunScore, describe_run, load_runs, run_sample
 from evals.tailoring import describe_judge, run_judge
 
-MODELS = f"{MODEL} (coverage with {LARGER_MODEL})"
+MODELS = f"{MODEL} (coverage and judge with {LARGER_MODEL})"
 
 
 def main() -> int:

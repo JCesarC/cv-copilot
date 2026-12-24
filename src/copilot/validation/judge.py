@@ -12,7 +12,7 @@ from anthropic import Anthropic
 
 from copilot.domain import DomainModel, DraftLine, Fact, LineRule, Rejection
 from copilot.facts.payload import fact_payload
-from copilot.llm import generate
+from copilot.llm import LARGER_MODEL, generate
 
 SYSTEM_PROMPT = """\
 You check the lines of a CV before a company reads them. Each line comes with the facts it is \
@@ -95,6 +95,7 @@ def judge_lines(
         system=SYSTEM_PROMPT,
         prompt=json.dumps(prompt, ensure_ascii=False, indent=1),
         output=Verdicts,
+        model=LARGER_MODEL,
     )
     return tuple(_rejection(reference, answer.verdicts) for reference in references)
 
