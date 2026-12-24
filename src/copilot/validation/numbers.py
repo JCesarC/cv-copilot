@@ -153,6 +153,17 @@ def check_numbers(line: DraftLine, facts: Sequence[FactInput]) -> Rejection | No
     )
 
 
+def missing_numbers(line: DraftLine, source: str, facts: Sequence[FactInput]) -> list[str]:
+    """The numbers of `source`, as they are written there, that the line does not have."""
+
+    def read(text: str) -> dict[tuple[object, ...], str]:
+        scanned = _text_to_scan(line.model_copy(update={"text": text}), facts)
+        return {(n.kind, n.value, n.unit): n.written for n in _find_numbers(scanned)}
+
+    kept = read(line.text)
+    return [written for number, written in read(source).items() if number not in kept]
+
+
 def _text_to_scan(line: DraftLine, facts: Sequence[FactInput]) -> str:
     """The text of the line without the digits that are not metrics.
 

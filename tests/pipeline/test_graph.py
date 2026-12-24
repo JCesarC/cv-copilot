@@ -86,7 +86,7 @@ def test_a_good_rewrite_is_accepted() -> None:
 
 
 def test_a_rejected_line_is_drafted_again_with_the_reason_and_the_others_are_not() -> None:
-    better = "Designed an event pipeline on Amazon SQS."
+    better = "Designed an event pipeline on Amazon SQS that processes 400,000 messages a day."
     fake = model(draft=rewrite("Designed an event pipeline on Kafka.", better))
 
     result = run(fake)
@@ -104,7 +104,7 @@ def test_a_rejected_line_is_drafted_again_with_the_reason_and_the_others_are_not
 
 
 def test_the_judge_can_send_a_line_back() -> None:
-    cut = "Processes 400,000 messages a day."
+    cut = "Processes 400,000 messages a day on Amazon SQS."
     fake = model(
         draft=rewrite(cut, APPROVED),
         judge=lambda line: "It does not say who." if line["text"] == cut else None,
@@ -114,6 +114,30 @@ def test_the_judge_can_send_a_line_back() -> None:
 
     assert (line.outcome, line.text, line.attempts) == (Outcome.ACCEPTED, APPROVED, 2)
     assert [r.rule for r in line.failures[0].rejections] == [LineRule.MEANING]
+
+
+def test_a_draft_that_loses_a_number_or_a_technology_is_sent_back() -> None:
+    better = "Designed an event pipeline on Amazon SQS that processes 400,000 messages a day."
+    fake = model(draft=rewrite("Designed an event pipeline with idempotent consumers.", better))
+
+    line = pipeline_line(run(fake))
+
+    assert (line.outcome, line.text, line.attempts) == (Outcome.ACCEPTED, better, 2)
+    (rejection,) = line.failures[0].rejections
+    assert rejection.rule is LineRule.LOST_DETAILS
+    assert rejection.reason.endswith("400,000, Amazon SQS")
+
+
+def test_a_detail_can_go_when_the_approved_text_was_rejected() -> None:
+    cut = "Designed an event pipeline on Amazon SQS."
+    fake = model(
+        draft=rewrite(APPROVED, cut),
+        judge=lambda line: "The number is wrong." if "400,000" in line["text"] else None,
+    )
+
+    line = pipeline_line(run(fake))
+
+    assert (line.outcome, line.text) == (Outcome.ACCEPTED, cut)
 
 
 def test_the_last_try_is_the_approved_text() -> None:

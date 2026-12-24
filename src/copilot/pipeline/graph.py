@@ -36,7 +36,7 @@ from copilot.pipeline.coverage import Candidates, assess_coverage
 from copilot.pipeline.drafting import DraftRequest, draft_texts
 from copilot.pipeline.selection import PlannedLine, Selection, select_lines
 from copilot.render import Template
-from copilot.validation import judge_lines, validate_cv_line
+from copilot.validation import check_details, judge_lines, validate_cv_line
 
 
 @dataclass(frozen=True)
@@ -231,6 +231,10 @@ def _validate(state: State) -> State:
             language=given.language,
             summary=given.summary,
         )
+        # When the approved text itself was rejected, the part to cut can be one of its details.
+        if all(failure.text != line.plan.source for failure in line.failures):
+            lost = check_details(line.line, line.plan.source, given.facts, known)
+            rejections = (*rejections, lost) if lost else rejections
         return line.rejected(*rejections) if rejections else line
 
     return {"lines": _update(state["lines"], check)}
