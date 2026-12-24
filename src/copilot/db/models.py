@@ -46,6 +46,7 @@ from copilot.domain import (
     ProfileLink,
     Rejection,
     RequirementKind,
+    Role,
 )
 
 EMBEDDING_DIMENSIONS = 1024
@@ -234,6 +235,32 @@ class FactVariant(Base):
     embedding: Mapped[list[float] | None] = mapped_column(deferred=True)
 
     fact: Mapped[Fact] = relationship(back_populates="variants")
+
+
+summary_facts = Table(
+    "summary_facts",
+    Base.metadata,
+    Column("summary_id", ForeignKey("summaries.id", ondelete="CASCADE"), primary_key=True),
+    # Without CASCADE: a summary must not lose in silence a fact that supports it.
+    Column("fact_id", ForeignKey("facts.id"), primary_key=True),
+)
+
+
+class Summary(Base):
+    __tablename__ = "summaries"
+    __table_args__ = (UniqueConstraint("role", "language"),)
+
+    id: Mapped[UUID] = _uuid_primary_key()
+    role: Mapped[Role] = mapped_column(enum_column(Role, "role"))
+    language: Mapped[Language] = mapped_column(enum_column(Language, "language"))
+    text: Mapped[str]
+    approved_at: Mapped[datetime | None]
+
+    facts: Mapped[list[Fact]] = relationship(secondary=summary_facts, order_by=Fact.id)
+
+    @property
+    def fact_ids(self) -> tuple[UUID, ...]:
+        return tuple(sorted(fact.id for fact in self.facts))
 
 
 class Posting(Base):

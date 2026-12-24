@@ -57,6 +57,16 @@ class Angle(StrEnum):
     ANY = "any"
 
 
+class Role(StrEnum):
+    """The kind of position that a summary is written for."""
+
+    SOFTWARE = "software"  # the general one, when a title names no other
+    BACKEND = "backend"
+    CLOUD = "cloud"
+    AI = "ai"
+    FULL_STACK = "full_stack"
+
+
 class PostingSource(StrEnum):
     PASTED = "pasted"
     GREENHOUSE = "greenhouse"
@@ -293,6 +303,23 @@ class FactVariant(FactVariantInput):
 
     id: UUID
     fact_id: UUID
+    approved_at: datetime | None
+
+
+class SummaryInput(DomainModel):
+    """The opening of a CV for one role. The maintainer writes it, and no model changes it."""
+
+    role: Role
+    language: Language
+    text: NonEmptyStr
+    fact_ids: Annotated[tuple[UUID, ...], Field(min_length=1)]
+    """The facts it rests on, in the order of their IDs."""
+
+
+class Summary(SummaryInput):
+    """A stored summary."""
+
+    id: UUID
     approved_at: datetime | None
 
 
