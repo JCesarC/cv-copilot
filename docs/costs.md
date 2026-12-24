@@ -2,7 +2,21 @@
 
 What each Claude model cost and how well it did on each step of the pipeline, as of 2026-12-24.
 Every number is either **measured** (printed by a run) or marked as an **estimate**. The decision
-that follows from them is [ADR 0011](adr/0011-use-the-smallest-model-that-passes.md).
+that follow from them are [ADR 0011](adr/0011-use-the-smallest-model-that-passes.md) and
+[ADR 0014](adr/0014-an-economy-mode-for-the-review-steps.md).
+
+## The short version
+
+One run of the evals, on the same cases (**measured**, one run each):
+
+| Models | Cost | Against Opus | Coverage accuracy | Posting details F1 |
+| --- | --- | --- | --- | --- |
+| Claude Opus 5.6 on every step | US$0.731 | | 0.96 | 1.00 |
+| Quality mode: Haiku, Sonnet to review | US$0.458 | 37% cheaper | 0.94 | 0.90 |
+| Economy mode: Haiku on every step | US$0.077 | 90% cheaper | 0.96 | 0.95 |
+
+All three had no unsupported claims. Economy mode got rules of its own after two failures on these
+cases, so its result is the most favorable to it.
 
 All runs used the fictional profile and postings of the evals. The samples are small (5 postings,
 30 judge lines, 7 CVs), so a few points of difference are not evidence that one model is better.
@@ -43,20 +57,21 @@ Source: [Anthropic pricing](https://platform.claude.com/docs/en/about-claude/pri
 
 ## Quality of each step
 
-| Step | Opus 5.6 | Sonnet 5.6 | Haiku 5.5 | In use |
+| Step | Opus 5.6 | Sonnet 5.6 | Haiku 5.5 | Haiku 5.5, economy rules |
 | --- | --- | --- | --- | --- |
-| Posting analysis: requirements F1 | 1.00 | not measured | 1.00 | Haiku |
-| Posting analysis: posting details F1 | 1.00 | not measured | 0.90 to 0.95 | Haiku |
-| Coverage: labeled project requirements | 0.83 to 1.00 | 1.00 | 0.83 | Sonnet |
-| Coverage: accuracy over whole CVs | 0.95 to 0.98 | 0.94 to 0.98 | 0.85, one overstated | Sonnet |
-| Judge: agreement on labeled lines | 1.00 | 1.00 | 0.97 to 1.00 | Sonnet |
-| Drafting: unsupported claims in the final CVs | 0 | not measured | 0 | Haiku |
+| Posting analysis: requirements F1 | 1.00 | not measured | 0.99 to 1.00 | same prompt |
+| Posting analysis: posting details F1 | 1.00 | not measured | 0.90 to 0.95 | same prompt |
+| Coverage: labeled project requirements | 0.83 to 1.00 | 1.00 | 0.83 | 1.00 |
+| Coverage: accuracy over whole CVs | 0.95 to 0.98 | 0.94 to 0.98 | 0.85, one overstated | 0.90 to 0.96 |
+| Judge: agreement on labeled lines | 1.00 | 1.00 | 0.97 to 1.00 | 1.00 |
+| Drafting: unsupported claims in the final CVs | 0 | not measured | 0 | 0 to 1 |
 
-- Haiku agreed with most judge labels, but inside whole CVs it accepted two shortened lines that
-  changed a fact, and once gave no clear verdict. That is why the judge runs on Sonnet.
+- Without rules of its own, Haiku agreed with most judge labels, but inside whole CVs it accepted two
+  shortened lines that changed a fact, and once gave no clear verdict.
+- The first run with the economy rules failed: one unsupported claim, and a posting value that was
+  not there. It also dropped a true line, so one rule was reworded.
 - Drafting has no score of its own. It only runs when a text has to be shortened, and the rules and
   the judge check what it writes.
-- The Haiku drafting result comes from the run whose judge was Sonnet.
 
 ## Cost
 
@@ -64,27 +79,19 @@ Measured runs of `python -m evals` (all on 2026-12-24):
 
 | Models | Calls | Input | Output | Cost | Passed |
 | --- | --- | --- | --- | --- | --- |
+| Opus on every step | 27 | 99,762 | 16,587 | US$0.731 | Yes |
 | Haiku on every step | 42 | 118,887 | 48,048 | US$0.036 | No |
 | Haiku, Sonnet for coverage | 41 | 118,959 | 43,400 | US$0.164 | No |
 | Haiku, Sonnet for coverage and judge | 44 | 124,020 | 31,341 | US$0.458 | Yes |
+| Economy rules, first version | 42 | 123,512 | 67,429 | US$0.083 | No |
+| Economy mode | 41 | 122,671 | 67,605 | US$0.077 | Yes |
 
-Estimates for one run of the evals with one model on every step, with the tokens of the last run
-(124,020 input, 31,341 output). Another model writes another number of tokens, so read them as an
-order of magnitude:
+The smaller models make more calls, because more of their drafts are rejected and tried again, and
+Haiku writes more tokens than Opus. That is why quality mode saves much less than the prices per
+token suggest.
 
-| Model on every step | Estimate |
-| --- | --- |
-| Opus 5.6 | US$1.12 |
-| Sonnet 5.6 | US$0.56 |
-| Haiku 5.5 | US$0.03 (measured: US$0.036) |
-
-The runs with Opus did not report tokens, so the cost of one was never measured. The US$1.12 is
-probably too high: the total above does not leave room for that much in each of the Opus runs of
-that day, which suggests that Opus writes fewer tokens than Haiku and Sonnet. Do not quote a saving
-against Opus from it.
-
-One CV costs about US$0.05 with the models in use (**estimate**: the US$0.39 of the whole-CV part of
-the last run, over 7 fictional CVs). A real profile has more facts than the fictional one.
+One CV costs about US$0.05 in quality mode and US$0.01 in economy mode (**estimates**: the whole-CV
+part of the runs above, over 7 fictional CVs). A real profile has more facts than the fictional one.
 
 ## Keeping the record
 

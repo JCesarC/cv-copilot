@@ -13,7 +13,7 @@ from copilot.domain import (
     RequirementCoverage,
     RequirementKind,
 )
-from copilot.llm import LARGER_MODEL, LLMError
+from copilot.llm import LARGER_MODEL, MODE_VARIABLE, MODEL, LLMError
 from copilot.pipeline.coverage import UNSUPPORTED, assess_coverage
 from evals.sample import load_sample_profile
 
@@ -21,6 +21,11 @@ PROFILE = load_sample_profile()
 FACTS = tuple(PROFILE.facts.values())
 PIPELINE = PROFILE.facts["acme-event-pipeline"]
 ON_CALL = PROFILE.facts["acme-on-call"]
+
+
+@pytest.fixture(autouse=True)
+def default_mode(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv(MODE_VARIABLE, raising=False)
 
 
 def requirement(text: str) -> PostingRequirement:
@@ -71,6 +76,15 @@ def test_coverage_uses_the_larger_model() -> None:
     server, _ = assess(answer("R1", "gap"), answer("R2", "gap"))
 
     assert server.requests[0]["model"] == LARGER_MODEL
+
+
+def test_the_economy_mode_measures_with_the_small_model(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(MODE_VARIABLE, "economy")
+
+    server, _ = assess(answer("R1", "gap"), answer("R2", "gap"))
+
+    assert server.requests[0]["model"] == MODEL
+    assert server.requests[0]["output_config"]["effort"] == "high"
 
 
 def test_only_found_facts_are_shown_with_the_date() -> None:

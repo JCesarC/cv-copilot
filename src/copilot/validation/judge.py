@@ -12,7 +12,7 @@ from anthropic import Anthropic
 
 from copilot.domain import DomainModel, DraftLine, Fact, LineRule, Rejection
 from copilot.facts.payload import fact_payload
-from copilot.llm import LARGER_MODEL, generate
+from copilot.llm import Mode, generate, review_call
 
 SYSTEM_PROMPT = """\
 You check the lines of a CV before a company reads them. Each line comes with the facts it is \
@@ -63,6 +63,20 @@ corrected.\
 """
 
 
+ECONOMY_RULES = """\
+Before each verdict, compare the line with its facts one claim at a time. Compare what they mean, \
+not their words.
+- A result, such as something faster, cheaper or shorter: find what the facts say produced it. If \
+they name several changes and the line leaves one of them out, supported is false. A line that \
+names all of them is supported, also when one verb covers them loosely.
+- A phrase added to a result, such as "in" or "with" a tool: the facts must attach that tool to \
+that same result, not only mention it.
+- A line that is shorter than its fact: read what is left on its own. If a reader would now \
+believe something that the whole fact does not say, supported is false.\
+"""
+"""Added for the small model, which accepted lines like these (docs/adr/0014)."""
+
+
 class Verdict(DomainModel):
     line: str
     """Its reference in the prompt, such as L1."""
@@ -75,7 +89,11 @@ class Verdicts(DomainModel):
 
 
 def judge_lines(
-    client: Anthropic, lines: Sequence[DraftLine], facts: Iterable[Fact]
+    client: Anthropic,
+    lines: Sequence[DraftLine],
+    facts: Iterable[Fact],
+    *,
+    mode: Mode | None = None,
 ) -> tuple[Rejection | None, ...]:
     """The rejection of each line, or None if it means the same as its facts.
 
@@ -96,12 +114,14 @@ def judge_lines(
             for reference, line in zip(references, lines, strict=True)
         ]
     }
+    call = review_call(SYSTEM_PROMPT, economy_rules=ECONOMY_RULES, mode=mode)
     answer = generate(
         client,
-        system=SYSTEM_PROMPT,
+        system=call.system,
         prompt=json.dumps(prompt, ensure_ascii=False, indent=1),
         output=Verdicts,
-        model=LARGER_MODEL,
+        model=call.model,
+        effort=call.effort,
     )
     return tuple(_rejection(reference, answer.verdicts) for reference in references)
 

@@ -1,6 +1,9 @@
 """Calls to the Anthropic API that return a typed answer."""
 
 import logging
+import os
+from dataclasses import dataclass
+from enum import StrEnum
 from typing import Literal
 
 import anthropic
@@ -11,6 +14,7 @@ MODEL = "claude-haiku-5-5"
 """The cheapest model that passes the evals (docs/adr/0011)."""
 LARGER_MODEL = "claude-sonnet-5-6"
 """For a step that does not pass the evals with `MODEL`."""
+MODE_VARIABLE = "COPILOT_MODELS"
 MAX_TOKENS = 16_000
 
 logger = logging.getLogger(__name__)
@@ -20,6 +24,36 @@ type Effort = Literal["low", "medium", "high", "xhigh", "max"]
 
 class LLMError(RuntimeError):
     """The model gave no usable answer."""
+
+
+class Mode(StrEnum):
+    """Which models review a CV: the coverage and the judge (docs/adr/0014)."""
+
+    QUALITY = "quality"
+    ECONOMY = "economy"
+
+
+@dataclass(frozen=True)
+class ReviewCall:
+    model: str
+    effort: Effort
+    system: str
+
+
+def current_mode() -> Mode:
+    value = os.environ.get(MODE_VARIABLE) or Mode.QUALITY
+    try:
+        return Mode(value)
+    except ValueError as error:
+        choices = " or ".join(mode.value for mode in Mode)
+        raise LLMError(f"{MODE_VARIABLE} is {value!r}: use {choices}") from error
+
+
+def review_call(system: str, *, economy_rules: str, mode: Mode | None = None) -> ReviewCall:
+    """How to ask for a review. The small model thinks longer and gets rules of its own."""
+    if (mode or current_mode()) is Mode.ECONOMY:
+        return ReviewCall(MODEL, "high", f"{system}\n\n{economy_rules}")
+    return ReviewCall(LARGER_MODEL, "medium", system)
 
 
 def create_client() -> Anthropic:

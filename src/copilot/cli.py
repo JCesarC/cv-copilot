@@ -45,7 +45,7 @@ from copilot.facts.review import (
     describe_role_text,
     describe_variant,
 )
-from copilot.llm import LLMError, create_client
+from copilot.llm import LLMError, create_client, current_mode
 from copilot.pipeline.analysis import analyze_posting
 from copilot.pipeline.generation import GenerationError, describe_cv, generate_cv
 from copilot.pipeline.postings import describe_posting, find_posting, store_posting
@@ -293,6 +293,7 @@ def generate(
 ) -> None:
     """Generate a validated CV draft for a job posting."""
     try:
+        typer.echo(f"Models: {current_mode()}", err=True)  # Before anything is paid for.
         with _database_session() as session:
             row = _analyzed_posting(session, posting)
             typer.echo("Generating the CV. It can take a few minutes...", err=True)
