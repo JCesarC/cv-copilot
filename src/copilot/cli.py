@@ -337,6 +337,51 @@ def log_application(
             posting = session.get_one(models.Posting, application.posting_id)
             for line in log.describe_application(application, posting):
                 typer.echo(line)
+            typer.echo("When it moves on:")
+            typer.echo(f"  copilot update-application {application.id} --status <status>")
+    except log.ApplicationError as error:
+        _fail(error)
+
+
+@app.command()
+def list_applications(
+    status: Annotated[
+        list[ApplicationStatus] | None,
+        typer.Option(help="Show only this status. Repeat it to show several."),
+    ] = None,
+) -> None:
+    """List the applications with their status and ID, from the newest to the oldest."""
+    with _database_session() as session:
+        for line in log.describe_applications(log.list_applications(session, status or ())):
+            typer.echo(line)
+
+
+@app.command()
+def update_application(
+    application_id: Annotated[
+        UUID, typer.Argument(help="Application to update. See copilot list-applications.")
+    ],
+    status: Annotated[
+        ApplicationStatus | None, typer.Option(help="New status of the application.")
+    ] = None,
+    notes: Annotated[
+        str | None,
+        typer.Option(help='Notes that replace the stored ones. Use "" to remove them.'),
+    ] = None,
+) -> None:
+    """Change the status or the notes of an application."""
+    try:
+        with _database_session() as session:
+            application, changes = log.update_application(
+                session, application_id, status=status, notes=notes
+            )
+            session.commit()
+            posting = session.get_one(models.Posting, application.posting_id)
+            for line in log.describe_application(application, posting):
+                typer.echo(line)
+            typer.echo()
+            for line in log.describe_changes(changes):
+                typer.echo(line)
     except log.ApplicationError as error:
         _fail(error)
 
