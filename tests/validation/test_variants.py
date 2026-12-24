@@ -12,7 +12,9 @@ from copilot.domain import (
     FactVariant,
     Language,
     LineRule,
+    Role,
     Section,
+    Summary,
     Technology,
 )
 from copilot.validation import validate_cv_line
@@ -135,3 +137,51 @@ def test_line_without_facts_gets_only_that_reason() -> None:
     )
 
     assert [r.rule for r in rejections] == [LineRule.FACT_REFERENCE]
+
+
+SUMMARY = Summary(
+    id=uuid4(),
+    role=Role.BACKEND,
+    language=Language.EN,
+    text="Senior Billing Engineer with experience in Postgres.",
+    fact_ids=(FACT.id,),
+    approved_at=datetime(2026, 1, 1, tzinfo=UTC),
+)
+
+
+def check_opening(
+    summary: Summary | None, text: str = SUMMARY.text, *facts: Fact, language: Language
+) -> tuple[LineRule, ...]:
+    facts = facts or (FACT,)
+    line = make_line(text, section=Section.SUMMARY, fact_ids=tuple(fact.id for fact in facts))
+    title = make_variant(title="Senior Billing Engineer", language=Language.EN)
+    rejections = validate_cv_line(
+        line,
+        [FACT, OTHER],
+        known_technologies=[],
+        variants=[title],
+        language=language,
+        summary=summary,
+    )
+    return tuple(rejection.rule for rejection in rejections)
+
+
+OTHER = make_fact(technologies=(Technology(name="PostgreSQL", aliases=("Postgres",)),))
+
+
+def test_only_the_approved_summary_passes_word_for_word() -> None:
+    assert check_opening(SUMMARY, language=Language.EN) == ()
+
+    rule = (LineRule.VARIANT_REFERENCE,)
+    pending = SUMMARY.model_copy(update={"approved_at": None})
+    shorter = "Senior Billing Engineer."
+    assert check_opening(None, language=Language.EN) == rule
+    assert check_opening(pending, language=Language.EN) == rule
+    assert check_opening(SUMMARY, shorter, language=Language.EN) == rule
+    assert check_opening(SUMMARY, SUMMARY.text, FACT, OTHER, language=Language.EN) == rule
+
+
+def test_a_summary_uses_neither_the_text_nor_the_titles_of_another_language() -> None:
+    rules = check_opening(SUMMARY, language=Language.ES)
+
+    assert rules == (LineRule.IDENTITY, LineRule.VARIANT_REFERENCE)

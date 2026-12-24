@@ -16,6 +16,7 @@ from copilot.domain import (
     LineRule,
     Rejection,
     Section,
+    Summary,
 )
 from copilot.validation.names import blank, find_names, technology_names
 
@@ -34,11 +35,21 @@ _CONNECTORS = frozenset(
 
 
 def check_variants(
-    line: DraftLine, facts: Iterable[Fact], variants: Iterable[FactVariant], *, language: Language
+    line: DraftLine,
+    facts: Iterable[Fact],
+    variants: Iterable[FactVariant],
+    *,
+    language: Language,
+    summary: Summary | None = None,
 ) -> Rejection | None:
-    """Reject the line unless approved variants of its facts, in `language`, contain its words."""
+    """Reject the line unless approved variants of its facts, in `language`, contain its words.
+
+    The skills and the summary cite no variant, so each one has its own version of the rule.
+    """
     if line.section == Section.SKILLS:
         problem = _more_than_names(line, facts)
+    elif line.section == Section.SUMMARY:
+        problem = _not_the_approved_summary(line, summary, language)
     else:
         problem = _unusable_variants(line, variants, language) or _added_words(line, variants)
     return Rejection(rule=LineRule.VARIANT_REFERENCE, reason=problem) if problem else None
@@ -52,6 +63,18 @@ def _more_than_names(line: DraftLine, facts: Iterable[Fact]) -> str | None:
     if not rest:
         return None
     return f"a skills line can only list technologies of the cited facts, not: {', '.join(rest)}"
+
+
+def _not_the_approved_summary(
+    line: DraftLine, summary: Summary | None, language: Language
+) -> str | None:
+    if summary is None or summary.approved_at is None:
+        return "there is no approved summary for this CV"
+    if summary.language is not language:
+        return f"the approved summary is not written in '{language}'"
+    if line.text != summary.text or set(line.fact_ids) != set(summary.fact_ids):
+        return "a summary can only be the approved one, word for word and with its facts"
+    return None
 
 
 def _unusable_variants(

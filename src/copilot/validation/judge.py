@@ -38,8 +38,17 @@ line is do not matter.
 A line of the section "skills" is a list of technologies. It only claims that the person has \
 worked with each one, so each one has to be in the technologies of the facts.
 
+A line of the section "summary" opens the CV and describes the person from several facts at \
+once. Every claim in it needs at least one fact that says it. Naming the kind of work in general \
+words is fine if the facts show it. supported is false if it
+- joins facts into something that none of them says, such as the result of one with the technology \
+of another, or a total of years;
+- turns something done once, studied or built outside a job into regular professional work;
+- claims a level or a position that the facts do not give, such as "expert" or "manager". Another \
+name for the same work is fine: a developer can be called an engineer.
+
 The dates, the title and the organization of the facts are printed next to the line, so a \
-line does not have to repeat them.
+line does not have to repeat them. A summary is the exception, because it stands alone.
 
 Give one verdict for each line, with the reason in one sentence. If supported is false, quote the \
 words that are the problem and say what the facts say instead, so that the line can be corrected.\

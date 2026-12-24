@@ -13,7 +13,15 @@ from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from datetime import date
 
-from copilot.domain import DatePrecision, DraftLine, FactInput, FactKind, LineRule, Rejection
+from copilot.domain import (
+    DatePrecision,
+    DraftLine,
+    FactInput,
+    FactKind,
+    LineRule,
+    Rejection,
+    Section,
+)
 from copilot.validation.dates import DateMention, Period, find_periods
 from copilot.validation.names import Span, blank, cited_names, find_names, technology_names
 
@@ -133,7 +141,7 @@ def check_identity(
     problems = [
         *_unsupported_dates(line.text, facts),
         *_unfinished_studies(line.text, facts, localized_titles),
-        *_unsupported_titles(line.text, facts, titles),
+        *_unsupported_titles(line.text, facts, titles, is_summary=line.section == Section.SUMMARY),
         *_unsupported_names(line.text, facts, titles),
     ]
     if not problems:
@@ -225,7 +233,9 @@ def _unfinished_studies(
 # Titles
 
 
-def _unsupported_titles(text: str, facts: Sequence[FactInput], titles: set[str]) -> Iterator[str]:
+def _unsupported_titles(
+    text: str, facts: Sequence[FactInput], titles: set[str], *, is_summary: bool
+) -> Iterator[str]:
     """Titles have to match whole: "Senior Backend Engineer" is not "Backend Engineer"."""
     organization_words = _keys(fact.organization for fact in facts)
     title_words = _keys(titles)
@@ -241,7 +251,12 @@ def _unsupported_titles(text: str, facts: Sequence[FactInput], titles: set[str])
             continue
         phrase = _title_phrase(text, words, index)
         has_level = any(words[i].key in _LEVELS for i in phrase if i != index)
-        if not has_level and (word.text[0].islower() or _reads_as_a_verb(text, word)):
+        is_description = (
+            word.text[0].islower()
+            or _reads_as_a_verb(text, word)
+            or (is_summary and _describes_the_person(text, words, index, phrase))
+        )
+        if not has_level and is_description:
             continue
         seen.update(phrase)
         span = next((s for s in title_spans if s[0] <= word.start and word.end <= s[1]), None)
@@ -263,6 +278,17 @@ def _inside(word: _Word, span: Span) -> bool:
 def _reads_as_a_verb(text: str, word: _Word) -> bool:
     """ "Lead a team" and "Head the project" open a sentence with a verb."""
     return word.key in _LEVELS and _opens_sentence(text, word)
+
+
+def _describes_the_person(
+    text: str, words: Sequence[_Word], index: int, phrase: Sequence[int]
+) -> bool:
+    """ "Ingeniera de software con..." opens a summary like "Software engineer with..." does.
+
+    The capital letter belongs to the sentence. Whether the facts show that work is for the judge.
+    """
+    others = (words[i] for i in phrase if i != index)
+    return _opens_sentence(text, words[index]) and all(w.text[0].islower() for w in others)
 
 
 def _title_phrase(text: str, words: Sequence[_Word], index: int) -> list[int]:
