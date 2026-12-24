@@ -13,7 +13,7 @@ from sqlalchemy import Connection, Engine, create_engine, text, update
 from sqlalchemy.orm import Session
 from typer.testing import CliRunner
 
-from copilot import cli
+from copilot import cli, spend
 from copilot.db import models
 from copilot.db.engine import DATABASE_URL_VARIABLE, database_url
 from copilot.db.models import EMBEDDING_DIMENSIONS
@@ -27,6 +27,14 @@ from evals.sample import PROFILE
 TUNING = "Strong SQL, and experience tuning PostgreSQL in production"
 """The only requirement of the backend posting that `fake` finds support for."""
 PYPROJECT = Path(__file__).parents[2] / "pyproject.toml"
+
+
+@pytest.fixture(autouse=True)
+def ledger(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """No test writes in the spend ledger of the person who runs it."""
+    path = tmp_path_factory.mktemp("spend") / "spend.jsonl"
+    monkeypatch.setattr(spend, "LEDGER", path)
+    return path
 
 
 @contextmanager

@@ -150,6 +150,15 @@ Evals > Run workflow, or with `gh workflow run evals.yml --ref <branch>`, when a
 decision of the pipeline ([ADR 0012](docs/adr/0012-run-the-evals-by-hand.md)). The workflow needs
 the `ANTHROPIC_API_KEY` repository secret.
 
+Every model call is recorded in `private/spend.jsonl`. See what you have spent by day, command and
+model:
+
+```sh
+uv run copilot spend
+```
+
+[Model cost and quality](docs/costs.md) compares Opus, Sonnet and Haiku on each step.
+
 After changing `src/copilot/db/models.py`, generate a migration and review it before committing:
 
 ```sh

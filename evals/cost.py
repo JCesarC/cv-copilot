@@ -3,12 +3,7 @@
 import logging
 from dataclasses import dataclass
 
-PRICES = {
-    "claude-haiku-5-5": (0.10, 0.50),
-    "claude-sonnet-5-6": (2.00, 10.00),
-}
-"""US dollars per million input and output tokens. Haiku costs more over 100K tokens a prompt,
-which these prompts are far from. https://platform.claude.com/docs/en/about-claude/pricing"""
+from copilot.spend import price
 
 
 @dataclass(frozen=True)
@@ -39,13 +34,12 @@ class Meter(logging.Handler):
         if "input_tokens" not in usage:
             return
         input_tokens, output_tokens = usage["input_tokens"], usage["output_tokens"]
-        input_price, output_price = PRICES.get(usage["model"], (float("nan"), float("nan")))
+        dollars = price(usage["model"], input_tokens, output_tokens)
         self.spent = Spent(
             self.spent.calls + 1,
             self.spent.input_tokens + input_tokens,
             self.spent.output_tokens + output_tokens,
-            self.spent.dollars
-            + (input_tokens * input_price + output_tokens * output_price) / 1_000_000,
+            self.spent.dollars + (float("nan") if dollars is None else dollars),
         )
 
 
