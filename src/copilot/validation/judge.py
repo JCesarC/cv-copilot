@@ -58,14 +58,15 @@ corrected.\
 
 
 ECONOMY_RULES = """\
-Before each verdict, compare the line with its facts one claim at a time.
+Before each verdict, compare the line with its facts one claim at a time. Compare what they mean, \
+not their words.
 - A result, such as something faster, cheaper or shorter: find what the facts say produced it. If \
-they name several changes and the line credits the result to only some of them, supported is false.
+they name several changes and the line leaves one of them out, supported is false. A line that \
+names all of them is supported, also when one verb covers them loosely.
 - A phrase added to a result, such as "in" or "with" a tool: the facts must attach that tool to \
 that same result, not only mention it.
 - A line that is shorter than its fact: read what is left on its own. If a reader would now \
-believe \
-something that the whole fact does not say, supported is false.\
+believe something that the whole fact does not say, supported is false.\
 """
 """Added for the small model, which accepted lines like these (docs/adr/0014)."""
 
