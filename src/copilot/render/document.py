@@ -30,7 +30,6 @@ _HEADINGS = {
         Section.PROJECTS: "Projects",
         Section.EDUCATION: "Education",
         Section.CREDENTIALS: "Certifications and courses",
-        Section.LANGUAGES: "Languages",
     },
     Language.ES: {
         Section.SUMMARY: "Resumen",
@@ -39,7 +38,6 @@ _HEADINGS = {
         Section.PROJECTS: "Proyectos",
         Section.EDUCATION: "Educación",
         Section.CREDENTIALS: "Certificaciones y cursos",
-        Section.LANGUAGES: "Idiomas",
     },
 }
 
@@ -86,6 +84,8 @@ class CVSection(DomainModel):
 
 class CVDocument(DomainModel):
     language: Language
+    spoken_languages: tuple[str, ...] = ()
+    """They go in the header, in one line. A section would take four for the same."""
     sections: tuple[CVSection, ...]
 
 
@@ -119,6 +119,9 @@ def build_document(
     }
     return CVDocument(
         language=language,
+        spoken_languages=tuple(
+            _single_line(line.text) for line, _ in placed.pop(Section.LANGUAGES, [])
+        ),
         sections=tuple(
             CVSection(
                 kind=section,

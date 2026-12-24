@@ -11,7 +11,14 @@ from cv_factories import CONTACT, FACTS, LATENCY, LINES_EN, LINES_ES, VARIANTS_E
 from pypdf import PdfReader
 
 from copilot.domain import Contact, Language, Section
-from copilot.render import CVDocument, RenderError, Template, build_document, render_pdf
+from copilot.render import (
+    CVDocument,
+    RenderError,
+    Template,
+    build_document,
+    count_pages,
+    render_pdf,
+)
 
 ENGLISH = build_document(LINES_EN, FACTS, language=Language.EN)
 SPANISH = build_document(LINES_ES, FACTS, language=Language.ES, variants=VARIANTS_ES)
@@ -27,6 +34,7 @@ def expected_texts(document: CVDocument, contact: Contact) -> list[str]:
     texts = [contact.full_name, contact.email]
     texts += [text for text in (contact.phone, contact.location) if text]
     texts += [f"{link.label}: {link.url.host}{link.url.path}" for link in contact.links]
+    texts += document.spoken_languages
     for section in document.sections:
         texts.append(section.heading)
         for entry in section.entries:
@@ -116,4 +124,18 @@ def test_optional_contact_details_can_be_missing() -> None:
 
     text = extract_text(render_pdf(ENGLISH, contact))
 
-    assert text.startswith("Ada Example ada@example.com Summary")
+    assert text.startswith("Ada Example ada@example.com English: professional")
+
+
+@pytest.mark.parametrize("template", Template)
+@pytest.mark.parametrize("length", [1, 40, 120])
+def test_the_page_count_is_the_one_of_the_pdf(template: Template, length: int) -> None:
+    lines = [
+        line(Section.EXPERIENCE, f"Achievement number {number} of a long career", LATENCY)
+        for number in range(length)
+    ]
+    document = build_document(lines, FACTS, language=Language.EN)
+
+    pdf = PdfReader(BytesIO(render_pdf(document, CONTACT, template)))
+
+    assert count_pages(document, CONTACT, template) == len(pdf.pages)

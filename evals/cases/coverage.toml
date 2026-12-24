@@ -1,5 +1,5 @@
 # Requirements whose status is labeled by hand. `facts` are keys of data/sample/profile.toml, and the
-# only facts that the model is offered. These cases are about projects, which show a skill but no work
+# only facts that the model is offered, and `cited` the ones that its answer has to name. These cases are about projects, which show a skill but no work
 # experience. The expected coverage of whole postings is in tailoring.toml.
 
 [[cases]]
@@ -37,3 +37,11 @@ requirement = "Personal projects or open source work"
 facts = ["acme-orders-latency", "project-trail-alerts"]
 status = "covered"
 why = "that is what a project is"
+
+[[cases]]
+# The CV shows the lines of the facts that are named here. Naming only the project hides the jobs.
+requirement = "Experience with Python web services"
+facts = ["project-trail-alerts", "acme-orders-latency", "language-english"]
+status = "covered"
+cited = ["project-trail-alerts", "acme-orders-latency"]
+why = "a job and a project show it"

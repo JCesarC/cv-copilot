@@ -15,6 +15,7 @@ from copilot.domain import (
     Contact,
     CoverageStatus,
     CVStatus,
+    DraftLine,
     Fact,
     FactVariant,
     Language,
@@ -30,7 +31,14 @@ from copilot.pipeline.coverage import Candidates
 from copilot.pipeline.graph import LineProgress, TailoringInput, TailoringResult, tailor
 from copilot.pipeline.postings import requirements_in_order
 from copilot.pipeline.roles import role_from_title
-from copilot.render import Template, build_document, render_markdown, render_pdf
+from copilot.render import (
+    CVDocument,
+    Template,
+    build_document,
+    count_pages,
+    render_markdown,
+    render_pdf,
+)
 from copilot.retrieval import Embedder, retrieve_facts
 
 CANDIDATES_PER_REQUIREMENT = 8
@@ -67,7 +75,8 @@ def generate_cv(
 ) -> GeneratedCV:
     """Write the files and add the rows. The caller commits.
 
-    `role` chooses the summary. Without it, the title of the posting does.
+    `role` chooses the summary and the phrasing of each fact. Without it, the title of the posting
+    does.
     Nothing is stored for a CV that could not be completed, whatever the reason.
     """
     # Everything that can be checked without paying for a model call goes first.
@@ -83,6 +92,9 @@ def generate_cv(
     except OSError as error:
         raise GenerationError(f"cannot write to {output}: {error}") from error
 
+    def lay_out(lines: Sequence[DraftLine]) -> CVDocument:
+        return build_document(lines, facts, language=language, variants=variants)
+
     given = TailoringInput(
         requirements=tuple(PostingRequirement.model_validate(row) for row in requirements),
         candidates=_find_candidates(session, embedder, requirements),
@@ -92,7 +104,8 @@ def generate_cv(
             Technology.model_validate(row) for row in session.scalars(select(models.Technology))
         ),
         language=language,
-        template=template,
+        role=role,
+        count_pages=lambda lines: count_pages(lay_out(lines), contact, template),
         today=now.date(),
         summary=summary,
     )
@@ -101,8 +114,7 @@ def generate_cv(
         reasons = "\n".join(_describe_dropped(result.dropped))
         raise GenerationError(f"no line about work experience passed the checks\n{reasons}")
 
-    lines = [line.line for line in result.accepted]
-    document = build_document(lines, facts, language=language, variants=variants)
+    document = lay_out([line.line for line in result.accepted])
     markdown = render_markdown(document, contact)
     pdf = render_pdf(document, contact, template)
 
@@ -314,6 +326,11 @@ def describe_cv(cv: GeneratedCV) -> Iterator[str]:
             f" ({len(cv.result.without_variant)})"
         )
         for fact in cv.result.without_variant:
+            yield f"  - {names[fact.id]}"
+    if cv.result.left_out:
+        yield ""
+        yield f"LEFT OUT, because other lines add more ({len(cv.result.left_out)})"
+        for fact in cv.result.left_out:
             yield f"  - {names[fact.id]}"
 
     yield ""

@@ -1,6 +1,6 @@
 """The state machine that turns the facts found for a posting into checked CV lines.
 
-    assess coverage -> select -> draft -> validate -> judge -> finished, or back to draft
+    assess coverage -> select -> draft -> validate -> judge -> fit the skills, or back to draft
 
 It reads neither the database nor files: `copilot.pipeline.generation` loads the input and stores
 the result. That way the tests and the evals run exactly the same graph (docs/spec.md, section 6).
@@ -28,15 +28,23 @@ from copilot.domain import (
     Rejection,
     Requirement,
     RequirementCoverage,
+    Role,
     Section,
     Summary,
     Technology,
 )
 from copilot.pipeline.coverage import Candidates, assess_coverage
 from copilot.pipeline.drafting import DraftRequest, draft_texts
-from copilot.pipeline.selection import PlannedLine, Selection, select_lines
-from copilot.render import Template
-from copilot.validation import judge_lines, validate_cv_line
+from copilot.pipeline.selection import (
+    SKILL_SEPARATOR,
+    PageCounter,
+    PlannedLine,
+    Selection,
+    fit_skills,
+    select_lines,
+    skills_line,
+)
+from copilot.validation import check_details, judge_lines, validate_cv_line
 
 
 @dataclass(frozen=True)
@@ -49,7 +57,11 @@ class TailoringInput:
     technologies: tuple[Technology, ...]
     """The whole vocabulary of the fact base."""
     language: Language
-    template: Template
+    role: Role
+    """It decides which phrasing of a fact goes first."""
+    count_pages: PageCounter
+    """How long a CV is. A function, so that the contact details, which take room too, are not part
+    of the state."""
     today: date
     summary: Summary | None = None
     """The approved one for the role of the posting. Without it, the CV has no summary."""
@@ -99,12 +111,7 @@ class LineProgress:
 
     @property
     def line(self) -> DraftLine:
-        return DraftLine(
-            section=self.plan.section,
-            text=self.text,
-            fact_ids=self.plan.fact_ids,
-            variant_ids=self.plan.variant_ids,
-        )
+        return self.plan.with_text(self.text)
 
     def rejected(self, *rejections: Rejection) -> "LineProgress":
         failure = Failure(self.text, rejections)
@@ -117,6 +124,7 @@ class TailoringResult:
     lines: tuple[LineProgress, ...]
     """Accepted and dropped lines, in the order to print them."""
     without_variant: tuple[Fact, ...]
+    left_out: tuple[Fact, ...]
 
     @property
     def accepted(self) -> tuple[LineProgress, ...]:
@@ -159,7 +167,7 @@ def _select(state: State) -> State:
         requirements=given.requirements,
         coverage=state["coverage"],
         language=given.language,
-        template=given.template,
+        role=given.role,
         summary=given.summary,
     )
     return {"selection": selection, "lines": tuple(map(LineProgress, selection.lines))}
@@ -231,6 +239,10 @@ def _validate(state: State) -> State:
             language=given.language,
             summary=given.summary,
         )
+        # When the approved text itself was rejected, the part to cut can be one of its details.
+        if all(failure.text != line.plan.source for failure in line.failures):
+            lost = check_details(line.line, line.plan.source, given.facts, known)
+            rejections = (*rejections, lost) if lost else rejections
         return line.rejected(*rejections) if rejections else line
 
     return {"lines": _update(state["lines"], check)}
@@ -269,6 +281,32 @@ def route_after_checks(state: State) -> Literal["draft", "finished"]:
     return "draft" if pending else "finished"
 
 
+def _fit(state: State) -> State:
+    """Leave the skills that fit in the page, now that no other line can change."""
+    selection = state["selection"]
+    accepted = [line for line in state["lines"] if line.accepted]
+    listed = next((line for line in accepted if line.plan.section is Section.SKILLS), None)
+    if listed is None:
+        return {}
+    # A retry can have removed names from the list.
+    names = set(listed.text.split(SKILL_SEPARATOR))
+    skills = fit_skills(
+        [skill for skill in selection.skills if skill.name in names],
+        [line.line for line in accepted if line is not listed],
+        state["input"].count_pages,
+    )
+    if not skills or len(skills) == len(names):
+        return {}
+    # The plan is cut at the same skill, so that the result does not show this as a rewrite.
+    last = selection.skills.index(skills[-1])
+    fitted = replace(
+        listed,
+        plan=skills_line(selection.skills[: last + 1]),
+        draft=skills_line(skills).source,
+    )
+    return {"lines": tuple(fitted if line is listed else line for line in state["lines"])}
+
+
 def _build_graph() -> CompiledStateGraph[State, Context, State, State]:
     graph = StateGraph(State, context_schema=Context)
     graph.add_node("assess", _assess)
@@ -276,12 +314,14 @@ def _build_graph() -> CompiledStateGraph[State, Context, State, State]:
     graph.add_node("draft", _draft)
     graph.add_node("validate", _validate)
     graph.add_node("judge", _judge)
+    graph.add_node("fit", _fit)
     graph.add_edge(START, "assess")
     graph.add_edge("assess", "select")
     graph.add_edge("select", "draft")
     graph.add_edge("draft", "validate")
     graph.add_edge("validate", "judge")
-    graph.add_conditional_edges("judge", route_after_checks, {"draft": "draft", "finished": END})
+    graph.add_conditional_edges("judge", route_after_checks, {"draft": "draft", "finished": "fit"})
+    graph.add_edge("fit", END)
     return graph.compile()
 
 
@@ -298,4 +338,5 @@ def tailor(client: Anthropic, given: TailoringInput) -> TailoringResult:
         coverage=state["coverage"],
         lines=state["lines"],
         without_variant=state["selection"].without_variant,
+        left_out=state["selection"].left_out,
     )

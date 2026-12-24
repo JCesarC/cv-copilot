@@ -58,7 +58,7 @@ class Angle(StrEnum):
 
 
 class Role(StrEnum):
-    """The kind of position that a summary is written for."""
+    """The kind of position that a summary is written for, and that a CV is adapted to."""
 
     SOFTWARE = "software"  # the general one, when a title names no other
     BACKEND = "backend"
@@ -124,6 +124,7 @@ class LineRule(StrEnum):
     IDENTITY = "identity"  # rule 4: organizations, titles and dates
     MEANING = "meaning"  # rule 5
     VARIANT_REFERENCE = "variant_reference"  # rule 7
+    LOST_DETAILS = "lost_details"  # rule 8
 
 
 class ApplicationStatus(StrEnum):

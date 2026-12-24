@@ -98,4 +98,4 @@ def test_a_right_fact_is_in_the_top_three(
 ) -> None:
     keys = {entry.id: entry.key for entry in load_profile_file(SAMPLE).facts}
 
-    assert CASES[text] & {keys[result.fact.id] for result in results[text]}
+    assert CASES[text] & {keys[result.fact.id] for result in results[text][:3]}

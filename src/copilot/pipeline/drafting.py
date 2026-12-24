@@ -15,7 +15,8 @@ so the best answer is often the same text, unchanged.
 
 Change a text only when it helps the reader of this posting:
 - move to the front the part that answers what the posting asks for, or
-- cut what does not matter for it, if the text takes more than about 25 words.
+- cut words that do not matter for it, if the text takes more than about 35 words. A shorter text \
+fits in two lines of the page, and cutting it gains nothing.
 
 How to change it
 - Use only the words of the approved text, in the same form: do not replace a word with a synonym, \
@@ -23,7 +24,10 @@ another tense or an abbreviation, and do not translate. You may add an article, 
 "and" to join the parts. A program checks this and rejects any other word.
 - Keep what the person did exactly as strong as it is. If the text says "Contributed to", the line \
 says it too.
-- Keep every number next to what it measures.
+- Keep every number, next to what it measures, and every technology. A program rejects a line that \
+loses one.
+- Keep the result of the work, such as what became faster, cheaper or possible. It is the reason \
+to read the line.
 - The result is one natural, grammatical sentence without a heading, in sentence case.
 - If you cannot do that, return the approved text as it is.
 

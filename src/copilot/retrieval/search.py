@@ -14,6 +14,7 @@ from copilot.domain import Fact, Language
 from copilot.retrieval.embedding import Embedder
 from copilot.retrieval.fusion import rrf_merge
 from copilot.retrieval.index import embed_pending
+from copilot.validation.names import find_names, technology_names
 
 
 @dataclass(frozen=True)
@@ -56,6 +57,10 @@ def search_facts(
 ) -> list[RetrievedFact]:
     """Rank the verified facts by words and by meaning, and merge both rankings.
 
+    The result has the first `limit` facts, and after them every other one that used a technology
+    that the text names. Many facts can share a technology, and the ranking cannot tell which of
+    them is the best evidence.
+
     There is always a nearest fact, even for a requirement that nothing supports. Whoever calls this
     has to decide whether the facts found are enough.
     """
@@ -73,10 +78,10 @@ def search_facts(
         (row for row in rows if row.text_rank > 0),
         key=lambda row: (-row.text_rank, row.distance, row.id),
     )
-    merged = rrf_merge([[row.id for row in by_words], [row.id for row in by_meaning]])[:limit]
+    merged = rrf_merge([[row.id for row in by_words], [row.id for row in by_meaning]])
 
     facts = {
-        fact.id: fact
+        fact.id: Fact.model_validate(fact)
         for fact in session.scalars(
             select(models.Fact)
             .where(models.Fact.id.in_([id for id, _ in merged]))
@@ -86,12 +91,13 @@ def search_facts(
     found = {row.id: row for row in rows}
     return [
         RetrievedFact(
-            fact=Fact.model_validate(facts[id]),
+            fact=facts[id],
             score=score,
             similarity=1 - found[id].distance,
             matches_text=found[id].text_rank > 0,
         )
-        for id, score in merged
+        for position, (id, score) in enumerate(merged)
+        if position < limit or find_names(text, technology_names(facts[id].technologies))
     ]
 
 

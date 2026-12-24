@@ -4,6 +4,7 @@
 - **Date:** 2026-12-23
 - **Decider:** JCesarC
 - **Extended by:** [ADR 0006](0006-projects-are-not-work-experience.md), which adapts project lines too and adds their technologies to the skills line, and [ADR 0007](0007-summaries-are-written-by-the-maintainer.md), which adds a summary
+- **Amended by:** [ADR 0009](0009-show-each-strength-once.md), which changes how the lines of a job are chosen and what a draft can cut
 
 ## Context
 

@@ -2,6 +2,8 @@
 
 ada@example.com | +1 555 0100 | Springfield (remote)
 
+English: professional working proficiency | Spanish: native
+
 ## Experience
 
 ### Senior Backend Engineer, Acme Robotics (March 2022 to present)
@@ -31,8 +33,3 @@ ada@example.com | +1 555 0100 | Springfield (remote)
 
 - Example Certified Cloud Architect, Example Cloud Institute (May 2024)
 - Building LLM Applications, Example Academy (2025)
-
-## Languages
-
-- English: professional working proficiency
-- Spanish: native
