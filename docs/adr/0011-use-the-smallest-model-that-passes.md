@@ -13,7 +13,9 @@ runs the evals on it. Per million input and output tokens, [Opus 5.6 costs US$4 
 
 ## Decision
 
-- **Every step uses Claude Haiku 5.5, at medium effort.**
+- **Posting analysis, drafting and the judge use Claude Haiku 5.5, at medium effort.**
+  **Coverage uses Claude Sonnet 5.6:** with Haiku 5.5 it gave a requirement more support than the
+  facts do, and its accuracy over the sample CVs fell to 0.85.
 - **A step moves to Claude Sonnet 5.6 only if it does not pass the evals.** The thresholds of the
   evals do not change to let a model pass.
 - **The evals report the tokens and the cost of each run,** so the next choice is made with numbers.
@@ -28,7 +30,7 @@ runs the evals on it. Per million input and output tokens, [Opus 5.6 costs US$4 
 
 ## Consequences
 
-- A CV and a run of the evals cost a small fraction of what they did.
+- A CV and a run of the evals cost a fraction of what they did. Coverage is most of what is left.
 - A smaller model can miss more: a requirement in a posting, a fact that shows one, or a change of
   meaning. Code still rejects what the facts do not show, and the maintainer still approves the diff.
 - The labeled cases are few, so passing them does not prove that the models are equal.
