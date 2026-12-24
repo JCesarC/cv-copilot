@@ -4,7 +4,8 @@ from anthropic_stub import StubServer
 from pydantic import BaseModel
 
 from copilot.llm import MODEL, generate
-from evals.cost import PRICES, start_meter
+from copilot.spend import PRICES
+from evals.cost import start_meter
 
 
 class Answer(BaseModel):

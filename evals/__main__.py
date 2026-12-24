@@ -12,6 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from anthropic import Anthropic
 
+from copilot import spend
 from copilot.llm import LARGER_MODEL, MODEL, LLMError, create_client
 from copilot.pipeline.analysis import analyze_posting
 from evals.cost import Meter, describe_cost, start_meter
@@ -34,6 +35,7 @@ def main() -> int:
 
     profile = load_sample_profile()
     meter = start_meter()
+    spend.record("evals")
     costs: list[str] = []
     # All of them always run, so that one failure does not hide another.
     results = [

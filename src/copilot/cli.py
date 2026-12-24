@@ -11,6 +11,7 @@ from uuid import UUID
 import typer
 from sqlalchemy.orm import Session
 
+from copilot import spend as ledger
 from copilot.applications import log
 from copilot.applications.approval import (
     CVApprovalError,
@@ -78,6 +79,7 @@ def _print_version(requested: bool) -> None:
 
 @app.callback()
 def main(
+    ctx: typer.Context,
     _version: Annotated[
         bool,
         typer.Option(
@@ -86,6 +88,18 @@ def main(
     ] = False,
 ) -> None:
     """Tailor a CV to a job posting using only verified facts."""
+    ctx.call_on_close(ledger.record(ctx.invoked_subcommand or ""))
+
+
+@app.command()
+def spend() -> None:
+    """Show what the model calls have cost, by day, command and model."""
+    try:
+        calls = ledger.read_ledger(ledger.LEDGER)
+    except (OSError, ValueError) as error:
+        _fail(error)
+    for line in ledger.describe_spend(calls):
+        typer.echo(line)
 
 
 @app.command()

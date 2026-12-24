@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Draft 0.14 |
+| Status | Draft 0.15 |
 | Maintainer | JCesarC |
 | Last updated | 2026-12-24 |
 | Repository | `cv-copilot` |
@@ -172,6 +172,7 @@ How the deterministic rules read a line. When in doubt they reject it: a rejecte
   - `log-application` is a basic record: posting, approved CV version, date, channel, status and notes. It only takes an approved CV that was not sent before. The date is today unless `--date` says otherwise, and never in the future.
 - **CLI (M1):** `copilot list-applications`, `copilot update-application <application_id> --status <status> --notes <text>`.
   - `list-applications` shows every application, the newest first, with its status, notes and ID. `--status` shows only one status, and can be repeated.
+  - `copilot spend` adds up the model calls of the spend ledger (section 11) by day, command and model.
   - `update-application` changes the status, the notes or both, and shows the old values. New notes replace the stored ones. It never changes the CV, the posting, the date or the channel, because they say what was sent.
 - **MCP server (M1):** tools `search_facts`, `analyze_posting`, `coverage_report`, `generate_cv`, `validate_cv`, `record_application`, `add_credential` and `gap_radar`. The server does not trust the model: every tool validates its inputs and outputs server-side.
   - `add_credential` records a course or certification from any MCP client. It stays unverified until the maintainer runs `copilot verify-fact <fact_id>` (also M1): a model can propose a fact, but only the maintainer can make it usable.
@@ -204,6 +205,7 @@ How the deterministic rules read a line. When in doubt they reject it: a rejecte
 - **Local:** Docker Compose with PostgreSQL 16 and pgvector. Typst and the embedding model run inside the Python process.
 - **Demo environment (M1):** AWS with Terraform. A private S3 bucket for PDFs (served through presigned URLs) and the API on ECS Fargate or Lambda; the database option (RDS or Aurora Serverless v2) is decided in an ADR. Seeded with the fictional profile.
 - **CI/CD:** GitHub Actions with OIDC to AWS; no long-lived keys.
+- **Spend ledger (M1):** each model call of the CLI and of the evals is appended to `private/spend.jsonl`, run from the repository folder: date, command, model, tokens and cost at the price of that day. It holds no text of a posting, a fact or a CV. [`docs/costs.md`](costs.md) compares the models with measured numbers.
 - **Observability (M2):** OpenTelemetry traces per posting, with tokens, cost and latency for each LLM call, following the GenAI semantic conventions.
 
 ## 12. Tech stack
