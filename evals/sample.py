@@ -13,7 +13,9 @@ from copilot.domain import (
     FactVariant,
     Language,
     PostingRequirement,
-    Summary,
+    Role,
+    RoleText,
+    Section,
     Technology,
 )
 from copilot.facts.profile_file import load_profile_file
@@ -34,7 +36,12 @@ class SampleProfile:
     """By key."""
     variants: tuple[FactVariant, ...]
     technologies: tuple[Technology, ...]
-    summaries: tuple[Summary, ...]
+    role_texts: tuple[RoleText, ...]
+    """Headlines and summaries."""
+
+    def role_text(self, section: Section, role: Role, language: Language) -> RoleText | None:
+        wanted = (section, role, language)
+        return next((t for t in self.role_texts if (t.section, t.role, t.language) == wanted), None)
 
     def key(self, fact_id: UUID) -> str:
         return next(key for key, fact in self.facts.items() if fact.id == fact_id)
@@ -58,11 +65,11 @@ def load_sample_profile() -> SampleProfile:
                     **variant.model_dump(),
                 )
             )
-    summaries = tuple(
-        Summary(id=entry.id, approved_at=NOW, **entry.to_summary().model_dump())
-        for entry in file.summaries
+    role_texts = tuple(
+        RoleText(id=entry.id(section), approved_at=NOW, **entry.to_role_text(section).model_dump())
+        for section, entry in file.role_texts
     )
-    return SampleProfile(facts, tuple(variants), tuple(catalog.changes()), summaries)
+    return SampleProfile(facts, tuple(variants), tuple(catalog.changes()), role_texts)
 
 
 def every_character_counts(lines: Sequence[DraftLine]) -> int:
@@ -101,7 +108,6 @@ def tailoring_input(
             build_document(lines, facts, language=language, variants=profile.variants), CONTACT
         ),
         today=date(2026, 1, 15),
-        summary=next(
-            (s for s in profile.summaries if (s.role, s.language) == (role, language)), None
-        ),
+        headline=profile.role_text(Section.HEADLINE, role, language),
+        summary=profile.role_text(Section.SUMMARY, role, language),
     )

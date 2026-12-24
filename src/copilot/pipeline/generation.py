@@ -23,8 +23,8 @@ from copilot.domain import (
     PostingRequirement,
     Rejection,
     Role,
+    RoleText,
     Section,
-    Summary,
     Technology,
 )
 from copilot.pipeline.coverage import Candidates
@@ -55,8 +55,10 @@ class GeneratedCV:
     result: TailoringResult
     facts: tuple[Fact, ...]
     role: Role
+    unavailable_headline: str | None
+    """Why there was no headline to use, or None if there was one."""
     unavailable_summary: str | None
-    """Why there was no summary to use, or None if there was one."""
+    """The same for the summary."""
     pdf_path: Path
     markdown_path: Path
 
@@ -75,15 +77,16 @@ def generate_cv(
 ) -> GeneratedCV:
     """Write the files and add the rows. The caller commits.
 
-    `role` chooses the summary and the phrasing of each fact. Without it, the title of the posting
-    does.
+    `role` chooses the headline, the summary and the phrasing of each fact. Without it, the title of
+    the posting does.
     Nothing is stored for a CV that could not be completed, whatever the reason.
     """
     # Everything that can be checked without paying for a model call goes first.
     contact = _load_contact(session)
     facts, variants = _load_facts(session, language)
     role = role or role_from_title(posting.title)
-    summary, unavailable_summary = _load_summary(session, role, language)
+    headline, unavailable_headline = _load_role_text(session, Section.HEADLINE, role, language)
+    summary, unavailable_summary = _load_role_text(session, Section.SUMMARY, role, language)
     requirements = requirements_in_order(posting)
     if not requirements:
         raise GenerationError("the posting has no requirements. Analyze it again")
@@ -107,6 +110,7 @@ def generate_cv(
         role=role,
         count_pages=lambda lines: count_pages(lay_out(lines), contact, template),
         today=now.date(),
+        headline=headline,
         summary=summary,
     )
     result = tailor(client, given)
@@ -134,6 +138,7 @@ def generate_cv(
         result=result,
         facts=facts,
         role=role,
+        unavailable_headline=unavailable_headline,
         unavailable_summary=unavailable_summary,
         pdf_path=pdf_path,
         markdown_path=markdown_path,
@@ -172,20 +177,25 @@ def _load_facts(
     return facts, variants
 
 
-def _load_summary(
-    session: Session, role: Role, language: Language
-) -> tuple[Summary | None, str | None]:
-    """The approved summary, or the reason why there is none. A CV is still useful without it."""
+def _load_role_text(
+    session: Session, section: Section, role: Role, language: Language
+) -> tuple[RoleText | None, str | None]:
+    """The approved headline or summary, or the reason why there is none.
+
+    A CV is still useful without them, and the one of another role never takes their place.
+    """
     row = session.scalars(
-        select(models.Summary).where(
-            models.Summary.role == role, models.Summary.language == language
+        select(models.RoleText).where(
+            models.RoleText.section == section,
+            models.RoleText.role == role,
+            models.RoleText.language == language,
         )
     ).one_or_none()
     if row is None:
         return None, f"there is none for '{role}' in '{language}'. Add it to your profile file"
     if row.approved_at is None:
-        return None, f"it needs your approval: copilot approve-summary {row.id}"
-    return Summary.model_validate(row), None
+        return None, f"it needs your approval: copilot approve-{section} {row.id}"
+    return RoleText.model_validate(row), None
 
 
 def _find_candidates(
@@ -302,12 +312,21 @@ def describe_cv(cv: GeneratedCV) -> Iterator[str]:
 
     yield ""
     yield f"ROLE {cv.role} (choose another with --role)"
-    if cv.unavailable_summary:
-        yield f"  The CV has no summary: {cv.unavailable_summary}"
-    elif any(line.plan.section is Section.SUMMARY for line in cv.result.dropped):
-        yield "  The CV has no summary: the approved one was dropped, as shown below"
-    else:
-        yield "  The CV opens with the summary that you approved"
+    dropped = {line.plan.section for line in cv.result.dropped}
+    for section, unavailable, shown in (
+        (Section.HEADLINE, cv.unavailable_headline, "The CV shows the headline that you approved"),
+        (
+            Section.SUMMARY,
+            cv.unavailable_summary,
+            "The CV opens with the summary that you approved",
+        ),
+    ):
+        if unavailable:
+            yield f"  The CV has no {section}: {unavailable}"
+        elif section in dropped:
+            yield f"  The CV has no {section}: the approved one was dropped, as shown below"
+        else:
+            yield f"  {shown}"
 
     rewritten = [line for line in cv.result.accepted if line.text != line.plan.source]
     if rewritten:

@@ -1,4 +1,4 @@
-"""`copilot approve-summary` from end to end, with the real validator and the fictional profile."""
+"""`approve-summary` and `approve-headline`, with the real validator and the fictional profile."""
 
 from pathlib import Path
 from uuid import UUID, uuid4
@@ -10,7 +10,7 @@ from typer.testing import CliRunner, Result
 
 from copilot.cli import app
 from copilot.db import models
-from copilot.domain import Language, Role
+from copilot.domain import Language, Role, Section
 
 pytestmark = pytest.mark.integration
 
@@ -32,8 +32,10 @@ def edit(engine: Engine, text: str) -> UUID:
     """Give the English backend summary another text, and return its ID."""
     with Session(engine) as session:
         summary = session.scalars(
-            select(models.Summary).where(
-                models.Summary.role == Role.BACKEND, models.Summary.language == Language.EN
+            select(models.RoleText).where(
+                models.RoleText.section == Section.SUMMARY,
+                models.RoleText.role == Role.BACKEND,
+                models.RoleText.language == Language.EN,
             )
         ).one()
         summary.text = text
@@ -43,12 +45,17 @@ def edit(engine: Engine, text: str) -> UUID:
 
 def is_approved(engine: Engine, summary_id: UUID) -> bool:
     with Session(engine) as session:
-        return session.get_one(models.Summary, summary_id).approved_at is not None
+        return session.get_one(models.RoleText, summary_id).approved_at is not None
+
+
+def ids_of(engine: Engine, section: Section) -> list[UUID]:
+    with Session(engine) as session:
+        query = select(models.RoleText.id).where(models.RoleText.section == section)
+        return list(session.scalars(query))
 
 
 def test_every_fictional_summary_can_be_approved_once(imported: Engine) -> None:
-    with Session(imported) as session:
-        ids = session.scalars(select(models.Summary.id)).all()
+    ids = ids_of(imported, Section.SUMMARY)
     assert ids
 
     for summary_id in ids:
@@ -100,3 +107,15 @@ def test_summary_of_an_unverified_fact_cannot_be_approved(imported: Engine) -> N
         session.commit()
 
     assert "not verified" in approve(summary_id).stderr
+
+
+def test_every_fictional_headline_can_be_approved_by_its_own_command(imported: Engine) -> None:
+    ids = ids_of(imported, Section.HEADLINE)
+    assert ids
+
+    assert "there is no summary" in approve(ids[0]).stderr
+    for headline_id in ids:
+        result = runner.invoke(app, ["approve-headline", str(headline_id)], input="y\n")
+        assert result.exit_code == 0, result.output
+        assert "HEADLINE [" in result.output
+        assert is_approved(imported, headline_id)

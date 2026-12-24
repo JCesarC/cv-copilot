@@ -38,6 +38,11 @@ line is do not matter.
 A line of the section "skills" is a list of technologies. It only claims that the person has \
 worked with each one, so each one has to be in the technologies of the facts.
 
+A line of the section "headline" goes under the name and says what kind of work the person does. \
+It is not the title of a job that they held, so another name for the same work is fine. \
+supported is false if it names a field, a technology or a level that the facts do not show, or \
+presents something studied or built outside a job as the person's profession.
+
 A line of the section "summary" opens the CV and describes the person from several facts at \
 once. Every claim in it needs at least one fact that says it. Naming the kind of work in general \
 words is fine if the facts show it. supported is false if it
@@ -48,7 +53,8 @@ of another, or a total of years;
 name for the same work is fine: a developer can be called an engineer.
 
 The dates, the title and the organization of the facts are printed next to the line, so a \
-line does not have to repeat them. A summary is the exception, because it stands alone.
+line does not have to repeat them. A headline and a summary are the exception, because they stand \
+alone.
 
 Give exactly one verdict for each line, even if it has several problems, with the reason in one \
 sentence. In "line", copy only the reference of the line, such as L1. If supported is false, quote \

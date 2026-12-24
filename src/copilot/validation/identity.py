@@ -100,6 +100,19 @@ _TITLE_NOUNS = frozenset(
     }
 )
 
+# What a headline can say without a fact: the field and the kind of work. It is a closed list, so
+# that a level, a management position or an employer cannot get in as part of a new position name.
+_POSITION_WORDS = frozenset(
+    {
+        *("software", "back", "front", "end", "backend", "frontend", "full", "stack", "fullstack"),
+        *("web", "mobile", "cloud", "platform", "devops", "data", "ai", "ml"),
+        *("engineer", "developer", "programmer"),
+        *("ingeniero", "ingeniera", "desarrollador", "desarrolladora", "programador"),
+        *("programadora", "móvil", "nube", "plataforma", "datos", "ia"),
+        *("and", "y", "e", "de", "del"),
+    }
+)
+
 _WORD = re.compile(r"[^\W_]+(?:[.'’][^\W_]+)*[+#]*")  # noqa: RUF001
 _SENTENCE_START = re.compile(r"(?:^|[.!?]\s|\n)\W*$")
 _LIST_SEPARATOR = re.compile(r"[,;|/•·&(–—-]")  # noqa: RUF001
@@ -138,11 +151,19 @@ def check_identity(
 ) -> Rejection | None:
     """Reject the line if a name, a title or a date in it does not come from `facts`."""
     titles = {fact.title for fact in facts if fact.title} | {title for _, title in localized_titles}
+    claims: tuple[str, ...]
+    if line.section == Section.HEADLINE:
+        claims = tuple(_unsupported_in_headline(line.text, facts, titles))
+    else:
+        is_summary = line.section == Section.SUMMARY
+        claims = (
+            *_unsupported_titles(line.text, facts, titles, is_summary=is_summary),
+            *_unsupported_names(line.text, facts, titles),
+        )
     problems = [
         *_unsupported_dates(line.text, facts),
         *_unfinished_studies(line.text, facts, localized_titles),
-        *_unsupported_titles(line.text, facts, titles, is_summary=line.section == Section.SUMMARY),
-        *_unsupported_names(line.text, facts, titles),
+        *claims,
     ]
     if not problems:
         return None
@@ -271,6 +292,26 @@ def _unsupported_titles(
             yield f"'{written}' is not a title of the cited facts"
 
 
+def _unsupported_in_headline(
+    text: str, facts: Sequence[FactInput], titles: set[str]
+) -> Iterator[str]:
+    """A headline says what somebody does, not which job they held, so rule 4 has an exception.
+
+    "Backend Engineer" passes even if no job had that title. Every other word has to come from the
+    cited facts, and a level or another position only as part of an exact title of one of them.
+    Unlike in a sentence, a capital letter at the start excuses nothing.
+    """
+    remaining = blank(text, find_names(text, cited_names(facts) | titles))
+    evidence = _evidence(facts, titles) - _LEVELS - _TITLE_NOUNS
+    unknown = [
+        word.text
+        for word in _words(remaining)
+        if word.key not in _POSITION_WORDS | evidence and not word.text[0].isdigit()
+    ]
+    if unknown:
+        yield f"words that a headline cannot take from the cited facts: {', '.join(unknown)}"
+
+
 def _inside(word: _Word, span: Span) -> bool:
     return span[0] <= word.start and word.end <= span[1]
 
@@ -327,7 +368,19 @@ def _unsupported_names(text: str, facts: Sequence[FactInput], titles: set[str]) 
     spans = find_names(text, cited_names(facts) | titles)
     remaining = blank(text, spans)
     remaining = blank(remaining, ((p.start, p.end) for p in find_periods(remaining)))
-    evidence = _keys(titles) | _keys(
+    evidence = _evidence(facts, titles)
+    unknown = [
+        word.text
+        for word in _words(remaining)
+        if word.key not in evidence and _looks_like_a_name(text, word)
+    ]
+    if unknown:
+        yield f"names that are not in the cited facts: {', '.join(unknown)}"
+
+
+def _evidence(facts: Sequence[FactInput], titles: set[str]) -> set[str]:
+    """The words of the cited facts."""
+    return _keys(titles) | _keys(
         value
         for fact in facts
         for value in (
@@ -339,13 +392,6 @@ def _unsupported_names(text: str, facts: Sequence[FactInput], titles: set[str]) 
             *(metric.unit for metric in fact.metrics),
         )
     )
-    unknown = [
-        word.text
-        for word in _words(remaining)
-        if word.key not in evidence and _looks_like_a_name(text, word)
-    ]
-    if unknown:
-        yield f"names that are not in the cited facts: {', '.join(unknown)}"
 
 
 def _looks_like_a_name(text: str, word: _Word) -> bool:

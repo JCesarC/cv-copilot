@@ -9,7 +9,7 @@ import re
 from datetime import date, datetime
 from decimal import Decimal
 from enum import StrEnum
-from typing import Annotated, Self
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, TypeAdapter, model_validator
@@ -58,7 +58,8 @@ class Angle(StrEnum):
 
 
 class Role(StrEnum):
-    """The kind of position that a summary is written for, and that a CV is adapted to."""
+    """The kind of position that a headline and a summary are written for, and that a CV is
+    adapted to."""
 
     SOFTWARE = "software"  # the general one, when a title names no other
     BACKEND = "backend"
@@ -94,6 +95,7 @@ class CVStatus(StrEnum):
 class Section(StrEnum):
     """Sections of a CV, in the order they are printed (docs/spec.md, section 6)."""
 
+    HEADLINE = "headline"  # printed in the header, under the name
     SUMMARY = "summary"
     SKILLS = "skills"
     EXPERIENCE = "experience"
@@ -307,9 +309,17 @@ class FactVariant(FactVariantInput):
     approved_at: datetime | None
 
 
-class SummaryInput(DomainModel):
-    """The opening of a CV for one role. The maintainer writes it, and no model changes it."""
+type WrittenSection = Literal[Section.HEADLINE, Section.SUMMARY]
+"""The sections whose text the maintainer writes, one for each role."""
 
+
+class RoleTextInput(DomainModel):
+    """A headline or a summary: what a CV for one role says about the person.
+
+    The maintainer writes it, and no model changes it.
+    """
+
+    section: WrittenSection
     role: Role
     language: Language
     text: NonEmptyStr
@@ -317,8 +327,8 @@ class SummaryInput(DomainModel):
     """The facts it rests on, in the order of their IDs."""
 
 
-class Summary(SummaryInput):
-    """A stored summary."""
+class RoleText(RoleTextInput):
+    """A stored headline or summary."""
 
     id: UUID
     approved_at: datetime | None

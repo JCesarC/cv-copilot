@@ -13,8 +13,8 @@ from copilot.domain import (
     Language,
     LineRule,
     Role,
+    RoleText,
     Section,
-    Summary,
     Technology,
 )
 from copilot.validation import validate_cv_line
@@ -139,7 +139,8 @@ def test_line_without_facts_gets_only_that_reason() -> None:
     assert [r.rule for r in rejections] == [LineRule.FACT_REFERENCE]
 
 
-SUMMARY = Summary(
+SUMMARY = RoleText(
+    section=Section.SUMMARY,
     id=uuid4(),
     role=Role.BACKEND,
     language=Language.EN,
@@ -150,7 +151,7 @@ SUMMARY = Summary(
 
 
 def check_opening(
-    summary: Summary | None, text: str = SUMMARY.text, *facts: Fact, language: Language
+    summary: RoleText | None, text: str = SUMMARY.text, *facts: Fact, language: Language
 ) -> tuple[LineRule, ...]:
     facts = facts or (FACT,)
     line = make_line(text, section=Section.SUMMARY, fact_ids=tuple(fact.id for fact in facts))
@@ -161,7 +162,7 @@ def check_opening(
         known_technologies=[],
         variants=[title],
         language=language,
-        summary=summary,
+        role_text=summary,
     )
     return tuple(rejection.rule for rejection in rejections)
 
@@ -185,3 +186,25 @@ def test_a_summary_uses_neither_the_text_nor_the_titles_of_another_language() ->
     rules = check_opening(SUMMARY, language=Language.ES)
 
     assert rules == (LineRule.IDENTITY, LineRule.VARIANT_REFERENCE)
+
+
+def test_a_headline_is_the_approved_one_and_not_the_summary() -> None:
+    headline = SUMMARY.model_copy(update={"section": Section.HEADLINE, "text": "Backend Engineer"})
+    line = make_line(headline.text, section=Section.HEADLINE, variant_ids=())
+
+    def rules(role_text: RoleText | None, text: str = headline.text) -> tuple[LineRule, ...]:
+        rejections = validate_cv_line(
+            line.model_copy(update={"text": text}),
+            [FACT],
+            known_technologies=[],
+            variants=[],
+            language=Language.EN,
+            role_text=role_text,
+        )
+        return tuple(rejection.rule for rejection in rejections)
+
+    assert rules(headline) == ()
+    rejected = (LineRule.VARIANT_REFERENCE,)
+    assert rules(headline, "Software Engineer") == rejected
+    assert rules(None) == rejected
+    assert rules(headline.model_copy(update={"section": Section.SUMMARY})) == rejected

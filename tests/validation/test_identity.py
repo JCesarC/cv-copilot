@@ -172,3 +172,42 @@ def test_a_summary_can_open_with_a_position_in_lower_case(text: str, passes: boo
 
 def test_only_a_summary_describes_the_person() -> None:
     assert check_identity(make_line("Architect of the billing service", JOB), [JOB]) is not None
+
+
+FULL_STACK_JOB = make_fact(
+    organization="Acme Robotics",
+    title="Senior Full Stack Developer",
+    summary="Led the payments team and its React screens",
+    technologies=(Technology(name="React"), Technology(name="AWS Secrets Manager")),
+)
+
+
+@pytest.mark.parametrize(
+    ("text", "passes"),
+    [
+        # What somebody does, whatever their jobs were called.
+        ("Software Engineer", True),
+        ("Backend Engineer", True),
+        ("Full-Stack Developer", True),
+        ("Backend and Cloud Engineer", True),
+        ("Ingeniero de Software", True),
+        ("Software Engineer | React", True),
+        ("Senior Full Stack Developer", True),  # an exact title of the fact
+        ("Full Stack Engineer, Payments", True),
+        # A level or another position only as part of an exact title.
+        ("Senior Software Engineer", False),
+        ("Senior | Backend Engineer", False),
+        ("Lead Developer", False),
+        ("Engineering Manager", False),
+        ("Software Architect", False),
+        # An employer or a technology that the facts do not show, also as the first word.
+        ("Globex Engineer", False),
+        ("Globex | Backend Engineer", False),
+        ("Kubernetes Engineer", False),
+        ("Backend Engineer at Initech", False),
+    ],
+)
+def test_a_headline_names_the_work_and_not_a_job(text: str, passes: bool) -> None:
+    headline = make_line(text, FULL_STACK_JOB).model_copy(update={"section": Section.HEADLINE})
+
+    assert (check_identity(headline, [FULL_STACK_JOB]) is None) is passes

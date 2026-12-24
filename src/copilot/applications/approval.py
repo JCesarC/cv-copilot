@@ -19,8 +19,7 @@ from copilot.domain import (
     FactVariant,
     LineStatus,
     PostingRequirement,
-    Section,
-    Summary,
+    RoleText,
     Technology,
 )
 from copilot.pipeline.graph import known_technologies
@@ -144,19 +143,26 @@ def _check_again(
         [Technology.model_validate(item) for item in session.scalars(select(models.Technology))],
         [PostingRequirement.model_validate(item) for item in posting.requirements],
     )
-    summaries = [
-        Summary.model_validate(item)
+    role_texts = [
+        RoleText.model_validate(item)
         for item in session.scalars(
-            select(models.Summary).where(models.Summary.language == row.language)
+            select(models.RoleText)
+            .where(models.RoleText.language == row.language)
+            .order_by(models.RoleText.approved_at)
         )
     ]
     problems = []
     for line in lines:
-        # The CV does not store its role, but the text says which summary it was.
-        summary = (
-            next((item for item in summaries if item.text == line.text), None)
-            if line.section == Section.SUMMARY
-            else None
+        # The CV does not store its role, but the text and its facts say which one it was. Two roles
+        # can share them, so the one approved first is taken: it says whether this CV is older.
+        role_text = next(
+            (
+                item
+                for item in role_texts
+                if (item.section, item.text) == (line.section, line.text)
+                and set(item.fact_ids) == set(line.fact_ids)
+            ),
+            None,
         )
         rejections = validate_cv_line(
             line,
@@ -164,10 +170,10 @@ def _check_again(
             known_technologies=known,
             variants=variants,
             language=row.language,
-            summary=summary,
+            role_text=role_text,
         )
         problems += [f"{line.text}\n      {item.rule}: {item.reason}" for item in rejections]
-        cited = [summary] if summary else [v for v in variants if v.id in line.variant_ids]
+        cited = [role_text] if role_text else [v for v in variants if v.id in line.variant_ids]
         if any(item.approved_at and item.approved_at > row.created_at for item in cited):
             problems.append(f"{line.text}\n      its text or its facts were edited after that")
     return problems

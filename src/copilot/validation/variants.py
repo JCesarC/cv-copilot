@@ -15,8 +15,8 @@ from copilot.domain import (
     Language,
     LineRule,
     Rejection,
+    RoleText,
     Section,
-    Summary,
 )
 from copilot.validation.names import blank, find_names, technology_names
 
@@ -40,16 +40,17 @@ def check_variants(
     variants: Iterable[FactVariant],
     *,
     language: Language,
-    summary: Summary | None = None,
+    role_text: RoleText | None = None,
 ) -> Rejection | None:
     """Reject the line unless approved variants of its facts, in `language`, contain its words.
 
-    The skills and the summary cite no variant, so each one has its own version of the rule.
+    The skills, the headline and the summary cite no variant, so they have their own versions of the
+    rule.
     """
     if line.section == Section.SKILLS:
         problem = _more_than_names(line, facts)
-    elif line.section == Section.SUMMARY:
-        problem = _not_the_approved_summary(line, summary, language)
+    elif line.section in (Section.HEADLINE, Section.SUMMARY):
+        problem = _not_the_approved_text(line, role_text, language)
     else:
         problem = _unusable_variants(line, variants, language) or _added_words(line, variants)
     return Rejection(rule=LineRule.VARIANT_REFERENCE, reason=problem) if problem else None
@@ -65,15 +66,15 @@ def _more_than_names(line: DraftLine, facts: Iterable[Fact]) -> str | None:
     return f"a skills line can only list technologies of the cited facts, not: {', '.join(rest)}"
 
 
-def _not_the_approved_summary(
-    line: DraftLine, summary: Summary | None, language: Language
+def _not_the_approved_text(
+    line: DraftLine, approved: RoleText | None, language: Language
 ) -> str | None:
-    if summary is None or summary.approved_at is None:
-        return "there is no approved summary for this CV"
-    if summary.language is not language:
-        return f"the approved summary is not written in '{language}'"
-    if line.text != summary.text or set(line.fact_ids) != set(summary.fact_ids):
-        return "a summary can only be the approved one, word for word and with its facts"
+    if approved is None or approved.approved_at is None or approved.section != line.section:
+        return f"there is no approved {line.section} for this CV"
+    if approved.language is not language:
+        return f"the approved {line.section} is not written in '{language}'"
+    if line.text != approved.text or set(line.fact_ids) != set(approved.fact_ids):
+        return f"a {line.section} can only be the approved one, word for word and with its facts"
     return None
 
 

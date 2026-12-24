@@ -79,3 +79,41 @@ def test_projects_can_be_added_to_a_database_in_use_and_are_not_lost(
         with pytest.raises(IntegrityError, match="ck_facts_kind"), connection.begin_nested():
             command.downgrade(config, "0001")
         assert connection.scalar(text("SELECT count(*) FROM facts")) == 2
+
+
+def test_summaries_keep_their_approval_when_headlines_arrive(empty_database: Engine) -> None:
+    with empty_database.begin() as connection:
+        config = alembic_config(connection)
+        command.upgrade(config, "0003")
+        connection.execute(
+            text(
+                "INSERT INTO facts (id, kind, language, title, start_date, date_precision,"
+                " summary, source) VALUES ('00000000-0000-0000-0000-000000000001', 'project',"
+                " 'en', 'Title', '2022-01-01', 'year', 'Summary', 'import')"
+            )
+        )
+        connection.execute(
+            text(
+                "INSERT INTO summaries (id, role, language, text, approved_at) VALUES"
+                " ('00000000-0000-0000-0000-000000000002', 'backend', 'en', 'Text', now())"
+            )
+        )
+        connection.execute(
+            text(
+                "INSERT INTO summary_facts VALUES ('00000000-0000-0000-0000-000000000002',"
+                " '00000000-0000-0000-0000-000000000001')"
+            )
+        )
+
+        stored = (
+            "SELECT text, approved_at IS NOT NULL, fact_id::text FROM {texts}"
+            " JOIN {links} ON {links}.{key} = {texts}.id"
+        )
+        expected = [("Text", True, "00000000-0000-0000-0000-000000000001")]
+        command.upgrade(config, "0004")
+        upgraded = stored.format(texts="role_texts", links="role_text_facts", key="role_text_id")
+        assert connection.execute(text(upgraded)).all() == expected
+
+        command.downgrade(config, "0003")
+        downgraded = stored.format(texts="summaries", links="summary_facts", key="summary_id")
+        assert connection.execute(text(downgraded)).all() == expected

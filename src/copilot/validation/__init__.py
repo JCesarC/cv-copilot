@@ -3,7 +3,7 @@
 from copilot.validation.details import check_details
 from copilot.validation.judge import judge_lines
 from copilot.validation.lines import (
-    check_summary,
+    check_role_text,
     check_variant,
     validate_cv_line,
     validate_line,
@@ -11,7 +11,7 @@ from copilot.validation.lines import (
 
 __all__ = [
     "check_details",
-    "check_summary",
+    "check_role_text",
     "check_variant",
     "judge_lines",
     "validate_cv_line",

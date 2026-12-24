@@ -7,7 +7,7 @@
 # - Write dates as precisely as you know them: 2022, "2022-03" or 2022-03-15. Without an end date,
 #   work and projects are current, and education and courses are in progress.
 # - Every number that a CV may show has to be in `metrics`, and every technology in `technologies`.
-# - Each variant and each summary needs your approval before a CV can use it.
+# - Each variant, headline and summary needs your approval before a CV can use it.
 
 technologies = [
   { name = "Amazon Web Services", aliases = ["AWS"] },
@@ -32,6 +32,43 @@ links = [
 [[base_cvs]]
 language = "en"
 path = "base-cv.en.md"
+
+# --- Headlines ---
+#
+# What you do, printed under your name, one for each role and language. It is not a job title, so
+# "Backend Engineer" is fine even if no job of yours had that name. A level such as "Senior", or any
+# other position, has to be part of an exact title of a fact, and technologies and numbers have to be
+# in the facts. A role without a headline is fine: its CV has none, and `generate` says so.
+
+[[headlines]]
+role = "software"
+language = "en"
+text = "Software Engineer"
+facts = ["acme-orders-latency", "logistics-ci"]
+
+[[headlines]]
+role = "backend"
+language = "en"
+text = "Backend Engineer"
+facts = ["acme-event-pipeline", "acme-orders-latency"]
+
+[[headlines]]
+role = "backend"
+language = "es"
+text = "Ingeniera Backend"
+facts = ["acme-event-pipeline", "acme-orders-latency"]
+
+[[headlines]]
+role = "cloud"
+language = "en"
+text = "Backend and Cloud Engineer"
+facts = ["acme-event-pipeline", "logistics-ecs-migration"]
+
+[[headlines]]
+role = "ai"
+language = "en"
+text = "Backend Engineer"
+facts = ["acme-support-search"]
 
 # --- Summaries ---
 #

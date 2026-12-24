@@ -44,6 +44,10 @@
 
 = #contact.full_name
 
+#if cv.document.headline != none {
+  text(size: 12pt, cv.document.headline)
+}
+
 #(contact.email, contact.phone, contact.location).filter(it => it != none).join(" | ")
 
 #if contact.links.len() > 0 {

@@ -84,6 +84,8 @@ class CVSection(DomainModel):
 
 class CVDocument(DomainModel):
     language: Language
+    headline: str | None = None
+    """What the person does, under the name."""
     spoken_languages: tuple[str, ...] = ()
     """They go in the header, in one line. A section would take four for the same."""
     sections: tuple[CVSection, ...]
@@ -117,8 +119,12 @@ def build_document(
         for variant in variants
         if variant.title and variant.approved_at and variant.language is language
     }
+    headlines = [_single_line(line.text) for line, _ in placed.pop(Section.HEADLINE, [])]
+    if len(headlines) > 1:
+        raise RenderError(f"a CV has one headline, not {len(headlines)}: {' / '.join(headlines)}")
     return CVDocument(
         language=language,
+        headline=headlines[0] if headlines else None,
         spoken_languages=tuple(
             _single_line(line.text) for line, _ in placed.pop(Section.LANGUAGES, [])
         ),
