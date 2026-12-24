@@ -7,9 +7,9 @@ import anthropic
 from anthropic import Anthropic, transform_schema
 from pydantic import BaseModel, ValidationError
 
-MODEL = "claude-haiku-5-5"
+MODEL = "claude-opus-5-6"
 """The cheapest model that passes the evals (docs/adr/0011)."""
-LARGER_MODEL = "claude-sonnet-5-6"
+LARGER_MODEL = "claude-opus-5-6"
 """For a step that does not pass the evals with `MODEL`."""
 MAX_TOKENS = 16_000
 
