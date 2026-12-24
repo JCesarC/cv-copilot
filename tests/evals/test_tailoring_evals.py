@@ -1,11 +1,27 @@
-"""The labels of the judge and how they are scored. The evals themselves call the model."""
+"""The labels of the tailoring evals and their scoring. The evals themselves call the model."""
+
+from uuid import uuid4
 
 import pytest
 from fake_model import FakeModel
 
-from copilot.domain import DraftLine, Language, LineRule, Rejection, Section
+from copilot.domain import (
+    CoverageStatus,
+    DraftLine,
+    Language,
+    LineRule,
+    Rejection,
+    RequirementCoverage,
+    Section,
+)
 from copilot.pipeline.graph import tailor
 from copilot.validation import validate_line
+from evals.coverage import (
+    describe_coverage,
+    load_coverage_cases,
+    run_coverage,
+    score_coverage,
+)
 from evals.posting_analysis import load_cases
 from evals.sample import load_sample_profile, tailoring_input
 from evals.tailoring import (
@@ -45,6 +61,44 @@ def test_judge_score_separates_both_kinds_of_error() -> None:
         ((good, REJECTION),),
     )
     assert "accepted, but contributed is not led: Led" in "\n".join(describe_judge(inverted))
+
+
+def test_coverage_score_separates_overstating_from_understating() -> None:
+    cases = load_coverage_cases()
+    fact_ids = (next(iter(PROFILE.facts.values())).id,)
+
+    def answers(*statuses: CoverageStatus) -> list[RequirementCoverage]:
+        return [
+            RequirementCoverage(
+                requirement_id=uuid4(),
+                status=status,
+                rationale="Because.",
+                fact_ids=() if status is CoverageStatus.GAP else fact_ids,
+            )
+            for status in statuses
+        ]
+
+    right = score_coverage(cases, answers(*(case.status for case in cases)))
+    generous = score_coverage(cases, answers(*(CoverageStatus.COVERED for _ in cases)))
+    strict = score_coverage(cases, answers(*(CoverageStatus.GAP for _ in cases)))
+
+    assert right.agreement == 1
+    partial = [case for case in cases if case.status is CoverageStatus.PARTIAL]
+    assert [case for case, _ in generous.overstated] == partial
+    assert generous.understated == ()
+    assert (strict.overstated, len(strict.understated)) == ((), len(cases))
+    assert "overstated, covered instead of partial" in "\n".join(describe_coverage(generous))
+
+
+def test_every_coverage_case_reaches_the_model_with_its_facts() -> None:
+    fake = FakeModel()
+
+    score = run_coverage(fake.server().client(), PROFILE)
+
+    (prompt,) = fake.prompts("coverage")
+    shown = [len(item["facts"]) for item in prompt["requirements"]]
+    assert shown == [len(case.facts) for case in load_coverage_cases()]
+    assert score.overstated == ()
 
 
 @pytest.mark.parametrize("language", list(Language))

@@ -1,8 +1,8 @@
 """Run the evals against the real model: `uv run python -m evals`. It costs well under a dollar.
 
-It fails if the analysis claims something that a posting does not say, or if the judge accepts a
-line that its fact does not support. The other metrics are reported and do not fail the run until M2
-sets their thresholds (docs/spec.md, sections 9 and 14).
+It fails if the analysis claims something that a posting does not say, if a project passes for work
+experience, or if the judge accepts a line that its fact does not support. The other metrics are
+reported and do not fail the run until M2 sets their thresholds (docs/spec.md, sections 9 and 14).
 """
 
 import sys
@@ -13,6 +13,7 @@ from anthropic import Anthropic
 from copilot.llm import MODEL, LLMError, create_client
 from copilot.pipeline.analysis import analyze_posting
 from copilot.pipeline.graph import tailor
+from evals.coverage import describe_coverage, run_coverage
 from evals.posting_analysis import HEADER, Case, Score, describe, load_cases, score
 from evals.sample import load_sample_profile, tailoring_input
 from evals.tailoring import POSTING, describe_judge, describe_result, run_judge
@@ -65,6 +66,9 @@ def check_tailoring(client: Anthropic) -> bool:
     case = next(case for case in load_cases() if case.posting == POSTING)
     given = tailoring_input(case, profile)
     try:
+        covered = run_coverage(client, profile)
+        for text in describe_coverage(covered):
+            print(text)
         judged = run_judge(client, profile)
         for text in describe_judge(judged):
             print(text)
@@ -73,9 +77,11 @@ def check_tailoring(client: Anthropic) -> bool:
     except LLMError as error:
         print(f"\nFAILED: {error}")
         return False
+    if covered.overstated:
+        print(f"\nFAILED: {len(covered.overstated)} requirements with more support than they have")
     if judged.missed:
         print(f"\nFAILED: the judge accepted {len(judged.missed)} unsupported lines")
-    return not judged.missed
+    return not (covered.overstated or judged.missed)
 
 
 def run_case(client: Anthropic, case: Case) -> Score | LLMError:

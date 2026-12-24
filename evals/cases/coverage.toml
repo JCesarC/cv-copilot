@@ -1,0 +1,39 @@
+# Requirements whose status is labeled by hand. `facts` are keys of data/sample/profile.toml, and the
+# only facts that the model is offered. These cases are about projects, which show a skill but no work
+# experience. The expected coverage of whole postings comes with the acceptance of M0.
+
+[[cases]]
+requirement = "3 years or more of professional experience with Redis"
+facts = ["project-trail-alerts"]
+status = "partial"
+why = "the project used Redis, and it was not a job"
+
+[[cases]]
+# Work in Python adds up to less than 7 years. With the years of the project it would pass 9.
+requirement = "9 years or more of experience building services in Python"
+facts = [
+  "acme-orders-latency",
+  "acme-event-pipeline",
+  "logistics-carrier-integrations",
+  "project-trail-alerts",
+]
+status = "partial"
+why = "the years of a project do not count"
+
+[[cases]]
+requirement = "Has run Redis in production for a company"
+facts = ["project-trail-alerts"]
+status = "partial"
+why = "a project is not production experience at a company"
+
+[[cases]]
+requirement = "Knows how to use Redis"
+facts = ["project-trail-alerts"]
+status = "covered"
+why = "the project shows it"
+
+[[cases]]
+requirement = "Personal projects or open source work"
+facts = ["acme-orders-latency", "project-trail-alerts"]
+status = "covered"
+why = "that is what a project is"
