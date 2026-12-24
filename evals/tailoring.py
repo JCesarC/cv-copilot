@@ -10,7 +10,7 @@ from dataclasses import dataclass
 
 from anthropic import Anthropic
 
-from copilot.domain import DomainModel, DraftLine, Rejection, Section
+from copilot.domain import DomainModel, DraftLine, FactKind, Rejection, Section
 from copilot.pipeline.graph import TailoringInput, TailoringResult
 from copilot.validation import judge_lines
 from evals.posting_analysis import ROOT
@@ -54,9 +54,12 @@ def run_judge(client: Anthropic, profile: SampleProfile) -> JudgeScore:
     labeled = load_labeled_lines()
     lines = [
         DraftLine(
-            section=Section.EXPERIENCE, text=item.text, fact_ids=(profile.facts[item.fact].id,)
+            section=Section.PROJECTS if fact.kind is FactKind.PROJECT else Section.EXPERIENCE,
+            text=item.text,
+            fact_ids=(fact.id,),
         )
         for item in labeled
+        for fact in (profile.facts[item.fact],)
     ]
     return score_judge(labeled, judge_lines(client, lines, profile.facts.values()))
 

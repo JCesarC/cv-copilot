@@ -53,13 +53,16 @@
 #for section in cv.document.sections {
   heading(level: 2, section.heading)
 
-  for job in section.jobs {
+  for entry in section.entries {
     let name = (
-      if job.title != none { strong(job.title) },
-      if job.organization != none { job.organization },
+      if entry.title != none { strong(entry.title) },
+      if entry.organization != none { entry.organization },
     ).filter(it => it != none)
-    heading(level: 3, if name.len() > 0 { dated(name.join(", "), job.period) } else { job.period })
-    list(..job.items.map(it => it.text))
+    heading(
+      level: 3,
+      if name.len() > 0 { dated(name.join(", "), entry.period) } else { entry.period },
+    )
+    list(..entry.items.map(it => it.text))
   }
 
   if section.kind == "summary" {

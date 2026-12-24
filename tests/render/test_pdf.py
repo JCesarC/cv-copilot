@@ -29,9 +29,9 @@ def expected_texts(document: CVDocument, contact: Contact) -> list[str]:
     texts += [f"{link.label}: {link.url.host}{link.url.path}" for link in contact.links]
     for section in document.sections:
         texts.append(section.heading)
-        for job in section.jobs:
-            texts += [text for text in (job.title, job.organization, job.period) if text]
-            texts += [item.text for item in job.items]
+        for entry in section.entries:
+            texts += [text for text in (entry.title, entry.organization, entry.period) if text]
+            texts += [item.text for item in entry.items]
         for item in section.items:
             texts += [item.text, item.period] if item.period else [item.text]
     return texts

@@ -1,6 +1,6 @@
 """Arrange accepted lines into a CV, before choosing an output format.
 
-A line carries only its text. Everything printed around it (job title, organization and dates) is
+A line carries only its text. Everything printed around it (title, organization and dates) is
 read from the facts that the line cites, so no model writes a heading and none can be invented.
 The document has no contact details: they are a separate argument of the renderers.
 """
@@ -27,6 +27,7 @@ _HEADINGS = {
         Section.SUMMARY: "Summary",
         Section.SKILLS: "Skills",
         Section.EXPERIENCE: "Experience",
+        Section.PROJECTS: "Projects",
         Section.EDUCATION: "Education",
         Section.CREDENTIALS: "Certifications and courses",
         Section.LANGUAGES: "Languages",
@@ -35,6 +36,7 @@ _HEADINGS = {
         Section.SUMMARY: "Resumen",
         Section.SKILLS: "Habilidades",
         Section.EXPERIENCE: "Experiencia",
+        Section.PROJECTS: "Proyectos",
         Section.EDUCATION: "Educación",
         Section.CREDENTIALS: "Certificaciones y cursos",
         Section.LANGUAGES: "Idiomas",
@@ -45,10 +47,14 @@ _HEADINGS = {
 # which only make sense for these kinds.
 _KINDS = {
     Section.EXPERIENCE: WORK_KINDS,
+    Section.PROJECTS: frozenset({FactKind.PROJECT}),
     Section.EDUCATION: frozenset({FactKind.EDUCATION}),
     Section.CREDENTIALS: frozenset({FactKind.CERTIFICATION, FactKind.COURSE}),
     Section.LANGUAGES: frozenset({FactKind.SPOKEN_LANGUAGE}),
 }
+
+# In these sections, the lines go in groups below a title and its dates.
+_GROUPED = {Section.EXPERIENCE: "jobs", Section.PROJECTS: "projects"}
 
 
 class RenderError(Exception):
@@ -60,7 +66,9 @@ class CVItem(DomainModel):
     period: str | None = None
 
 
-class CVJob(DomainModel):
+class CVEntry(DomainModel):
+    """A job or a project, with its lines."""
+
     title: str | None
     organization: str | None
     period: str
@@ -68,11 +76,11 @@ class CVJob(DomainModel):
 
 
 class CVSection(DomainModel):
-    """Experience has jobs, and every other section has items."""
+    """Experience and projects have entries, and every other section has items."""
 
     kind: Section
     heading: str
-    jobs: tuple[CVJob, ...] = ()
+    entries: tuple[CVEntry, ...] = ()
     items: tuple[CVItem, ...] = ()
 
 
@@ -91,9 +99,11 @@ def build_document(
     language: Language,
     variants: Iterable[FactVariant] = (),
 ) -> CVDocument:
-    """Group the lines by section and by job. Pass accepted lines only, in the order to print them.
+    """Group the lines by section and by job or project.
 
-    `variants` are used for their localized job titles, and only if they are approved, written in
+    Pass accepted lines only, in the order to print them.
+
+    `variants` are used for their localized titles, and only if they are approved, written in
     the language of the CV and cited by a line together with their fact.
     """
     facts_by_id = {fact.id: fact for fact in facts}
@@ -113,9 +123,9 @@ def build_document(
             CVSection(
                 kind=section,
                 heading=_HEADINGS[language][section],
-                jobs=_jobs(placed[section], titled, language),
+                entries=_entries(placed[section], titled, section, language),
             )
-            if section is Section.EXPERIENCE
+            if section in _GROUPED
             else CVSection(
                 kind=section,
                 heading=_HEADINGS[language][section],
@@ -163,7 +173,9 @@ def _item(line: DraftLine, cited: Sequence[Fact], section: Section, language: La
     return CVItem(text=_single_line(line.text), period=periods.pop())
 
 
-class _Job(NamedTuple):
+class _Heading(NamedTuple):
+    """What tells one job or project from another."""
+
     title: str | None
     organization: str | None
     period: str
@@ -171,45 +183,60 @@ class _Job(NamedTuple):
     end: date
 
 
-def _jobs(
-    lines: Sequence[_CitedLine], titled: dict[UUID, FactVariant], language: Language
-) -> tuple[CVJob, ...]:
-    """Group the lines by job, the current or latest one first."""
+def _entries(
+    lines: Sequence[_CitedLine],
+    titled: dict[UUID, FactVariant],
+    section: Section,
+    language: Language,
+) -> tuple[CVEntry, ...]:
+    """Group the lines by job or project.
 
-    def recorded(fact: Fact) -> _Job:
-        return _Job(
+    The current or latest job goes first, because experience is read as a history. Projects keep
+    the order of their lines, which puts the most relevant one first.
+    """
+
+    def recorded(fact: Fact) -> _Heading:
+        return _Heading(
             title=fact.title,
             organization=fact.organization,
             period=format_period(fact, language) or "",
-            # Without the day, which is not printed: it must not split a job in two either.
+            # Without the day, which is not printed: it must not split an entry in two either.
             start=(fact.start_date or date.min).replace(day=1),
             end=(fact.end_date or date.max).replace(day=1),
         )
 
-    # One line with a localized title names the whole job, so a variant without one does not split
-    # the job in two. If approved titles differ, the first line decides.
-    localized: dict[_Job, str] = {}
+    # One line with a localized title names the whole entry, so a variant without one does not split
+    # it in two. If approved titles differ, the first line decides.
+    localized: dict[_Heading, str] = {}
     for line, cited in lines:
         for variant in (titled[id_] for id_ in line.variant_ids if id_ in titled):
             for fact in cited:
                 if variant.fact_id == fact.id and variant.title:
                     localized.setdefault(recorded(fact), variant.title)
 
-    items: dict[_Job, list[CVItem]] = {}
+    items: dict[_Heading, list[CVItem]] = {}
     for line, cited in lines:
-        jobs = {job._replace(title=localized.get(job, job.title)) for job in map(recorded, cited)}
-        if len(jobs) > 1:
-            raise RenderError(f"the line cites facts from different jobs: {line.text}")
-        items.setdefault(jobs.pop(), []).append(CVItem(text=_single_line(line.text)))
+        found = {
+            heading._replace(title=localized.get(heading, heading.title))
+            for heading in map(recorded, cited)
+        }
+        if len(found) > 1:
+            raise RenderError(
+                f"the line cites facts from different {_GROUPED[section]}: {line.text}"
+            )
+        items.setdefault(found.pop(), []).append(CVItem(text=_single_line(line.text)))
 
+    headings = list(items)
+    if section is Section.EXPERIENCE:
+        headings.sort(key=lambda heading: (heading.end, heading.start), reverse=True)
     return tuple(
-        CVJob(
-            title=job.title,
-            organization=job.organization,
-            period=job.period,
-            items=tuple(items[job]),
+        CVEntry(
+            title=heading.title,
+            organization=heading.organization,
+            period=heading.period,
+            items=tuple(items[heading]),
         )
-        for job in sorted(items, key=lambda job: (job.end, job.start), reverse=True)
+        for heading in headings
     )
 
 

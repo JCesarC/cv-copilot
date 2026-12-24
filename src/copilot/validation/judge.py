@@ -27,6 +27,8 @@ around a before and an after;
 - states a cause, a scope, a frequency or an outcome that the facts do not state;
 - presents as current something that ended, or as finished something in progress;
 - names a company, a product or a person that is not in the facts;
+- presents a fact of kind "project", which was built outside a job, as work for an employer or a \
+client;
 - leaves out something without which the rest reads as a bigger or a different claim.
 
 supported is true if the line says the same with other words, or says less. Leaving out details, \
@@ -36,7 +38,7 @@ line is do not matter.
 A line of the section "skills" is a list of technologies. It only claims that the person has \
 worked with each one, so each one has to be in the technologies of the facts.
 
-The dates, the job title and the organization of the facts are printed next to the line, so a \
+The dates, the title and the organization of the facts are printed next to the line, so a \
 line does not have to repeat them.
 
 Give one verdict for each line, with the reason in one sentence. If supported is false, quote the \

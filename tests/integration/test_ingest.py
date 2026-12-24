@@ -219,11 +219,11 @@ def test_command_saves_only_after_the_maintainer_confirms(cli_database: Engine) 
     confirmed = runner.invoke(app, args, input="y\n")
     assert confirmed.exit_code == 0
     assert "variants need your approval" in confirmed.output
-    assert stored() == 12
+    assert stored() == 13
 
     repeated = runner.invoke(app, args)
     assert repeated.exit_code == 0
-    assert "12 facts already imported, without changes" in repeated.output
+    assert "13 facts already imported, without changes" in repeated.output
     assert "Is all of this true?" not in repeated.output
 
 

@@ -7,6 +7,7 @@ reads the facts instead of trusting a score (docs/adr/0003-hybrid-search-with-rr
 import json
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import date
+from typing import Any
 from uuid import UUID
 
 from anthropic import Anthropic
@@ -15,6 +16,7 @@ from copilot.domain import (
     CoverageStatus,
     DomainModel,
     Fact,
+    FactKind,
     PostingRequirement,
     RequirementCoverage,
 )
@@ -40,6 +42,10 @@ than it asks for. If it asks for several things, some are shown and some are not
 - "gap": the facts do not show it. A related subject is not enough: knowing one language, tool or \
 industry does not show another one, and a course about something does not show experience with it, \
 although it can make a requirement partial.
+
+A fact of kind "project" is something that the candidate built outside a job. It shows that they \
+can use what it names, but it is not work experience: it never adds years, and by itself it makes \
+a requirement of professional or production experience partial at most.
 
 Use only what the facts say. Do not assume the skills that somebody with that job title usually \
 has. For years of experience, add up the dates of the jobs whose facts show that experience, \
@@ -89,7 +95,7 @@ def assess_coverage(
     }
     prompt = {
         "today": today.isoformat(),
-        "facts": {references[fact.id]: fact_payload(fact) for fact in shown},
+        "facts": {references[fact.id]: _shown(fact) for fact in shown},
         "requirements": [
             {
                 "requirement": f"R{number}",
@@ -117,6 +123,14 @@ def assess_coverage(
         _checked(requirement.id, answers[f"R{number}"], listed[requirement.id], ids)
         for number, requirement in enumerate(requirements, start=1)
     )
+
+
+def _shown(fact: Fact) -> dict[str, Any]:
+    """A fact as the prompt shows it. A project goes without dates, so they cannot be added up."""
+    payload = fact_payload(fact)
+    if fact.kind is FactKind.PROJECT:
+        payload.pop("dates", None)
+    return payload
 
 
 def _checked(

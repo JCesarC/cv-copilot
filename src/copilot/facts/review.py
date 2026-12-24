@@ -6,7 +6,7 @@ from typing import Any
 
 from copilot.db import models
 from copilot.domain import (
-    WORK_KINDS,
+    PRACTICE_KINDS,
     DatePrecision,
     Evidence,
     FactInput,
@@ -109,7 +109,7 @@ def format_dates(fact: FactInput) -> str:
     start = text(fact.start_date) if fact.start_date else None
     if fact.end_date:
         return f"{start} to {text(fact.end_date)}" if start else text(fact.end_date)
-    if fact.kind in WORK_KINDS:
+    if fact.kind in PRACTICE_KINDS:
         return f"{start} to present"
     return f"since {start}, in progress" if start else "in progress"
 

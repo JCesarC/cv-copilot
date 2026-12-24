@@ -178,6 +178,7 @@ def test_spanish_uses_only_spanish_variants_and_lists_the_rest(
         cv = session.scalars(select(models.CVVersion)).one()
     assert "### Ingeniera Backend Senior, Acme Robotics" in cv.markdown
     assert "Reduje la latencia p95" in cv.markdown
+    assert "## Proyectos\n\n### Trail Alerts (2016 – 2019)" in cv.markdown  # noqa: RUF001
     assert "carriers" not in cv.markdown
     assert cv.base_cv_id is None
 

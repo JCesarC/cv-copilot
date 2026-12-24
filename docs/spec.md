@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Draft 0.6 |
+| Status | Draft 0.7 |
 | Maintainer | JCesarC |
-| Last updated | 2026-12-23 |
+| Last updated | 2026-12-24 |
 | Repository | `cv-copilot` |
 
 ## 1. Summary
@@ -34,8 +34,9 @@ Positioning: **fact-grounded tailoring with evaluation**, not a CV generator and
 
 | Concept | Definition |
 | --- | --- |
-| Fact | One verifiable statement about the maintainer: an achievement, a responsibility, a degree, a certification, a course or a spoken language, with its context, metrics, technologies, organization, dates and evidence (link, repository or document). |
+| Fact | One verifiable statement about the maintainer: an achievement, a responsibility, a project, a degree, a certification, a course or a spoken language, with its context, metrics, technologies, organization, dates and evidence (link, repository or document). |
 | Verified fact | A fact the maintainer has confirmed. Only verified facts can be retrieved, cited or rendered. |
+| Project | Something the maintainer built outside a job. It shows skills, and it is not work experience. |
 | Variant | A phrasing of a fact in one language, for a role angle (backend, cloud, AI or full stack) or for any angle. The maintainer approves each variant separately, so approving the English one says nothing about the Spanish one. |
 | Base CV | The maintainer's own CV in one language. It is the source of the contact details, education and certifications, and the reference for the approval diff. |
 | Posting | A job description (pasted text; URLs from M1) with company, title, seniority and location. |
@@ -50,7 +51,7 @@ Positioning: **fact-grounded tailoring with evaluation**, not a CV generator and
 | --- | --- |
 | `profile` | id, full_name, email, phone, location, links (jsonb); a single row |
 | `base_cvs` | id, language (en, es), markdown, source_sha256, is_active, imported_at |
-| `facts` | id, kind (achievement, responsibility, education, certification, course, spoken_language), language (en, es), organization, title, start_date, end_date, expires_on, date_precision (year, month, day), summary, context, metrics (jsonb), evidence (jsonb), source (import, cli, mcp), verified_at, tsv (tsvector), embedding (vector(1024)) |
+| `facts` | id, kind (achievement, responsibility, project, education, certification, course, spoken_language), language (en, es), organization, title, start_date, end_date, expires_on, date_precision (year, month, day), summary, context, metrics (jsonb), evidence (jsonb), source (import, cli, mcp), verified_at, tsv (tsvector), embedding (vector(1024)) |
 | `fact_variants` | id, fact_id, language (en, es), angle, title, text, approved_at, embedding (vector(1024)) |
 | `technologies` | id, name, aliases (text[]) |
 | `fact_technologies` | fact_id, technology_id |
@@ -65,7 +66,8 @@ Positioning: **fact-grounded tailoring with evaluation**, not a CV generator and
 Rules the schema has to support:
 
 - **Education, certifications, courses and spoken languages are facts**, not separate tables. They get the same evidence, retrieval, coverage and validation as work experience, and adding a course later is adding one row. `organization` is the employer, school or issuer, and `title` is the job title, degree or certificate name.
-- **Dates depend on `kind`.** For work, `end_date` is null while the job is current. For education and courses, a null `end_date` means in progress, and the line must not present them as completed. For a certification, `end_date` is the issue date and `expires_on` is optional. Spoken languages have no dates and no organization. Work needs a `start_date` and a certification needs its issue date, because a missing date would read as current or in progress.
+- **Projects are a kind of their own**, not work with a different label. A project needs a `title` and a `start_date`, and its `organization` is optional, for example the school or the community it was built for. See [ADR 0006](adr/0006-projects-are-not-work-experience.md).
+- **Dates depend on `kind`.** For work and projects, `end_date` is null while they are current. For education and courses, a null `end_date` means in progress, and the line must not present them as completed. For a certification, `end_date` is the issue date and `expires_on` is optional. Spoken languages have no dates and no organization. Work and projects need a `start_date` and a certification needs its issue date, because a missing date would read as current or in progress.
 - **A fact never claims more date than is known.** CVs often give only a month or a year. `date_precision` is the precision of the least precise date of the fact, and the unknown part of every date is stored as 1. A line must not show more than that: a fact dated "2022" cannot become "January 2022".
 - **Metrics are typed.** Each entry of `metrics` has a kind (percentage, amount, count, duration), an exact decimal value, a unit and a label that says what was measured. An amount carries its currency code and a duration its unit. "From 800 ms to 200 ms" is two metrics.
 - **Evidence** entries have a kind (link, repository, document) and a reference, which is a URL unless the kind is document.
@@ -102,18 +104,18 @@ flowchart TD
 ```
 
 - The pipeline is a LangGraph state machine with at most two retries per line. Lines that still fail are dropped and listed in the result. Accepted lines are not drafted or judged again.
-- **Coverage:** a model reads the facts that the search found for each requirement and decides between covered, partial and gap. Code discards any fact that the search had not found, and a requirement left without facts is a gap. Generating again replaces the coverage of the posting.
-- **Selection** is done by code, so the same coverage gives the same CV. A fact gets points for each requirement it supports, and must-have requirements count more. Each job keeps its most relevant facts, and a few others if it has little to do with the posting, so that no job disappears. Education and languages always appear.
-- **Drafting** uses approved variants verbatim whenever possible. Constrained rewrites can only shorten or reorder; they never add information. Only experience lines are adapted, and the last try is the approved text itself. See [ADR 0005](adr/0005-draft-only-with-approved-words.md).
-- **Skills** are one line written by code: the technologies of verified work facts, the ones that the posting names first and spelled as it spells them. They are names, so they need no variant and no translation.
+- **Coverage:** a model reads the facts that the search found for each requirement and decides between covered, partial and gap. Code discards any fact that the search had not found, and a requirement left without facts is a gap. Generating again replaces the coverage of the posting. A project never adds years of experience: the model does not see its dates. By itself, it covers a requirement of professional experience partially at most.
+- **Selection** is done by code, so the same coverage gives the same CV. A fact gets points for each requirement it supports, and must-have requirements count more. Each job keeps its most relevant facts, and a few others if it has little to do with the posting, so that no job disappears. Projects are different, because one that is missing leaves no hole: up to three appear, the most relevant first, with up to three lines each. Education and languages always appear.
+- **Drafting** uses approved variants verbatim whenever possible. Constrained rewrites can only shorten or reorder; they never add information. Only experience and project lines are adapted, and the last try is the approved text itself. See [ADR 0005](adr/0005-draft-only-with-approved-words.md).
+- **Skills** are one line written by code: the technologies of verified work facts and projects, the ones that the posting names first and spelled as it spells them. A technology that was used in both cites the job. The technologies of a course stay with the course. They are names, so they need no variant and no translation.
 - **Summary:** the renderer supports one, but nothing writes it yet. It would combine facts into a new statement.
 - **Language:** CVs are in English by default. Spanish is generated only when the maintainer asks for it with `--lang es`. The pipeline never translates: except for the skills, a line can only come from variants approved in the language of the CV. Facts without one are left out and listed in the result, so the maintainer can write and approve the missing variant.
 - **Base CV:** the diff uses the active base CV in the same language. If there is none, every line is shown as new.
 - **Analysis:** the title, the company and every requirement are excerpts of the posting, in its language. Code discards whatever the posting does not say, and the maintainer sees what was discarded. A list item is one requirement even if it names several things: coverage can mark it as partial. See [ADR 0004](adr/0004-quote-the-posting.md).
 - **Rendering:** a line carries only its own text. The section heading, job title, organization and dates around it are printed from the facts the line cites, so no model writes them.
-  - `cv_lines.section` is one of `summary`, `skills`, `experience`, `education`, `credentials` (certifications and courses) and `languages`. They are printed in that order. Education, credentials and languages only take facts of their own kinds, and experience only takes work.
-  - Lines of the same job are grouped, with the current or latest job first. Different dates or titles are different jobs. A line that cites two jobs, or an unverified fact, stops the rendering.
-  - Dates show months at most and follow `date_precision`. Work, education and courses without an end date read "Present" or "In progress", and a certification always shows its expiry date if it has one. Lines and variants should not repeat these dates.
+  - `cv_lines.section` is one of `summary`, `skills`, `experience`, `projects`, `education`, `credentials` (certifications and courses) and `languages`. They are printed in that order. Projects, education, credentials and languages only take facts of their own kinds, and experience only takes work.
+  - Lines of the same job are grouped, with the current or latest job first. Different dates or titles are different jobs. Projects are grouped in the same way, and keep the order of selection. A line that cites two jobs or two projects, or an unverified fact, stops the rendering.
+  - Dates show months at most and follow `date_precision`. Without an end date, work and projects read "Present", and education and courses read "In progress", and a certification always shows its expiry date if it has one. Lines and variants should not repeat these dates.
   - The Markdown uses the layout of the base CV, so that the diff compares content.
   - A PDF is only produced if a parser can recover its text: a character that the font cannot draw is an error.
   - Contact details are a separate input of the renderer. The rendered Markdown and PDF contain them, so neither is ever part of a prompt.
@@ -163,7 +165,7 @@ How the deterministic rules read a line. When in doubt they reject it: a rejecte
 
 - **Sample set (M0):** a small set of fictional postings with expected requirements, facts and lines, run by CI as soon as posting analysis exists. It contains no real data.
 - **Posting analysis (M0):** `uv run python -m evals` reports the F1 of the requirements, of their technologies, of must against nice and of the posting details. It fails if the model returns anything that the posting does not say, even though the code discards it.
-- **Tailoring (M0):** the same command measures the judge against hand-labeled lines, and fails if it accepts an unsupported one. It also runs the whole pipeline on one posting and prints the result.
+- **Tailoring (M0):** the same command checks a few labeled requirements against projects, and fails if a project passes for work experience. It measures the judge against hand-labeled lines, and fails if it accepts an unsupported one. It also runs the whole pipeline on one posting and prints the result.
 - **Golden cases (M1):** real tailoring sessions converted into anonymized cases (posting, expected facts, approved lines). The public repository uses only the fictional profile.
 - **Metrics:** unsupported claims (must be 0), requirement extraction F1, coverage accuracy, fact selection precision@k against the golden cases, judge agreement with human labels, and ATS readability checks (text extractable from the PDF, single column, standard headings).
 - **CI:** evals run on changes to prompts, the pipeline or the validators, and fail on any unsupported claim from M0. From M2 they also fail on a metric drop beyond its threshold. A merge to `main` requires both checks, `checks` and `evals`. The second one runs on every pull request and passes without calling the model when nothing it measures has changed.

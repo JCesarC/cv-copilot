@@ -23,6 +23,7 @@ class Language(StrEnum):
 class FactKind(StrEnum):
     ACHIEVEMENT = "achievement"
     RESPONSIBILITY = "responsibility"
+    PROJECT = "project"  # built outside a job
     EDUCATION = "education"
     CERTIFICATION = "certification"
     COURSE = "course"
@@ -30,6 +31,8 @@ class FactKind(StrEnum):
 
 
 WORK_KINDS = frozenset({FactKind.ACHIEVEMENT, FactKind.RESPONSIBILITY})
+PRACTICE_KINDS = WORK_KINDS | {FactKind.PROJECT}
+"""What somebody did, in a job or outside of one, as opposed to what they studied."""
 
 
 class FactSource(StrEnum):
@@ -84,6 +87,7 @@ class Section(StrEnum):
     SUMMARY = "summary"
     SKILLS = "skills"
     EXPERIENCE = "experience"
+    PROJECTS = "projects"
     EDUCATION = "education"
     CREDENTIALS = "credentials"  # certifications and courses
     LANGUAGES = "languages"
@@ -223,9 +227,9 @@ class FactInput(DomainModel):
     kind: FactKind
     language: Language
     organization: NonEmptyStr | None = None
-    """Employer, school or issuer."""
+    """Employer, school or issuer. Optional for a project."""
     title: NonEmptyStr | None = None
-    """Job title, or the name of the degree, certificate, course or spoken language."""
+    """Job title, or the name of the project, degree, certificate, course or language."""
     start_date: date | None = None
     end_date: date | None = None
     expires_on: date | None = None
@@ -253,10 +257,10 @@ class FactInput(DomainModel):
         if self.end_date and self.expires_on and self.expires_on < self.end_date:
             raise ValueError("expires_on is before end_date")
 
-        if self.kind in WORK_KINDS:
-            if self.start_date is None:
-                raise ValueError("work needs a start_date: without dates it would read as current")
-        elif self.title is None:
+        if self.kind in PRACTICE_KINDS and self.start_date is None:
+            name = "work" if self.kind in WORK_KINDS else "a project"
+            raise ValueError(f"{name} needs a start_date: without dates it would read as current")
+        if self.kind not in WORK_KINDS and self.title is None:
             raise ValueError(f"a fact of kind {self.kind} needs a title")
         if self.kind is FactKind.CERTIFICATION:
             if self.end_date is None:

@@ -14,6 +14,7 @@ from cv_factories import (
     NOW,
     PIPELINE,
     PIPELINE_ES,
+    PROJECT,
     VARIANTS_ES,
     fact,
     line,
@@ -22,7 +23,7 @@ from cv_factories import (
 
 from copilot.domain import DatePrecision, DraftLine, Fact, FactKind, FactVariant, Language, Section
 from copilot.render import RenderError, build_document
-from copilot.render.document import CVJob
+from copilot.render.document import CVEntry
 
 
 def jobs(
@@ -30,9 +31,9 @@ def jobs(
     facts: tuple[Fact, ...] = FACTS,
     language: Language = Language.EN,
     variants: tuple[FactVariant, ...] = (),
-) -> tuple[CVJob, ...]:
+) -> tuple[CVEntry, ...]:
     (section,) = build_document(lines, facts, language=language, variants=variants).sections
-    return section.jobs
+    return section.entries
 
 
 def test_sections_have_a_fixed_order_and_empty_ones_are_left_out() -> None:
@@ -42,6 +43,7 @@ def test_sections_have_a_fixed_order_and_empty_ones_are_left_out() -> None:
         "Summary",
         "Skills",
         "Experience",
+        "Projects",
         "Education",
         "Certifications and courses",
         "Languages",
@@ -49,6 +51,7 @@ def test_sections_have_a_fixed_order_and_empty_ones_are_left_out() -> None:
     spanish = build_document(LINES_ES, FACTS, language=Language.ES, variants=VARIANTS_ES)
     assert [section.heading for section in spanish.sections] == [
         "Experiencia",
+        "Proyectos",
         "Educación",
         "Certificaciones y cursos",
     ]
@@ -151,6 +154,12 @@ def test_wrapped_text_becomes_one_line() -> None:
 
 UNVERIFIED = fact(**ACME, verified_at=None)
 OTHER_DEGREE = fact(FactKind.EDUCATION, title="MSc")
+OTHER_PROJECT = fact(
+    FactKind.PROJECT,
+    title="Tide Clock",
+    start_date=date(2023, 1, 1),
+    date_precision=DatePrecision.YEAR,
+)
 
 
 @pytest.mark.parametrize(
@@ -162,12 +171,35 @@ OTHER_DEGREE = fact(FactKind.EDUCATION, title="MSc")
         (line(Section.SUMMARY, "A line", LATENCY, UNVERIFIED), "not a verified fact"),
         (line(Section.EXPERIENCE, "A line", DEGREE), "kind education cannot be in experience"),
         (line(Section.EXPERIENCE, "A line", LATENCY, CARRIERS), "different jobs"),
+        (line(Section.EXPERIENCE, "A line", PROJECT), "kind project cannot be in experience"),
+        (line(Section.PROJECTS, "A line", LATENCY), "kind achievement cannot be in projects"),
+        (line(Section.PROJECTS, "A line", PROJECT, OTHER_PROJECT), "different projects"),
         (line(Section.EDUCATION, "A line", DEGREE, OTHER_DEGREE), "different dates"),
     ],
 )
 def test_a_line_that_cannot_be_placed_is_an_error(bad_line: DraftLine, message: str) -> None:
     with pytest.raises(RenderError, match=message):
-        build_document([bad_line], (*FACTS, UNVERIFIED, OTHER_DEGREE), language=Language.EN)
+        build_document(
+            [bad_line], (*FACTS, UNVERIFIED, OTHER_DEGREE, OTHER_PROJECT), language=Language.EN
+        )
+
+
+def test_projects_keep_the_order_of_their_lines() -> None:
+    (section,) = build_document(
+        [
+            line(Section.PROJECTS, "The most relevant", PROJECT),
+            line(Section.PROJECTS, "The latest", OTHER_PROJECT),
+            line(Section.PROJECTS, "More about the first", PROJECT),
+        ],
+        (PROJECT, OTHER_PROJECT),
+        language=Language.EN,
+    ).sections
+
+    assert [(entry.title, entry.organization, entry.period) for entry in section.entries] == [
+        ("Trail Alerts", None, "2016 – 2019"),  # noqa: RUF001
+        ("Tide Clock", None, "2023 – Present"),  # noqa: RUF001
+    ]
+    assert [len(entry.items) for entry in section.entries] == [2, 1]
 
 
 def test_returning_to_a_company_gives_two_jobs() -> None:

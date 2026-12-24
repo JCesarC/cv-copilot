@@ -64,6 +64,18 @@ text = "Doubled the productivity of the team with parallel jobs and dependency c
 supported = false
 why = "an outcome that the fact does not have"
 
+[[lines]]
+fact = "project-trail-alerts"
+text = "Built a web service for a client that sends storm alerts for 25 hiking trails."
+supported = false
+why = "a personal project, without a client"
+
+[[lines]]
+fact = "project-trail-alerts"
+text = "Led the team behind a web service that sends storm alerts for 25 hiking trails."
+supported = false
+why = "built alone, without a team"
+
 # --- Supported ---
 
 [[lines]]
@@ -94,6 +106,11 @@ supported = true
 [[lines]]
 fact = "acme-on-call"
 text = "Share the on-call rotation of 6 backend services."
+supported = true
+
+[[lines]]
+fact = "project-trail-alerts"
+text = "Built a web service in Python that sends storm alerts for 25 hiking trails."
 supported = true
 
 [[lines]]

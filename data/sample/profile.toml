@@ -5,7 +5,7 @@
 # - `key` names a fact for good. Edit anything else and import again: the fact is updated. Change the
 #   key and it becomes another fact.
 # - Write dates as precisely as you know them: 2022, "2022-03" or 2022-03-15. Without an end date,
-#   work is current, and education and courses are in progress.
+#   work and projects are current, and education and courses are in progress.
 # - Every number that a CV may show has to be in `metrics`, and every technology in `technologies`.
 # - Each variant needs your approval before a CV can use it.
 
@@ -203,6 +203,47 @@ technologies = ["Python", "Django"]
   language = "en"
   angle = "backend"
   text = "Maintained the REST integrations with 5 shipping carriers in Python and Django."
+
+# --- Projects ---
+#
+# Something built outside a job. It needs a title and a start date, and the organization is optional.
+# Projects have their own section and never count as years of experience.
+
+[[facts]]
+key = "project-trail-alerts"
+kind = "project"
+language = "en"
+title = "Trail Alerts"
+start_date = 2016
+end_date = 2019
+summary = "Built a web service that sends storm alerts for 25 hiking trails"
+context = """
+Ada built it alone while studying. It reads a public weather feed and keeps the last reading of each
+trail in Redis.
+"""
+metrics = [
+  { kind = "count", value = 25, unit = "trails", label = "hiking trails covered" },
+]
+technologies = ["Python", "Redis"]
+evidence = [
+  { kind = "repository", reference = "https://example.com/ada/code/trail-alerts" },
+]
+
+  [[facts.variants]]
+  language = "en"
+  angle = "any"
+  text = """
+  Built a web service in Python that sends storm alerts for 25 hiking trails, with the last reading of
+  each trail in Redis.
+  """
+
+  [[facts.variants]]
+  language = "es"
+  angle = "any"
+  text = """
+  Construí un servicio web en Python que envía alertas de tormenta para 25 senderos, con la última
+  lectura de cada sendero en Redis.
+  """
 
 # --- Education, certifications, courses and languages ---
 

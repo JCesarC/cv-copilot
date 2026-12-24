@@ -3,7 +3,7 @@
 import re
 
 from copilot.domain import Contact, Section
-from copilot.render.document import CVDocument, CVItem, CVJob
+from copilot.render.document import CVDocument, CVEntry, CVItem
 
 # Only what would change how the text reads. An underscore inside a word is literal in CommonMark,
 # and escaping every symbol would fill the diff against the base CV with noise.
@@ -20,8 +20,8 @@ def render_markdown(document: CVDocument, contact: Contact) -> str:
     blocks = [f"# {_escape(contact.full_name)}", " | ".join(details)]
     for section in document.sections:
         blocks.append(f"## {section.heading}")
-        for job in section.jobs:
-            blocks += [f"### {_job_heading(job)}", _bullets(job.items)]
+        for entry in section.entries:
+            blocks += [f"### {_entry_heading(entry)}", _bullets(entry.items)]
         if section.kind is Section.SUMMARY:
             blocks += [_escape(item.text) for item in section.items]
         elif section.items:
@@ -29,9 +29,9 @@ def render_markdown(document: CVDocument, contact: Contact) -> str:
     return "\n\n".join(blocks) + "\n"
 
 
-def _job_heading(job: CVJob) -> str:
-    name = ", ".join(_escape(part) for part in (job.title, job.organization) if part)
-    return f"{name} ({job.period})" if name else job.period
+def _entry_heading(entry: CVEntry) -> str:
+    name = ", ".join(_escape(part) for part in (entry.title, entry.organization) if part)
+    return f"{name} ({entry.period})" if name else entry.period
 
 
 def _bullets(items: tuple[CVItem, ...]) -> str:

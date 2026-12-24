@@ -2,6 +2,7 @@ import pytest
 from alembic import command
 from conftest import alembic_config
 from sqlalchemy import Connection, Engine, inspect, text
+from sqlalchemy.exc import IntegrityError
 
 from copilot.db.models import Base
 
@@ -57,3 +58,24 @@ def test_downgrade_removes_every_table_and_upgrade_works_again(empty_database: E
 
         command.upgrade(config, "head")
         assert "facts" in inspect(connection).get_table_names()
+
+
+def test_projects_can_be_added_to_a_database_in_use_and_are_not_lost(
+    empty_database: Engine,
+) -> None:
+    insert = text(
+        "INSERT INTO facts (kind, language, title, start_date, date_precision, summary, source)"
+        " VALUES (:kind, 'en', 'Title', '2022-01-01', 'year', 'Summary', 'import')"
+    )
+    with empty_database.begin() as connection:
+        config = alembic_config(connection)
+        command.upgrade(config, "0001")
+        connection.execute(insert, {"kind": "achievement"})
+
+        command.upgrade(config, "0002")
+        connection.execute(insert, {"kind": "project"})
+
+        # The previous schema has no place for the project, so going back stops instead.
+        with pytest.raises(IntegrityError, match="ck_facts_kind"), connection.begin_nested():
+            command.downgrade(config, "0001")
+        assert connection.scalar(text("SELECT count(*) FROM facts")) == 2

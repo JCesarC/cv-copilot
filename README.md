@@ -88,9 +88,9 @@ COPILOT_MODEL_TESTS=1 uv run --env-file .env pytest -m model
 The model is kept in `~/.cache/cv-copilot/models`. Set `FASTEMBED_CACHE_PATH` to use another folder.
 On macOS it needs Apple silicon and macOS 14 or later.
 
-Run the evals. They compare the analysis of the fictional postings with the expected one, measure the
-judge against hand-labeled lines, and run the pipeline on one posting. They call the real model and
-cost well under a dollar:
+Run the evals. They compare the analysis of the fictional postings with the expected one, check that
+a project does not pass for work experience, measure the judge against hand-labeled lines, and run
+the pipeline on one posting. They call the real model and cost well under a dollar:
 
 ```sh
 uv run --env-file .env python -m evals
@@ -103,7 +103,7 @@ After changing `src/copilot/db/models.py`, generate a migration and review it be
 
 ```sh
 uv run --env-file .env alembic upgrade head
-uv run --env-file .env alembic revision --autogenerate --rev-id 0002 -m "describe the change"
+uv run --env-file .env alembic revision --autogenerate --rev-id 0003 -m "describe the change"
 ```
 
 Alembic does not detect changes to CHECK constraints or generated columns, so write those by hand. A

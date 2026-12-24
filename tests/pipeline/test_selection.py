@@ -21,6 +21,8 @@ from copilot.domain import (
 from copilot.pipeline.selection import (
     MAX_CREDENTIALS,
     MAX_LINES_PER_JOB,
+    MAX_LINES_PER_PROJECT,
+    MAX_PROJECTS,
     MAX_SKILLS,
     MIN_LINES_PER_JOB,
     Selection,
@@ -232,6 +234,31 @@ def test_technologies_of_a_course_are_not_skills() -> None:
     selection = select([course], asked=[(MUST, "Go")])
 
     assert texts(selection, Section.SKILLS) == []
+
+
+def test_the_most_relevant_projects_have_their_own_section() -> None:
+    projects = [make_fact(f"project {n}", FactKind.PROJECT, title=f"P{n}") for n in range(5)]
+    more = [make_fact(f"more {n}", FactKind.PROJECT, title="P4") for n in range(5)]
+    job = make_fact("job")
+
+    selection = select([*projects, *more, job], (NICE, COVERED, projects[4]))
+
+    assert texts(selection) == ["job"]
+    found = texts(selection, Section.PROJECTS)
+    assert found[0] == "project 4"
+    assert all(text.startswith("more") for text in found[1:MAX_LINES_PER_PROJECT])
+    assert len(found) == MAX_LINES_PER_PROJECT + MAX_PROJECTS - 1
+
+
+def test_technologies_of_a_project_are_skills_and_a_job_is_better_evidence() -> None:
+    project = make_fact("project", FactKind.PROJECT, technologies=(DOCKER, PYTHON, GO))
+    other = make_fact("other", FactKind.PROJECT, title="Other", technologies=(DOCKER,))
+    job = make_fact("job", technologies=(PYTHON,))
+
+    selection = select([project, other, job], (MUST, COVERED, project), asked=[(MUST, "Go")])
+
+    # Go is asked for. Docker is in two projects, but Python was used at work.
+    assert skills(selection) == ("Go, Python, Docker", (project.id, job.id))
 
 
 def test_skills_have_a_maximum() -> None:

@@ -38,6 +38,12 @@ with idempotent consumers and dead-letter queues for efficient, offline-safe wor
 
         - Maintained the REST integrations with 5 shipping carriers in Python and Django.
 
+        ## Projects
+
+        ### Trail Alerts (2016 – 2019)
+
+        - Built a web service that sends storm alerts.
+
         ## Education
 
         - BSc in Computer Science, Example State University (2015 – 2019)
