@@ -22,6 +22,7 @@ from copilot.domain import (
     RequirementCoverage,
     RequirementKind,
     Section,
+    Summary,
     Technology,
 )
 from copilot.render import Template
@@ -65,7 +66,7 @@ class PlannedLine:
 
     section: Section
     source: str
-    """The approved text. A draft can only shorten or reorder it."""
+    """The approved text. A draft can only shorten or reorder it, and a summary cannot change."""
     fact_ids: tuple[UUID, ...]
     variant_ids: tuple[UUID, ...] = ()
 
@@ -86,6 +87,7 @@ def select_lines(
     coverage: Iterable[RequirementCoverage],
     language: Language,
     template: Template,
+    summary: Summary | None = None,
 ) -> Selection:
     points = _relevance(requirements, coverage)
     phrasings: defaultdict[UUID, list[FactVariant]] = defaultdict(list)
@@ -132,6 +134,11 @@ def select_lines(
     ]
     if skills := _skills([fact for fact in ranked if fact.kind in PRACTICE_KINDS], requirements):
         lines.insert(0, skills)
+    if summary:
+        opening = PlannedLine(
+            section=Section.SUMMARY, source=summary.text, fact_ids=summary.fact_ids
+        )
+        lines.insert(0, opening)
     return Selection(
         lines=tuple(lines),
         without_variant=tuple(fact for fact in ranked if fact.id not in chosen),

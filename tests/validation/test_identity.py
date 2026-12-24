@@ -4,7 +4,7 @@ from datetime import date
 import pytest
 from fact_factories import make_fact, make_line, percentage
 
-from copilot.domain import Fact, LineRule, Technology
+from copilot.domain import Fact, LineRule, Section, Technology
 from copilot.validation.identity import check_identity
 
 JOB = make_fact(
@@ -151,3 +151,24 @@ def test_localized_title_is_accepted_only_when_given() -> None:
 
     assert check_identity(line, [JOB], [(JOB, "Ingeniero Backend")]) is None
     assert check_identity(line, [JOB]) is not None
+
+
+@pytest.mark.parametrize(
+    ("text", "passes"),
+    [
+        ("Engineer with experience in PostgreSQL", True),
+        ("Ingeniero de software con experiencia en PostgreSQL", True),
+        ("Ingeniera backend en Acme Robotics", True),
+        ("Senior engineer with experience in PostgreSQL", False),
+        ("Director of Engineering at Acme Robotics", False),
+        ("Works with PostgreSQL as Director", False),
+    ],
+)
+def test_a_summary_can_open_with_a_position_in_lower_case(text: str, passes: bool) -> None:
+    summary = make_line(text, OLD_JOB, JOB).model_copy(update={"section": Section.SUMMARY})
+
+    assert (check_identity(summary, [OLD_JOB, JOB]) is None) is passes
+
+
+def test_only_a_summary_describes_the_person() -> None:
+    assert check_identity(make_line("Architect of the billing service", JOB), [JOB]) is not None

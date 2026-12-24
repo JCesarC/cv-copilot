@@ -1,4 +1,4 @@
-"""Run the deterministic rules on a CV line, or on a variant before its approval."""
+"""Run the deterministic rules on a CV line, or on a variant or summary before its approval."""
 
 from collections.abc import Iterable, Sequence
 from uuid import UUID
@@ -12,6 +12,9 @@ from copilot.domain import (
     Language,
     LineRule,
     Rejection,
+    Section,
+    Summary,
+    SummaryInput,
     Technology,
 )
 from copilot.validation.identity import LocalizedTitle, check_identity
@@ -27,13 +30,21 @@ def validate_cv_line(
     known_technologies: Iterable[Technology],
     variants: Sequence[FactVariant],
     language: Language,
+    summary: Summary | None = None,
 ) -> tuple[Rejection, ...]:
-    """Apply every deterministic rule to a line of a CV in `language`: rules 1 to 4, and 7."""
-    cited = [variant for variant in variants if variant.id in line.variant_ids]
+    """Apply every deterministic rule to a line of a CV in `language`: rules 1 to 4, and 7.
+
+    `summary` is the one that the maintainer approved for this CV, the only one it can show.
+    """
+    if line.section == Section.SUMMARY:
+        # It cites no variant, so its titles can be the ones of any variant of its facts.
+        cited = [variant for variant in variants if variant.language is language]
+    else:
+        cited = [variant for variant in variants if variant.id in line.variant_ids]
     rejections = validate_line(line, facts, known_technologies=known_technologies, variants=cited)
     if any(rejection.rule is LineRule.FACT_REFERENCE for rejection in rejections):
         return rejections  # Without its facts, their variants say nothing either.
-    unapproved = check_variants(line, facts, variants, language=language)
+    unapproved = check_variants(line, facts, variants, language=language, summary=summary)
     return (*rejections, unapproved) if unapproved else rejections
 
 
@@ -74,6 +85,23 @@ def check_variant(
     line = DraftLine(section="variant", text=text, fact_ids=())
     localized_titles = [(fact, variant.title)] if variant.title else []
     return _check_claims(line, [fact], known_technologies, localized_titles)
+
+
+def check_summary(
+    summary: SummaryInput,
+    facts: Sequence[Fact],
+    *,
+    known_technologies: Iterable[Technology],
+    variants: Iterable[FactVariant] = (),
+) -> tuple[Rejection, ...]:
+    """Apply rules 1 to 4 to a summary submitted for approval."""
+    line = DraftLine(section=Section.SUMMARY, text=summary.text, fact_ids=summary.fact_ids)
+    return validate_line(
+        line,
+        facts,
+        known_technologies=known_technologies,
+        variants=[variant for variant in variants if variant.language is summary.language],
+    )
 
 
 def _check_references(line: DraftLine, facts: dict[UUID, Fact]) -> Rejection | None:

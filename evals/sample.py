@@ -10,11 +10,13 @@ from copilot.domain import (
     FactVariant,
     Language,
     PostingRequirement,
+    Summary,
     Technology,
 )
 from copilot.facts.profile_file import load_profile_file
 from copilot.facts.technologies import TechnologyCatalog
 from copilot.pipeline.graph import TailoringInput
+from copilot.pipeline.roles import role_from_title
 from copilot.render import Template
 from evals.posting_analysis import ROOT, Case
 
@@ -28,6 +30,7 @@ class SampleProfile:
     """By key."""
     variants: tuple[FactVariant, ...]
     technologies: tuple[Technology, ...]
+    summaries: tuple[Summary, ...]
 
     def key(self, fact_id: UUID) -> str:
         return next(key for key, fact in self.facts.items() if fact.id == fact_id)
@@ -51,7 +54,11 @@ def load_sample_profile() -> SampleProfile:
                     **variant.model_dump(),
                 )
             )
-    return SampleProfile(facts, tuple(variants), tuple(catalog.changes()))
+    summaries = tuple(
+        Summary(id=entry.id, approved_at=NOW, **entry.to_summary().model_dump())
+        for entry in file.summaries
+    )
+    return SampleProfile(facts, tuple(variants), tuple(catalog.changes()), summaries)
 
 
 def tailoring_input(
@@ -67,6 +74,7 @@ def tailoring_input(
         )
         for number, requirement in enumerate(case.requirements)
     )
+    role = role_from_title(case.expected.title)
     everything = {fact.id: 0.0 for fact in profile.facts.values()}
     return TailoringInput(
         requirements=requirements,
@@ -77,4 +85,7 @@ def tailoring_input(
         language=language,
         template=Template.BACKEND,
         today=date(2026, 1, 15),
+        summary=next(
+            (s for s in profile.summaries if (s.role, s.language) == (role, language)), None
+        ),
     )

@@ -27,11 +27,13 @@ from copilot.domain import (
     Metric,
     NonEmptyStr,
     ProfileLink,
+    Role,
+    SummaryInput,
     Technology,
 )
 
 FACT_NAMESPACE = UUID("d6c58989-050b-4241-b517-99ab7b9a505d")
-"""Never change it: the ID of every imported fact is derived from it."""
+"""Never change it: the ID of every imported fact and summary is derived from it."""
 
 
 class ProfileFileError(Exception):
@@ -62,6 +64,11 @@ def _single_line(value: object) -> object:
 FileDate = Annotated[PartialDate, BeforeValidator(_parse_partial_date)]
 Prose = Annotated[NonEmptyStr, BeforeValidator(_single_line)]
 """Text that may be wrapped over several lines in the file."""
+FactKey = Annotated[str, Field(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]
+
+
+def fact_id(key: str) -> UUID:
+    return uuid5(FACT_NAMESPACE, key)
 
 
 class VariantEntry(FactVariantInput):
@@ -69,7 +76,7 @@ class VariantEntry(FactVariantInput):
 
 
 class FactEntry(DomainModel):
-    key: Annotated[str, Field(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]
+    key: FactKey
     """Names the fact for good, so that a later import recognizes it after an edit."""
     kind: FactKind
     language: Language
@@ -88,7 +95,7 @@ class FactEntry(DomainModel):
 
     @property
     def id(self) -> UUID:
-        return uuid5(FACT_NAMESPACE, self.key)
+        return fact_id(self.key)
 
     def variant_id(self, variant: FactVariantInput) -> UUID:
         return uuid5(self.id, f"{variant.language}/{variant.angle}")
@@ -134,6 +141,27 @@ def _truncate(value: date, precision: DatePrecision | None) -> date:
             return value
 
 
+class SummaryEntry(DomainModel):
+    role: Role
+    language: Language
+    text: Prose
+    facts: Annotated[tuple[FactKey, ...], Field(min_length=1)]
+    """Keys of the facts it rests on, from this file or from an earlier import."""
+
+    @property
+    def id(self) -> UUID:
+        # The key of a fact has no slash, so the ID of a summary is never the ID of a fact.
+        return uuid5(FACT_NAMESPACE, f"summary/{self.role}/{self.language}")
+
+    def to_summary(self) -> SummaryInput:
+        return SummaryInput(
+            role=self.role,
+            language=self.language,
+            text=self.text,
+            fact_ids=tuple(sorted({fact_id(key) for key in self.facts})),
+        )
+
+
 class ProfileEntry(DomainModel):
     full_name: NonEmptyStr
     email: NonEmptyStr
@@ -163,6 +191,7 @@ class ProfileFile(DomainModel):
     technologies: tuple[Technology, ...] = ()
     """Only the ones that need aliases. The rest are created from the names used in the facts."""
     facts: tuple[FactEntry, ...] = ()
+    summaries: tuple[SummaryEntry, ...] = ()
 
     @model_validator(mode="after")
     def _no_repeated_entries(self) -> Self:
@@ -170,6 +199,7 @@ class ProfileFile(DomainModel):
             ("fact key", [fact.key for fact in self.facts]),
             ("technology", [technology.name.lower() for technology in self.technologies]),
             ("base CV language", [cv.language.value for cv in self.base_cvs]),
+            ("summary", [f"{summary.role}/{summary.language}" for summary in self.summaries]),
         ):
             if repeated := [value for value, count in Counter(values).items() if count > 1]:
                 raise ValueError(f"repeated {what}: {', '.join(repeated)}")

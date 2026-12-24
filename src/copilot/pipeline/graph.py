@@ -28,6 +28,7 @@ from copilot.domain import (
     Rejection,
     RequirementCoverage,
     Section,
+    Summary,
     Technology,
 )
 from copilot.pipeline.coverage import Candidates, assess_coverage
@@ -49,6 +50,8 @@ class TailoringInput:
     language: Language
     template: Template
     today: date
+    summary: Summary | None = None
+    """The approved one for the role of the posting. Without it, the CV has no summary."""
 
 
 class Outcome(StrEnum):
@@ -77,7 +80,10 @@ class LineProgress:
     def outcome(self) -> Outcome:
         if self.accepted:
             return Outcome.ACCEPTED
-        return Outcome.DROPPED if len(self.failures) >= MAX_LINE_ATTEMPTS else Outcome.PENDING
+        # A summary has a single try. Its text cannot change, so another one would only be a second
+        # chance to find the judge in a better mood.
+        tries = 1 if self.plan.section is Section.SUMMARY else MAX_LINE_ATTEMPTS
+        return Outcome.DROPPED if len(self.failures) >= tries else Outcome.PENDING
 
     @property
     def attempts(self) -> int:
@@ -153,6 +159,7 @@ def _select(state: State) -> State:
         coverage=state["coverage"],
         language=given.language,
         template=given.template,
+        summary=given.summary,
     )
     return {"selection": selection, "lines": tuple(map(LineProgress, selection.lines))}
 
@@ -218,6 +225,7 @@ def _validate(state: State) -> State:
             known_technologies=known,
             variants=given.variants,
             language=given.language,
+            summary=given.summary,
         )
         return line.rejected(*rejections) if rejections else line
 

@@ -75,6 +75,39 @@ def test_a_fact_is_as_precise_as_its_least_precise_date(
     assert (fact.start_date, fact.end_date, fact.date_precision) == (start, end, precision)
 
 
+SUMMARY = """
+[[summaries]]
+role = "backend"
+language = "en"
+text = "Backend engineer."
+facts = ["orders-latency"]
+"""
+
+
+def test_a_summary_keeps_its_id_when_its_text_or_facts_change(tmp_path: Path) -> None:
+    [first] = load(tmp_path, SUMMARY).summaries
+    edited = SUMMARY.replace("Backend engineer.", "Engineer.").replace("orders-", "billing-")
+    [second] = load(tmp_path, edited).summaries
+    [spanish] = load(tmp_path, SUMMARY.replace('"en"', '"es"')).summaries
+
+    assert first.id == second.id != spanish.id
+    assert first.to_summary().fact_ids != second.to_summary().fact_ids
+
+
+@pytest.mark.parametrize(
+    ("content", "message"),
+    [
+        (SUMMARY * 2, "repeated summary: backend/en"),
+        (SUMMARY.replace('["orders-latency"]', "[]"), "summaries.0.facts"),
+        (SUMMARY.replace('"backend"', '"any"'), "summaries.0.role"),
+    ],
+    ids=["same role and language", "without facts", "unknown role"],
+)
+def test_bad_summary_is_rejected(tmp_path: Path, content: str, message: str) -> None:
+    with pytest.raises(ProfileFileError, match=message):
+        load(tmp_path, content)
+
+
 def test_metrics_keep_their_exact_decimals_and_wrapped_text_becomes_one_line(
     tmp_path: Path,
 ) -> None:

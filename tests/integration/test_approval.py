@@ -18,7 +18,7 @@ from copilot.domain import (
     Rejection,
     Technology,
 )
-from copilot.facts.approval import ApprovalError, VariantRejectedError, approve_variant
+from copilot.facts.approval import ApprovalError, TextRejectedError, approve_variant
 
 pytestmark = pytest.mark.integration
 
@@ -78,7 +78,7 @@ def test_variant_that_breaks_a_rule_never_reaches_the_maintainer(
     def unreachable(variant: FactVariantInput, fact: Fact) -> bool:
         raise AssertionError("asked about a rejected variant")
 
-    with pytest.raises(VariantRejectedError, match="numbers: 45% is not in the fact"):
+    with pytest.raises(TextRejectedError, match="numbers: 45% is not in the fact"):
         approve_variant(session, variants[0].id, check=fails, confirm=unreachable, now=LATER)
 
     assert variants[0].approved_at is None

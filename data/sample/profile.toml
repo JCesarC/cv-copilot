@@ -7,7 +7,7 @@
 # - Write dates as precisely as you know them: 2022, "2022-03" or 2022-03-15. Without an end date,
 #   work and projects are current, and education and courses are in progress.
 # - Every number that a CV may show has to be in `metrics`, and every technology in `technologies`.
-# - Each variant needs your approval before a CV can use it.
+# - Each variant and each summary needs your approval before a CV can use it.
 
 technologies = [
   { name = "Amazon Web Services", aliases = ["AWS"] },
@@ -32,6 +32,60 @@ links = [
 [[base_cvs]]
 language = "en"
 path = "base-cv.en.md"
+
+# --- Summaries ---
+#
+# The opening of the CV, one for each role and language: software (the general one), backend, cloud,
+# ai or full_stack. `generate` prints it word by word, so write it as you want it to be read.
+#
+# - `facts` are the keys of the facts that support it. Every number, technology and name in the text
+#   has to be in one of them. If you edit one of those facts, the summary needs your approval again.
+# - Instead of a number of years, which gets old and has to be a metric, write "since 2019" and cite
+#   a job that started that year.
+# - Write a position in lower case ("Backend engineer"), unless it is your exact title in a fact.
+# - A role without a summary is fine: its CV has none, and `generate` says so. Here it is full_stack.
+
+[[summaries]]
+role = "software"
+language = "en"
+text = "Software engineer since 2019, with work on API performance, cloud migration and CI."
+facts = ["acme-orders-latency", "logistics-ecs-migration", "logistics-ci"]
+
+[[summaries]]
+role = "backend"
+language = "en"
+text = """
+Backend engineer with production experience in Python and PostgreSQL. Designed an event pipeline that
+processes 400,000 messages a day and cut the p95 latency of an orders API from 800 ms to 200 ms.
+"""
+facts = ["acme-event-pipeline", "acme-orders-latency"]
+
+[[summaries]]
+role = "backend"
+language = "es"
+text = """
+Ingeniera backend con experiencia en Python y PostgreSQL en producción. Diseñé un flujo de eventos que
+procesa 400,000 mensajes al día y reduje la latencia p95 de una API de pedidos de 800 ms a 200 ms.
+"""
+facts = ["acme-event-pipeline", "acme-orders-latency"]
+
+[[summaries]]
+role = "cloud"
+language = "en"
+text = """
+Engineer with cloud migration experience. Migrated 9 services from virtual machines to Amazon ECS with
+Terraform, lowering hosting costs by 35%. Example Certified Cloud Architect.
+"""
+facts = ["logistics-ecs-migration", "cert-cloud-architect"]
+
+[[summaries]]
+role = "ai"
+language = "en"
+text = """
+Backend engineer with experience in retrieval-augmented search. Contributed the indexing job and the
+hybrid search of an assistant over 12,000 support articles, using pgvector.
+"""
+facts = ["acme-support-search"]
 
 # --- Acme Robotics ---
 

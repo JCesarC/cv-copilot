@@ -17,18 +17,29 @@ from sqlalchemy.orm import Session
 
 from copilot.db import models
 from copilot.db.engine import create_database_engine
-from copilot.domain import Fact, FactVariant, Language
+from copilot.domain import Fact, FactVariant, Language, Role, Summary
 from copilot.facts import approval
-from copilot.facts.ingest import apply_import, pending_variants, plan_import
+from copilot.facts.ingest import (
+    apply_import,
+    pending_summaries,
+    pending_variants,
+    plan_import,
+)
 from copilot.facts.profile_file import ProfileFileError, load_profile_file, read_base_cv
-from copilot.facts.review import describe_import, describe_pending_variants, describe_variant
+from copilot.facts.review import (
+    describe_import,
+    describe_pending_summaries,
+    describe_pending_variants,
+    describe_summary,
+    describe_variant,
+)
 from copilot.llm import LLMError, create_client
 from copilot.pipeline.analysis import analyze_posting
 from copilot.pipeline.generation import GenerationError, describe_cv, generate_cv
 from copilot.pipeline.postings import describe_posting, find_posting, store_posting
 from copilot.render import RenderError, Template
 from copilot.retrieval import LocalEmbedder
-from copilot.validation import check_variant
+from copilot.validation import check_summary, check_variant
 
 app = typer.Typer(
     help="Tailor a CV to a job posting using only verified facts.",
@@ -101,6 +112,8 @@ def ingest_facts(
                 typer.echo("Saved.")
             for line in describe_pending_variants(pending_variants(session, plan), file):
                 typer.echo(line)
+            for line in describe_pending_summaries(pending_summaries(session, plan)):
+                typer.echo(line)
     except ProfileFileError as error:
         _fail(error)
 
@@ -127,8 +140,36 @@ def approve_variant(
                 raise typer.Exit(code=1)
             session.commit()
             typer.echo("Approved.")
-    except approval.VariantRejectedError as error:
+    except approval.TextRejectedError as error:
         _fail(f"the variant claims something that its fact does not show.\n{error}")
+    except approval.ApprovalError as error:
+        _fail(error)
+
+
+@app.command()
+def approve_summary(
+    summary_id: Annotated[UUID, typer.Argument(help="Summary to approve.")],
+) -> None:
+    """Approve the summary of a role, so that CVs in its language can open with it."""
+
+    def confirm(summary: Summary, facts: Sequence[Fact]) -> bool:
+        for line in describe_summary(summary, facts):
+            typer.echo(line)
+        typer.echo()
+        return typer.confirm("Do these facts support everything that the summary says?")
+
+    try:
+        with _database_session() as session:
+            approved = approval.approve_summary(
+                session, summary_id, check=check_summary, confirm=confirm, now=datetime.now(UTC)
+            )
+            if not approved:
+                typer.echo("The summary was not approved.")
+                raise typer.Exit(code=1)
+            session.commit()
+            typer.echo("Approved.")
+    except approval.TextRejectedError as error:
+        _fail(f"the summary claims something that its facts do not show.\n{error}")
     except approval.ApprovalError as error:
         _fail(error)
 
@@ -204,6 +245,10 @@ def generate(
     ],
     template: Annotated[Template, typer.Option(help="Role template.")] = Template.BACKEND,
     lang: Annotated[Language, typer.Option(help="Language of the CV.")] = Language.EN,
+    role: Annotated[
+        Role | None,
+        typer.Option(help="Role of the summary. By default, the one that the title names."),
+    ] = None,
     output: Annotated[
         Path, typer.Option(help="Folder for the PDF and the Markdown. Keep it out of Git.")
     ] = Path("private/cvs"),
@@ -222,6 +267,7 @@ def generate(
                 template=template,
                 output=output,
                 now=datetime.now().astimezone(),
+                role=role,
             )
             session.commit()
             for line in describe_cv(cv):

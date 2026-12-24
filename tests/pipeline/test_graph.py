@@ -61,9 +61,9 @@ def test_approved_texts_pass_in_one_round() -> None:
     assert [name for name, _ in fake.calls] == ["coverage", "draft", "judge"]
     assert result.dropped == ()
     assert {line.attempts for line in result.lines} == {1}
-    assert {line.plan.section for line in result.accepted} == set(Section) - {Section.SUMMARY}
+    assert {line.plan.section for line in result.accepted} == set(Section)
     # The only fact that supports a requirement opens the experience.
-    assert result.accepted[1].text == APPROVED
+    assert result.accepted[2].text == APPROVED
 
 
 def test_only_experience_and_projects_are_adapted_and_the_judge_reads_every_line() -> None:
@@ -128,7 +128,7 @@ def test_the_last_try_is_the_approved_text() -> None:
 def test_a_line_is_dropped_after_two_retries_and_appears_in_the_result() -> None:
     fake = model(
         draft=rewrite(APPROVED, "Designed an event pipeline.", "Designed a pipeline."),
-        judge=lambda line: "Unclear." if "pipeline" in line["text"] else None,
+        judge=lambda line: "Unclear." if line["text"].startswith("Designed a") else None,
     )
 
     result = run(fake)
@@ -141,13 +141,43 @@ def test_a_line_is_dropped_after_two_retries_and_appears_in_the_result() -> None
     assert len(result.accepted) == len(result.lines) - 1
 
 
+def test_the_summary_opens_the_cv_as_it_was_approved() -> None:
+    assert GIVEN.summary is not None
+
+    fake = model(draft=lambda line: line["approved_text"])
+    opening = run(fake).accepted[0]
+
+    assert opening.plan.section is Section.SUMMARY
+    assert opening.text == GIVEN.summary.text
+    assert opening.plan.fact_ids == GIVEN.summary.fact_ids
+    assert GIVEN.summary.text not in str(fake.prompts("draft"))
+    assert len(fake.prompts("judge")[0]["lines"][0]["facts"]) == 2
+
+
+def test_a_rejected_summary_is_dropped_at_once_and_never_rewritten() -> None:
+    fake = model(judge=lambda line: "Too much." if line["section"] == "summary" else None)
+
+    result = run(fake)
+
+    (dropped,) = result.dropped
+    assert (dropped.plan.section, dropped.attempts) == (Section.SUMMARY, 1)
+    assert [name for name, _ in fake.calls] == ["coverage", "draft", "judge"]
+    assert len(result.accepted) == len(result.lines) - 1
+
+
+def test_without_a_summary_the_cv_starts_with_the_skills() -> None:
+    result = tailor(model().server().client(), replace(GIVEN, summary=None))
+
+    assert result.lines[0].plan.section is Section.SKILLS
+
+
 def test_a_run_ends_even_if_nothing_is_ever_accepted() -> None:
     fake = model(judge=lambda line: "No.")
 
     result = run(fake)
 
     assert result.accepted == ()
-    assert {line.attempts for line in result.lines} == {MAX_LINE_ATTEMPTS}
+    assert {line.attempts for line in result.lines[1:]} == {MAX_LINE_ATTEMPTS}
     assert len(fake.prompts("judge")) == MAX_LINE_ATTEMPTS
 
 

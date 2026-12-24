@@ -7,12 +7,10 @@ from fake_model import FakeModel
 
 from copilot.domain import (
     CoverageStatus,
-    DraftLine,
     Language,
     LineRule,
     Rejection,
     RequirementCoverage,
-    Section,
 )
 from copilot.pipeline.graph import tailor
 from copilot.validation import validate_line
@@ -40,10 +38,9 @@ REJECTION = Rejection(rule=LineRule.MEANING, reason="Because.")
 @pytest.mark.parametrize("item", LINES, ids=lambda item: item.text)
 def test_labeled_lines_get_past_the_deterministic_rules(item: LabeledLine) -> None:
     # Otherwise they would never reach the judge, and the eval would measure nothing.
-    fact = PROFILE.facts[item.fact]
-    line = DraftLine(section=Section.EXPERIENCE, text=item.text, fact_ids=(fact.id,))
+    facts = PROFILE.facts.values()
 
-    assert validate_line(line, [fact], known_technologies=PROFILE.technologies) == ()
+    assert validate_line(item.draft(PROFILE), facts, known_technologies=PROFILE.technologies) == ()
     assert item.supported or item.why
 
 
