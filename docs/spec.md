@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Draft 0.12 |
+| Status | Draft 0.13 |
 | Maintainer | JCesarC |
 | Last updated | 2026-12-24 |
 | Repository | `cv-copilot` |
