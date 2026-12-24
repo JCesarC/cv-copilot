@@ -329,7 +329,7 @@ def describe_cv(cv: GeneratedCV) -> Iterator[str]:
             yield f"  - {names[fact.id]}"
     if cv.result.left_out:
         yield ""
-        yield f"LEFT OUT, over the limits or without room ({len(cv.result.left_out)})"
+        yield f"LEFT OUT, because other lines add more ({len(cv.result.left_out)})"
         for fact in cv.result.left_out:
             yield f"  - {names[fact.id]}"
 

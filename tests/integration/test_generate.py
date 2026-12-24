@@ -75,11 +75,10 @@ def test_a_fact_over_the_limits_is_listed(
     approved_profile: Engine, fake: FakeModel, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(selection, "MAX_PROJECTS", 0)
-    monkeypatch.setattr(selection, "MAX_PROJECTS_WITH_ROOM", 0)
 
     output = generate(tmp_path)
 
-    assert "LEFT OUT, over the limits or without room (1)" in output
+    assert "LEFT OUT, because other lines add more (1)" in output
     assert "25 hiking trails (Trail Alerts)" in output
 
 

@@ -4,7 +4,7 @@ Plain rules instead of a model: the same coverage always gives the same CV, and 
 explained. What needs judgment, whether a fact supports a requirement, is already in the coverage.
 """
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
@@ -32,13 +32,10 @@ from copilot.domain import (
 from copilot.validation.names import find_names, technology_names
 
 MAX_LINES_PER_JOB = 5
-MAX_LINES_PER_JOB_WITH_ROOM = 8
-"""The lines after the fifth only appear if they do not make the CV a page longer."""
 MIN_LINES_PER_JOB = 3
 """A job with little to do with the posting keeps some lines: without them it would be a hole in the
 history of the candidate."""
-MAX_PROJECTS = 3
-MAX_PROJECTS_WITH_ROOM = 5
+MAX_PROJECTS = 2
 MAX_LINES_PER_PROJECT = 3
 """Unlike a job, a project that is missing leaves no hole, so only the most relevant ones appear."""
 MAX_CREDENTIALS = 6
@@ -108,13 +105,11 @@ class Selection:
     """In the order to print them. The skills are the longest list that can appear."""
     skills: tuple[Skill, ...]
     """The ones of that list, the first ones to print first."""
-    pages: int
-    """How long the CV can be."""
     without_variant: tuple[Fact, ...]
     """Facts that cannot be used until the maintainer approves a variant in this language."""
     left_out: tuple[Fact, ...]
-    """Facts that could be in the CV and are not, because of a limit or because there is no room.
-    Work that has nothing to do with the posting is not listed."""
+    """Facts that could be in the CV and are not, because of a limit. Work that has nothing to do
+    with the posting is not listed."""
 
 
 def select_lines(
@@ -125,7 +120,6 @@ def select_lines(
     coverage: Sequence[RequirementCoverage],
     language: Language,
     role: Role,
-    count_pages: PageCounter,
     summary: Summary | None = None,
 ) -> Selection:
     verified = [fact for fact in facts if fact.verified_at is not None]
@@ -163,13 +157,32 @@ def select_lines(
         )
     practice = [fact for fact in ranked if fact.kind in PRACTICE_KINDS]
     found = _skills(practice, requirements, coverage)
-    fewest = _fewest_skills(found)
-    skills = found[: max(fewest, MAX_SKILLS_WITH_ROOM)]
+    skills = found[: max(_fewest_skills(found), MAX_SKILLS_WITH_ROOM)]
+    if skills:
+        opening.append(skills_line(skills))
 
-    def plan(kept: set[UUID], skill_count: int) -> tuple[PlannedLine, ...]:
-        return (
+    support = _support(requirements, coverage)
+    shown: Counter[UUID] = Counter()
+    kept = {
+        fact.id
+        for fact in (
+            *(line for job in jobs for line in _standouts(job, support, shown)),
+            *_best_projects(projects, support, shown),
+            *by_section[Section.EDUCATION],
+            *by_section[Section.CREDENTIALS][:MAX_CREDENTIALS],
+            *by_section[Section.LANGUAGES],
+        )
+    }
+    musts = {
+        requirement.id for requirement in requirements if requirement.kind is RequirementKind.MUST
+    }
+    kept |= _missing_evidence(
+        usable, [item for item in coverage if item.requirement_id in musts], kept
+    )
+
+    return Selection(
+        lines=(
             *opening,
-            *([skills_line(skills[:skill_count])] if skills else []),
             *(
                 PlannedLine(
                     section=section,
@@ -181,53 +194,8 @@ def select_lines(
                 for fact in by_section[section]
                 if fact.id in kept
             ),
-        )
-
-    def pages(kept: set[UUID], skill_count: int) -> int:
-        # With the approved texts, because nothing is drafted yet. A draft is hardly ever longer: it
-        # can only add an article, a preposition or "and".
-        return count_pages([line.with_text(line.source) for line in plan(kept, skill_count)])
-
-    kept = {
-        fact.id
-        for fact in (
-            *_best_of_each_job(jobs, points, MAX_LINES_PER_JOB),
-            *_best_projects(projects, MAX_PROJECTS),
-            *by_section[Section.EDUCATION],
-            *by_section[Section.CREDENTIALS][:MAX_CREDENTIALS],
-            *by_section[Section.LANGUAGES],
-        )
-    }
-    kept |= _missing_evidence(usable, coverage, kept)
-
-    with_room = {
-        fact.id
-        for fact in (
-            *_best_of_each_job(jobs, points, MAX_LINES_PER_JOB_WITH_ROOM),
-            *_best_projects(projects, MAX_PROJECTS_WITH_ROOM),
-        )
-    }
-    extra = [fact for fact in usable if fact.id in with_room - kept]
-    skill_count = fewest
-    limit = pages(kept, skill_count)
-
-    def add_if_it_fits(candidates: Iterable[Fact]) -> None:
-        for fact in candidates:
-            # One that does not fit does not stop the rest, which can be shorter.
-            if pages(kept | {fact.id}, skill_count) <= limit:
-                kept.add(fact.id)
-
-    # What supports a requirement says more than a list of names, and the list says more than a
-    # project that has nothing to do with the posting.
-    add_if_it_fits(fact for fact in extra if points[fact.id] > 0)
-    while skill_count < len(skills) and pages(kept, skill_count + 1) <= limit:
-        skill_count += 1
-    add_if_it_fits(fact for fact in extra if points[fact.id] == 0)
-
-    return Selection(
-        lines=plan(kept, len(skills)),
+        ),
         skills=tuple(skills),
-        pages=limit,
         without_variant=tuple(fact for fact in ranked if fact.id not in chosen),
         left_out=tuple(
             fact
@@ -238,21 +206,21 @@ def select_lines(
 
 
 def fit_skills(
-    skills: Sequence[Skill], others: Sequence[DraftLine], *, pages: int, count_pages: PageCounter
+    skills: Sequence[Skill], others: Sequence[DraftLine], count_pages: PageCounter
 ) -> Sequence[Skill]:
     """The skills to print next to the final text of the other lines.
 
-    Final texts can be shorter than the approved ones, which is the room that `select_lines` could
-    not count on. Removing names from a list that passed the checks cannot add a claim to it.
+    As many as fit without making the CV longer than it is with the fewest. Removing names from a
+    list that passed the checks cannot add a claim to it.
     """
-    count = len(skills)
-    fewest = _fewest_skills(skills)
 
-    def fits() -> bool:
+    def pages(count: int) -> int:
         line = skills_line(skills[:count])
-        return count_pages([line.with_text(line.source), *others]) <= pages
+        return count_pages([line.with_text(line.source), *others])
 
-    while count > fewest and not fits():
+    fewest = _fewest_skills(skills)
+    count = len(skills)
+    while count > fewest and pages(count) > pages(fewest):
         count -= 1
     return skills[:count]
 
@@ -317,34 +285,75 @@ def _relevance(
     return points
 
 
+def _support(
+    requirements: Iterable[PostingRequirement], coverage: Iterable[RequirementCoverage]
+) -> Mapping[UUID, Mapping[UUID, int]]:
+    """The requirements that each fact supports, with their points."""
+    kinds = {requirement.id: requirement.kind for requirement in requirements}
+    support: defaultdict[UUID, dict[UUID, int]] = defaultdict(dict)
+    for item in coverage:
+        for fact_id in item.fact_ids:
+            support[fact_id][item.requirement_id] = _POINTS[kinds[item.requirement_id], item.status]
+    return support
+
+
+def _value(
+    fact: Fact, support: Mapping[UUID, Mapping[UUID, int]], shown: Mapping[UUID, int]
+) -> float:
+    """What a line adds to the ones that are already in the CV.
+
+    Each time that a requirement was shown, one more proof of it is worth half. Otherwise five lines
+    about the same strength would leave out the only one about another.
+    """
+    return sum(points / 2 ** shown[item] for item, points in support.get(fact.id, {}).items())
+
+
+def _standouts(
+    job: Sequence[Fact], support: Mapping[UUID, Mapping[UUID, int]], shown: Counter[UUID]
+) -> list[Fact]:
+    """The lines of a job that add the most, one at a time. `shown` counts them."""
+    left = list(job)
+    lines: list[Fact] = []
+    while left and len(lines) < MAX_LINES_PER_JOB:
+        # In a tie, the first one, which has the best rank.
+        best = max(left, key=lambda fact: _value(fact, support, shown))
+        if not support.get(best.id) and len(lines) >= MIN_LINES_PER_JOB:
+            break
+        left.remove(best)
+        lines.append(best)
+        shown.update(support.get(best.id, {}).keys())
+    return lines
+
+
+def _best_projects(
+    projects: Sequence[Sequence[Fact]],
+    support: Mapping[UUID, Mapping[UUID, int]],
+    shown: Counter[UUID],
+) -> list[Fact]:
+    """The projects that add the most to what the jobs already show."""
+    left = list(projects)
+    lines: list[Fact] = []
+    for _ in range(min(MAX_PROJECTS, len(projects))):
+        best = max(left, key=lambda project: max(_value(f, support, shown) for f in project))
+        left.remove(best)
+        for fact in best[:MAX_LINES_PER_PROJECT]:
+            lines.append(fact)
+            shown.update(support.get(fact.id, {}).keys())
+    return lines
+
+
 def _missing_evidence(
     usable: Sequence[Fact], coverage: Iterable[RequirementCoverage], kept: set[UUID]
 ) -> set[UUID]:
     """The best fact of each supported requirement that the CV would say nothing about.
 
-    The points of a fact add up over requirements, so the only evidence of one of them can be below
-    the limit of its job. The limits are for repetition, and this is not.
+    The limits are there to avoid repetition, and this is not repetition.
     """
     missing: set[UUID] = set()
     for item in coverage:
         if not set(item.fact_ids) & (kept | missing):
             missing.update([fact.id for fact in usable if fact.id in item.fact_ids][:1])
     return missing
-
-
-def _best_of_each_job(
-    jobs: Iterable[Sequence[Fact]], points: Mapping[UUID, int], limit: int
-) -> list[Fact]:
-    return [
-        fact
-        for job in jobs
-        for position, fact in enumerate(job[:limit])
-        if points[fact.id] > 0 or position < MIN_LINES_PER_JOB
-    ]
-
-
-def _best_projects(projects: Sequence[Sequence[Fact]], limit: int) -> list[Fact]:
-    return [fact for project in projects[:limit] for fact in project[:MAX_LINES_PER_PROJECT]]
 
 
 def _by_heading(ranked: Sequence[Fact]) -> list[list[Fact]]:

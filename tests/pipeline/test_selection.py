@@ -10,7 +10,6 @@ from copilot.domain import (
     Angle,
     CoverageStatus,
     DatePrecision,
-    DraftLine,
     Fact,
     FactKind,
     FactSource,
@@ -26,14 +25,11 @@ from copilot.domain import (
 from copilot.pipeline.selection import (
     MAX_CREDENTIALS,
     MAX_LINES_PER_JOB,
-    MAX_LINES_PER_JOB_WITH_ROOM,
     MAX_LINES_PER_PROJECT,
     MAX_PROJECTS,
-    MAX_PROJECTS_WITH_ROOM,
     MAX_SKILLS,
     MAX_SKILLS_WITH_ROOM,
     MIN_LINES_PER_JOB,
-    PageCounter,
     Selection,
     fit_skills,
     select_lines,
@@ -84,12 +80,8 @@ def select(
     asked: Sequence[tuple[RequirementKind, str]] = (),
     language: Language = Language.EN,
     role: Role = Role.BACKEND,
-    count_pages: PageCounter = lambda lines: len(lines),
 ) -> Selection:
-    """Each `support` is one requirement and its only fact. `asked` are technologies.
-
-    Unless a test gives room, every line takes a page, so nothing goes over the first limits.
-    """
+    """Each `support` is one requirement and its only fact. `asked` are technologies."""
     requirements, coverage = [], []
     for kind, status, fact in support:
         id_ = uuid4()
@@ -110,7 +102,6 @@ def select(
         coverage=coverage,
         language=language,
         role=role,
-        count_pages=count_pages,
     )
 
 
@@ -133,107 +124,84 @@ def test_what_the_posting_asks_for_goes_first() -> None:
     assert texts(selection) == ["both", "must", "nice", "partial"]
 
 
-def room_for(lines: int) -> PageCounter:
-    """Pages that hold this many lines."""
-    return lambda found: ceil(len(found) / lines)
-
-
-ONE_PAGE: PageCounter = lambda lines: 1  # noqa: E731
-
-
-def supported_by_all(facts: Sequence[Fact]) -> dict[str, Any]:
-    """One requirement that every fact supports, so none of them is its only evidence."""
+def test_a_job_has_a_maximum_of_lines() -> None:
+    facts = [make_fact(f"fact {number}") for number in range(MAX_LINES_PER_JOB + 3)]
     requirement = PostingRequirement(id=uuid4(), kind=MUST, text="Text", technologies=())
-    return {
-        "requirements": [requirement],
-        "coverage": [
+    coverage = RequirementCoverage(
+        requirement_id=requirement.id,
+        status=COVERED,
+        rationale="Because.",
+        fact_ids=tuple(fact.id for fact in facts),
+    )
+
+    selection = select_lines(
+        facts=facts,
+        variants=[phrase(fact) for fact in facts],
+        requirements=[requirement],
+        coverage=[coverage],
+        language=Language.EN,
+        role=Role.BACKEND,
+    )
+
+    assert len(texts(selection)) == MAX_LINES_PER_JOB
+    assert len(selection.left_out) == 3
+
+
+def test_a_job_shows_different_strengths_before_repeating_one() -> None:
+    # Every "api" line supports the same three requirements, and "react" supports another one.
+    apis = [make_fact(f"api {number}") for number in range(MAX_LINES_PER_JOB + 1)]
+    react = make_fact("react")
+    three = [
+        PostingRequirement(id=uuid4(), kind=NICE, text="Text", technologies=()) for _ in range(3)
+    ]
+    other = PostingRequirement(id=uuid4(), kind=NICE, text="Text", technologies=())
+    support = [*((item, apis) for item in three), (other, [react])]
+
+    selection = select_lines(
+        facts=[*apis, react],
+        variants=[phrase(fact) for fact in (*apis, react)],
+        requirements=[*three, other],
+        coverage=[
             RequirementCoverage(
-                requirement_id=requirement.id,
+                requirement_id=item.id,
                 status=COVERED,
                 rationale="Because.",
                 fact_ids=tuple(fact.id for fact in facts),
             )
+            for item, facts in support
         ],
-    }
-
-
-def select_similar(
-    facts: Sequence[Fact], count_pages: PageCounter, others: Sequence[Fact] = ()
-) -> Selection:
-    """Every one of `facts` supports the same requirement, and `others` support none."""
-    return select_lines(
-        facts=[*facts, *others],
-        variants=[phrase(fact) for fact in (*facts, *others)],
-        **supported_by_all(facts),
         language=Language.EN,
         role=Role.BACKEND,
-        count_pages=count_pages,
     )
 
-
-@pytest.mark.parametrize(
-    ("count_pages", "expected"),
-    [
-        (room_for(1), MAX_LINES_PER_JOB),
-        (room_for(MAX_LINES_PER_JOB), MAX_LINES_PER_JOB),
-        (room_for(MAX_LINES_PER_JOB + 2), MAX_LINES_PER_JOB + 2),
-        # It fills the last page that the CV already needs, not only the first one.
-        (room_for(MAX_LINES_PER_JOB - 1), MAX_LINES_PER_JOB_WITH_ROOM),
-        (ONE_PAGE, MAX_LINES_PER_JOB_WITH_ROOM),
-    ],
-    ids=["no room", "full page", "room for two", "second page", "a lot of room"],
-)
-def test_a_job_gets_more_lines_only_if_the_page_has_room(
-    count_pages: PageCounter, expected: int
-) -> None:
-    facts = [make_fact(f"fact {number}") for number in range(10)]
-
-    selection = select_similar(facts, count_pages)
-
-    assert len(texts(selection)) == expected
-    assert len(selection.left_out) == len(facts) - expected
+    # By points alone, "react" is the last of seven and stays out. It is still printed last.
+    assert len(texts(selection)) == MAX_LINES_PER_JOB
+    assert texts(selection)[-1] == "react"
 
 
-def test_a_line_that_does_not_fit_leaves_its_place_to_a_shorter_one() -> None:
-    facts = [make_fact(name) for name in "abcde"]
-    long, short = make_fact("long " * 20), make_fact("short")
-    page = 40
-
-    selection = select_lines(
-        facts=[*facts, long, short],
-        # The angle puts the long one before the short one.
-        variants=[*map(phrase, facts), phrase(long, Angle.ANY), phrase(short, Angle.AI)],
-        **supported_by_all([*facts, long, short]),
-        language=Language.EN,
-        role=Role.BACKEND,
-        count_pages=lambda lines: ceil(sum(len(line.text) for line in lines) / page),
-    )
-
-    assert "short" in texts(selection)
-    assert [fact.summary for fact in selection.left_out] == [long.summary]
-
-
-def test_room_is_not_filled_with_work_that_the_posting_does_not_ask_for() -> None:
+def test_work_that_the_posting_does_not_ask_for_does_not_fill_the_job() -> None:
     facts = [make_fact(f"fact {number}") for number in range(8)]
 
-    selection = select(facts, (MUST, COVERED, facts[0]), count_pages=ONE_PAGE)
+    selection = select(facts, (MUST, COVERED, facts[0]))
 
     assert len(texts(selection)) == MIN_LINES_PER_JOB
     assert selection.left_out == ()
 
 
-def test_the_only_evidence_of_a_requirement_appears_even_without_room() -> None:
+@pytest.mark.parametrize(("kind", "lines"), [(MUST, 1), (NICE, 0)])
+def test_only_a_must_goes_over_the_limit_to_show_its_only_evidence(
+    kind: RequirementKind, lines: int
+) -> None:
     strong = [make_fact(f"strong {number}") for number in range(MAX_LINES_PER_JOB)]
     only = make_fact("only evidence")
 
     selection = select(
-        [*strong, only],
-        *((MUST, COVERED, fact) for fact in strong),
-        (NICE, PARTIAL, only),
+        [*strong, only], *((MUST, COVERED, fact) for fact in strong), (kind, PARTIAL, only)
     )
 
-    assert texts(selection)[-1] == "only evidence"
-    assert len(texts(selection)) == MAX_LINES_PER_JOB + 1
+    assert texts(selection).count("only evidence") == lines
+    assert len(texts(selection)) == MAX_LINES_PER_JOB + lines
+    assert len(selection.left_out) == 1 - lines
 
 
 def test_a_job_without_relevant_facts_still_appears() -> None:
@@ -297,7 +265,7 @@ def test_facts_without_an_approved_variant_in_the_language_are_left_out_and_list
 def test_unverified_facts_are_ignored() -> None:
     selection = select([make_fact("fact", verified_at=None)])
 
-    assert selection == Selection(lines=(), skills=(), pages=0, without_variant=(), left_out=())
+    assert selection == Selection(lines=(), skills=(), without_variant=(), left_out=())
 
 
 def test_every_line_cites_its_fact_and_variant() -> None:
@@ -390,14 +358,39 @@ def test_technologies_of_a_project_are_skills_and_a_job_is_better_evidence() -> 
     assert skills(selection) == ("Go, Python, Docker", (project.id, job.id))
 
 
-def test_more_projects_appear_only_if_the_page_has_room() -> None:
-    projects = [make_fact(f"project {n}", FactKind.PROJECT, title=f"P{n}") for n in range(7)]
+def test_projects_show_what_the_jobs_do_not() -> None:
+    job = make_fact("job")
+    same, new, other = (
+        make_fact(name, FactKind.PROJECT, title=name) for name in ("same", "new", "other")
+    )
+    shared = PostingRequirement(id=uuid4(), kind=MUST, text="Text", technologies=())
+    alone = PostingRequirement(id=uuid4(), kind=NICE, text="Text", technologies=())
+    third = PostingRequirement(id=uuid4(), kind=NICE, text="Text", technologies=())
 
-    full, roomy = select(projects), select(projects, count_pages=ONE_PAGE)
+    selection = select_lines(
+        facts=[job, same, new, other],
+        variants=[phrase(fact) for fact in (job, same, new, other)],
+        requirements=[shared, alone, third],
+        coverage=[
+            RequirementCoverage(
+                requirement_id=item.id,
+                status=status,
+                rationale="Because.",
+                fact_ids=tuple(fact.id for fact in facts),
+            )
+            for item, status, facts in (
+                (shared, PARTIAL, [job, same]),
+                (alone, COVERED, [new]),
+                (third, COVERED, [other]),
+            )
+        ],
+        language=Language.EN,
+        role=Role.BACKEND,
+    )
 
-    assert len(texts(full, Section.PROJECTS)) == MAX_PROJECTS
-    assert len(texts(roomy, Section.PROJECTS)) == MAX_PROJECTS_WITH_ROOM
-    assert len(roomy.left_out) == 2
+    # Alone, all three are worth the same. The job already shows what "same" would.
+    assert sorted(texts(selection, Section.PROJECTS)) == ["new", "other"]
+    assert [fact.summary for fact in selection.left_out] == ["same"]
 
 
 def many_tools(prefix: str, count: int = MAX_SKILLS + 5) -> tuple[Technology, ...]:
@@ -406,9 +399,7 @@ def many_tools(prefix: str, count: int = MAX_SKILLS + 5) -> tuple[Technology, ..
 
 def fitted(selection: Selection, room: int) -> list[str]:
     """The skills to print if the page has room for this many letters."""
-    found = fit_skills(
-        selection.skills, [], pages=1, count_pages=lambda lines: ceil(len(lines[0].text) / room)
-    )
+    found = fit_skills(selection.skills, [], lambda lines: ceil(len(lines[0].text) / room))
     return [skill.name for skill in found]
 
 
@@ -424,31 +415,6 @@ def test_skills_grow_only_if_the_page_has_room(names: int, expected: int) -> Non
 
     assert len(selection.skills) == MAX_SKILLS_WITH_ROOM
     assert fitted(selection, room=names * len("Tool00, ")) == [t.name for t in tools[:expected]]
-
-
-def test_projects_that_the_posting_does_not_ask_for_take_the_room_last() -> None:
-    tools = many_tools("Tool", MAX_SKILLS + 1)
-    facts = [make_fact(f"fact {n}", technologies=tools) for n in range(MAX_LINES_PER_JOB + 1)]
-    projects = [
-        make_fact(f"project {n}", FactKind.PROJECT, title=f"P{n}") for n in range(MAX_PROJECTS + 1)
-    ]
-    base = MAX_LINES_PER_JOB + MAX_SKILLS + MAX_PROJECTS
-
-    def used(lines: Sequence[DraftLine]) -> int:
-        names = next(line.text for line in lines if line.section == Section.SKILLS)
-        return len(lines) - 1 + len(names.split(", "))
-
-    def with_room(room: int) -> tuple[int, int]:
-        selection = select_similar(
-            facts, lambda lines: 1 if used(lines) <= base + room else 2, others=projects
-        )
-        return len(texts(selection)), len(texts(selection, Section.PROJECTS))
-
-    assert with_room(0) == (MAX_LINES_PER_JOB, MAX_PROJECTS)
-    assert with_room(1) == (MAX_LINES_PER_JOB + 1, MAX_PROJECTS)
-    # The second place is for one more skill.
-    assert with_room(2) == (MAX_LINES_PER_JOB + 1, MAX_PROJECTS)
-    assert with_room(3) == (MAX_LINES_PER_JOB + 1, MAX_PROJECTS + 1)
 
 
 def test_what_the_posting_names_is_never_cut_from_the_skills() -> None:

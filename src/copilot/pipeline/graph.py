@@ -168,7 +168,6 @@ def _select(state: State) -> State:
         coverage=state["coverage"],
         language=given.language,
         role=given.role,
-        count_pages=given.count_pages,
         summary=given.summary,
     )
     return {"selection": selection, "lines": tuple(map(LineProgress, selection.lines))}
@@ -294,8 +293,7 @@ def _fit(state: State) -> State:
     skills = fit_skills(
         [skill for skill in selection.skills if skill.name in names],
         [line.line for line in accepted if line is not listed],
-        pages=selection.pages,
-        count_pages=state["input"].count_pages,
+        state["input"].count_pages,
     )
     if not skills or len(skills) == len(names):
         return {}
