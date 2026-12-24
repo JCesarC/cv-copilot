@@ -43,6 +43,7 @@ MAX_LINES_PER_PROJECT = 3
 """Unlike a job, a project that is missing leaves no hole, so only the most relevant ones appear."""
 MAX_CREDENTIALS = 6
 MAX_SKILLS = 25
+MAX_SKILLS_WITH_ROOM = 40
 """The technologies that the posting names always appear, even if they are more."""
 
 _POINTS = {
@@ -148,12 +149,12 @@ def select_lines(
             PlannedLine(section=Section.SUMMARY, source=summary.text, fact_ids=summary.fact_ids)
         )
     practice = [fact for fact in ranked if fact.kind in PRACTICE_KINDS]
-    if skills := _skills(practice, requirements, coverage):
-        opening.append(skills)
+    skills = _skills(practice, requirements, coverage)
 
-    def plan(kept: set[UUID]) -> tuple[PlannedLine, ...]:
+    def plan(kept: set[UUID], skill_count: int) -> tuple[PlannedLine, ...]:
         return (
             *opening,
+            *([_skills_line(skills[:skill_count])] if skills else []),
             *(
                 PlannedLine(
                     section=section,
@@ -167,10 +168,10 @@ def select_lines(
             ),
         )
 
-    def pages(kept: set[UUID]) -> int:
+    def pages(kept: set[UUID], skill_count: int) -> int:
         # With the approved texts, because nothing is drafted yet. A draft is hardly ever longer: it
         # can only add an article, a preposition or "and".
-        return count_pages([line.with_text(line.source) for line in plan(kept)])
+        return count_pages([line.with_text(line.source) for line in plan(kept, skill_count)])
 
     kept = {
         fact.id
@@ -191,15 +192,28 @@ def select_lines(
             *_best_projects(projects, MAX_PROJECTS_WITH_ROOM),
         )
     }
-    if extra := [fact.id for fact in usable if fact.id in with_room - kept]:
-        limit = pages(kept)
-        for fact_id in extra:
+    extra = [fact for fact in usable if fact.id in with_room - kept]
+    skill_count = max(MAX_SKILLS, sum(skill.requested for skill in skills))
+    limit = pages(kept, skill_count)
+
+    def add_if_it_fits(candidates: Iterable[Fact]) -> None:
+        for fact in candidates:
             # One that does not fit does not stop the rest, which can be shorter.
-            if pages(kept | {fact_id}) <= limit:
-                kept.add(fact_id)
+            if pages(kept | {fact.id}, skill_count) <= limit:
+                kept.add(fact.id)
+
+    # What supports a requirement says more than a list of names, and the list says more than a
+    # project that has nothing to do with the posting.
+    add_if_it_fits(fact for fact in extra if points[fact.id] > 0)
+    while (
+        skill_count < min(len(skills), MAX_SKILLS_WITH_ROOM)
+        and pages(kept, skill_count + 1) <= limit
+    ):
+        skill_count += 1
+    add_if_it_fits(fact for fact in extra if points[fact.id] == 0)
 
     return Selection(
-        lines=plan(kept),
+        lines=plan(kept, skill_count),
         without_variant=tuple(fact for fact in ranked if fact.id not in chosen),
         left_out=tuple(
             fact
@@ -296,15 +310,32 @@ def _by_heading(ranked: Sequence[Fact]) -> list[list[Fact]]:
     return list(groups.values())
 
 
+@dataclass(frozen=True)
+class _Skill:
+    name: str
+    fact_id: UUID
+    requested: bool
+    """Whether the posting names it."""
+
+
+def _skills_line(skills: Sequence[_Skill]) -> PlannedLine:
+    return PlannedLine(
+        section=Section.SKILLS,
+        source=", ".join(skill.name for skill in skills),
+        fact_ids=tuple(dict.fromkeys(skill.fact_id for skill in skills)),
+    )
+
+
 def _skills(
     practice: Sequence[Fact],
     requirements: Sequence[PostingRequirement],
     coverage: Iterable[RequirementCoverage],
-) -> PlannedLine | None:
-    """List the technologies used at work or in projects, the ones that the posting names first.
+) -> list[_Skill]:
+    """The technologies used at work or in projects, the ones that the posting names first.
 
-    Then the ones of the facts that support a requirement. A posting often asks for "automated
-    tests" without naming a tool, and the tools are in the facts behind that requirement.
+    The rest are ordered by how many facts use them plus the points of the best requirement that
+    one of those facts supports. A posting often asks for "automated tests" without naming a tool,
+    and the tools are in the facts behind that requirement.
 
     A technology of a course goes with the course, where nobody can take it for experience. Names
     need no translation, so facts without an approved variant count too.
@@ -342,19 +373,14 @@ def _skills(
                     spelled.setdefault(name, known)
     others = sorted(
         technologies.keys() - spelled.keys(),
-        # If they are too many, the relevant ones stay, and then the ones used at work.
+        # In a tie, the ones used at work go first.
         key=lambda name: (
-            -relevance[name],
+            -relevance[name] - uses[name],
             evidence[name].kind is FactKind.PROJECT,
-            -uses[name],
             name,
         ),
     )
-    names = [*spelled, *others[: max(0, MAX_SKILLS - len(spelled))]]
-    if not names:
-        return None
-    return PlannedLine(
-        section=Section.SKILLS,
-        source=", ".join(spelled.get(name, name) for name in names),
-        fact_ids=tuple(dict.fromkeys(evidence[name].id for name in names)),
-    )
+    return [
+        _Skill(spelled.get(name, name), evidence[name].id, requested=name in spelled)
+        for name in (*spelled, *others)
+    ]

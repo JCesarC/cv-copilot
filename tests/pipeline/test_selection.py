@@ -10,6 +10,7 @@ from copilot.domain import (
     Angle,
     CoverageStatus,
     DatePrecision,
+    DraftLine,
     Fact,
     FactKind,
     FactSource,
@@ -30,6 +31,7 @@ from copilot.pipeline.selection import (
     MAX_PROJECTS,
     MAX_PROJECTS_WITH_ROOM,
     MAX_SKILLS,
+    MAX_SKILLS_WITH_ROOM,
     MIN_LINES_PER_JOB,
     PageCounter,
     Selection,
@@ -394,21 +396,64 @@ def test_more_projects_appear_only_if_the_page_has_room() -> None:
     assert len(roomy.left_out) == 2
 
 
-def many_tools(prefix: str) -> tuple[Technology, ...]:
-    return tuple(Technology(name=f"{prefix}{number:02}") for number in range(MAX_SKILLS + 5))
+def many_tools(prefix: str, count: int = MAX_SKILLS + 5) -> tuple[Technology, ...]:
+    return tuple(Technology(name=f"{prefix}{number:02}") for number in range(count))
 
 
-def test_skills_have_a_maximum() -> None:
-    source, _ = skills(select([make_fact("fact", technologies=many_tools("Tool"))]))
+@pytest.mark.parametrize("room", [0, 3, 100])
+def test_skills_grow_only_if_the_page_has_room(room: int) -> None:
+    def count_pages(lines: Sequence[DraftLine]) -> int:
+        names = next(line.text for line in lines if line.section == Section.SKILLS).split(", ")
+        return 1 if len(names) <= MAX_SKILLS + room else 2
 
-    assert len(source.split(", ")) == MAX_SKILLS
+    fact = make_fact("fact", technologies=many_tools("Tool", MAX_SKILLS_WITH_ROOM + 5))
+
+    source, _ = skills(select([fact], count_pages=count_pages))
+
+    assert len(source.split(", ")) == min(MAX_SKILLS + room, MAX_SKILLS_WITH_ROOM)
+
+
+def test_relevant_work_takes_the_room_before_more_skills_and_other_projects() -> None:
+    tools = many_tools("Tool", MAX_SKILLS + 1)
+    facts = [make_fact(f"fact {n}", technologies=tools) for n in range(MAX_LINES_PER_JOB + 1)]
+    projects = [
+        make_fact(f"project {n}", FactKind.PROJECT, title=f"P{n}") for n in range(MAX_PROJECTS + 1)
+    ]
+
+    def used(lines: Sequence[DraftLine]) -> tuple[int, int, int]:
+        sections = [line.section for line in lines]
+        names = next(line.text for line in lines if line.section == Section.SKILLS).split(", ")
+        return sections.count(Section.EXPERIENCE), len(names), sections.count(Section.PROJECTS)
+
+    base = MAX_LINES_PER_JOB + MAX_SKILLS + MAX_PROJECTS
+
+    def with_room(room: int) -> tuple[int, int, int]:
+        selection = select_lines(
+            facts=[*facts, *projects],
+            variants=[phrase(fact) for fact in (*facts, *projects)],
+            **supported_by_all(facts),
+            language=Language.EN,
+            role=Role.BACKEND,
+            count_pages=lambda lines: 1 if sum(used(lines)) <= base + room else 2,
+        )
+        return used([line.with_text(line.source) for line in selection.lines])
+
+    assert with_room(1) == (MAX_LINES_PER_JOB + 1, MAX_SKILLS, MAX_PROJECTS)
+    assert with_room(2) == (MAX_LINES_PER_JOB + 1, MAX_SKILLS + 1, MAX_PROJECTS)
+    assert with_room(3) == (MAX_LINES_PER_JOB + 1, MAX_SKILLS + 1, MAX_PROJECTS + 1)
 
 
 def test_what_the_posting_names_is_never_cut_from_the_skills() -> None:
     tools = many_tools("Tool")
     fact = make_fact("fact", technologies=(*tools, PYTHON))
 
-    source, _ = skills(select([fact], asked=[(MUST, tool.name) for tool in tools]))
+    source, _ = skills(
+        select(
+            [fact],
+            asked=[(MUST, tool.name) for tool in tools],
+            count_pages=lambda lines: sum(len(line.text) for line in lines),
+        )
+    )
 
     assert source.split(", ") == [tool.name for tool in tools]
 
@@ -417,10 +462,12 @@ def test_the_tools_behind_a_requirement_go_before_the_rest() -> None:
     # The posting asks for "automated tests" and names no tool.
     tests = make_fact("tests", technologies=(Technology(name="Zeta Test"),))
     others = [make_fact(f"other {n}", technologies=many_tools("Tool")) for n in range(2)]
+    everywhere = [make_fact(f"more {n}", technologies=(PYTHON,)) for n in range(6)]
 
-    source, _ = skills(select([*others, tests], (MUST, COVERED, tests)))
+    source, _ = skills(select([*others, *everywhere, tests], (MUST, COVERED, tests)))
 
-    assert source.split(", ")[0] == "Zeta Test"
+    # The most used one is still ahead: a tool that appears in many facts is a real strength.
+    assert source.split(", ")[:3] == ["Python", "Zeta Test", "Tool00"]
 
 
 def test_the_order_of_the_facts_does_not_change_the_result() -> None:

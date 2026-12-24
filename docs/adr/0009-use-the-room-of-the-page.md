@@ -21,7 +21,8 @@ What the choice has to satisfy: the same coverage still gives the same CV, every
 - **The limits depend on the room.** A job keeps 5 relevant lines and there are 3 projects, as before. Then a job can grow to 8 relevant lines and the projects to 5, one line at a time and the most relevant first, while the CV has the same number of pages. Code lays out the real CV to know it, which takes a few milliseconds.
 - **The only evidence of a requirement always appears.** The report says that the requirement is supported, so the CV has to show it, even over the limits.
 - **The result lists what was left out,** so the maintainer does not have to discover it by comparing.
-- **Skills are ordered by the requirements that their facts support,** after the ones that the posting names, and there is room for 25 instead of 15. What the posting names is never cut. A relevant technology of a project now goes before an irrelevant one of a job.
+- **Skills add up use and relevance.** After the ones that the posting names, each technology gets a point for every fact that uses it, plus the points of the best requirement that one of those facts supports. The line holds 25 names instead of 15, and up to 40 if the page has room. What the posting names is never cut. A relevant technology of a project can now go before an irrelevant one of a job.
+- **The room goes first to work and projects that support a requirement,** then to more skills, and then to projects that do not.
 - **The phrasing is the one that names more of the technologies of the posting,** and then the one for the role. The template only decides how the CV looks.
 - **A draft cannot lose a number or a technology (rule 8).** Code checks it, and the line is drafted again with the reason. As always, the last try is the approved text. The prompt also asks to keep the result of the work, and to cut only above 35 words instead of 25, because a line of 35 words takes the same two lines of the page.
 
@@ -35,6 +36,8 @@ What the choice has to satisfy: the same coverage still gives the same CV, every
 | Lay out the CV after drafting, and remove what does not fit | More exact, but it pays for drafting and judging lines that nobody will see |
 | Fill the room with work that the posting does not ask for | White space is better than noise |
 | Ask for the details only in the prompt | It already asked to keep the numbers, and the model cut one |
+| Order the skills only by relevance | A tool of one relevant fact goes before a framework used in several |
+| Put frameworks and databases before other skills | The technologies have no category. It is worth doing together with skills in groups |
 | Keep only the technologies that the posting asks for | The line would lose what makes it credible, to save a word or two |
 
 ## Consequences
@@ -43,8 +46,9 @@ What the choice has to satisfy: the same coverage still gives the same CV, every
 - The room is measured with the approved texts. If drafts are shorter, or a line is dropped, some room can be left.
 - A second page that is almost empty counts as room, so a CV that needs one can grow inside it.
 - Rule 8 leaves less to shorten: a long text full of numbers stays long. The place to fix that is the variant.
+- When the page is full, the skills after the 25th are left out, even a common one that the posting does not ask for.
 - What a line says without a number or a technology ("evals in CI") is only protected by the prompt.
-- 5, 8, 3, 5, 25 and 35 come from a few real CVs, not from a measurement.
+- The limits (5 and 8, 3 and 5, 25 and 40, 35 words) come from a few real CVs, not from a measurement.
 
 ## When to revisit
 
