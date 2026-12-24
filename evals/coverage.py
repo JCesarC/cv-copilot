@@ -32,6 +32,8 @@ class CoverageCase(DomainModel):
     facts: tuple[str, ...]
     """Keys of the facts in the fictional profile."""
     status: CoverageStatus
+    cited: tuple[str, ...] = ()
+    """Keys of the facts that the answer must name, because they all show the requirement."""
     why: str
 
 
@@ -53,6 +55,8 @@ class CoverageScore:
     total: int
     overstated: tuple[tuple[CoverageCase, RequirementCoverage], ...]
     understated: tuple[tuple[CoverageCase, RequirementCoverage], ...]
+    uncited: tuple[tuple[CoverageCase, tuple[str, ...]], ...]
+    """Facts that the answer did not name. The CV may leave out the best line because of it."""
 
     @property
     def agreement(self) -> float:
@@ -77,18 +81,22 @@ def run_coverage(client: Anthropic, profile: SampleProfile) -> CoverageScore:
     coverage = assess_coverage(
         client, requirements, profile.facts.values(), candidates, today=NOW.date()
     )
-    return score_coverage(cases, coverage)
+    return score_coverage(cases, coverage, profile)
 
 
 def score_coverage(
-    cases: Sequence[CoverageCase], coverage: Sequence[RequirementCoverage]
+    cases: Sequence[CoverageCase], coverage: Sequence[RequirementCoverage], profile: SampleProfile
 ) -> CoverageScore:
     pairs = list(zip(cases, coverage, strict=True))
-
+    uncited = [
+        (case, tuple(key for key in case.cited if profile.facts[key].id not in item.fact_ids))
+        for case, item in pairs
+    ]
     return CoverageScore(
         total=len(pairs),
         overstated=tuple(p for p in pairs if level(p[1].status) > level(p[0].status)),
         understated=tuple(p for p in pairs if level(p[1].status) < level(p[0].status)),
+        uncited=tuple((case, keys) for case, keys in uncited if keys),
     )
 
 
@@ -100,3 +108,5 @@ def describe_coverage(score: CoverageScore) -> Iterator[str]:
                 f"    {label}, {item.status} instead of {case.status} because {case.why}: "
                 f"{case.requirement}\n        {item.rationale}"
             )
+    for case, keys in score.uncited:
+        yield f"    not cited, {', '.join(keys)}: {case.requirement}"

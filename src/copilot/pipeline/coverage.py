@@ -52,8 +52,11 @@ has. For years of experience, add up the dates of the jobs whose facts show that
 count overlapping periods once, and take "Present" as the date in "today".
 
 facts
-- The references of the facts that support the status, chosen among the ones listed for that \
-requirement. The strongest first.
+- The references of every fact that shows the requirement or a part of it, chosen among the ones \
+listed for that requirement. The strongest first. Do not stop at the best one: another step uses \
+this list to choose what the CV shows. If a job and a project show the same thing, name both, and \
+name every fact that the rationale relies on.
+- A fact that is only related does not belong here.
 - An empty list for a gap, and at least one for any other status.
 
 rationale: one short sentence in English that says what the facts show and what is missing.
