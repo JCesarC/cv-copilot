@@ -113,9 +113,10 @@ class Selection:
 
 @dataclass(frozen=True)
 class _Proof:
-    """That a fact supports a requirement."""
+    """That a fact supports something that the CV has to show."""
 
-    requirement_id: UUID
+    claim_id: UUID
+    """A requirement, or a fact that the summary cites."""
     points: int
     names_technologies: bool
     """Whether the requirement names any."""
@@ -124,7 +125,7 @@ class _Proof:
 
 
 type _Shown = tuple[UUID, str | None]
-"""A requirement, or one of the technologies that it names."""
+"""A requirement or a fact of the summary, or one of the technologies that a requirement names."""
 
 
 def select_lines(
@@ -140,7 +141,7 @@ def select_lines(
     verified = [fact for fact in facts if fact.verified_at is not None]
     angles = _ANGLES[role]
     chosen = _phrasings(verified, variants, requirements, language, angles)
-    support = _support(verified, chosen, requirements, coverage)
+    support = _support(verified, chosen, requirements, coverage, summary)
     points = {fact.id: _value(fact, support, Counter()) for fact in verified}
 
     def rank(fact: Fact) -> tuple[object, ...]:
@@ -298,8 +299,14 @@ def _support(
     chosen: Mapping[UUID, FactVariant],
     requirements: Iterable[PostingRequirement],
     coverage: Iterable[RequirementCoverage],
+    summary: Summary | None,
 ) -> Mapping[UUID, Sequence[_Proof]]:
-    """What each fact proves, and which of the requested technologies its line names."""
+    """What each fact proves, and which of the requested technologies its line names.
+
+    The CV has to prove what its summary says too, so each fact that the summary cites counts as one
+    more requirement. The summary is written for a role and not for this posting, so it does not
+    weigh more than a nice-to-have.
+    """
     known = {fact.id: fact for fact in facts}
     asked = {requirement.id: requirement for requirement in requirements}
     support: defaultdict[UUID, list[_Proof]] = defaultdict(list)
@@ -312,12 +319,21 @@ def _support(
             text = chosen[fact_id].text if fact_id in chosen else ""
             support[fact_id].append(
                 _Proof(
-                    requirement_id=item.requirement_id,
+                    claim_id=item.requirement_id,
                     points=_POINTS[requirement.kind, item.status],
                     names_technologies=bool(requested),
                     technologies=_named(known[fact_id], text, requested),
                 )
             )
+    for fact_id in summary.fact_ids if summary else ():
+        support[fact_id].append(
+            _Proof(
+                claim_id=fact_id,
+                points=_POINTS[RequirementKind.NICE, CoverageStatus.COVERED],
+                names_technologies=False,
+                technologies=frozenset(),
+            )
+        )
     return support
 
 
@@ -344,9 +360,9 @@ def _value(fact: Fact, support: Mapping[UUID, Sequence[_Proof]], shown: Counter[
 
     def worth(proof: _Proof) -> float:
         if proof.technologies:
-            times = min(shown[proof.requirement_id, name] for name in proof.technologies)
+            times = min(shown[proof.claim_id, name] for name in proof.technologies)
         else:
-            times = shown[proof.requirement_id, None] + proof.names_technologies
+            times = shown[proof.claim_id, None] + proof.names_technologies
         return proof.points / 2.0**times
 
     return sum(worth(proof) for proof in support.get(fact.id, ()))
@@ -354,7 +370,7 @@ def _value(fact: Fact, support: Mapping[UUID, Sequence[_Proof]], shown: Counter[
 
 def _show(fact: Fact, support: Mapping[UUID, Sequence[_Proof]], shown: Counter[_Shown]) -> None:
     for proof in support.get(fact.id, ()):
-        shown.update((proof.requirement_id, name) for name in (None, *proof.technologies))
+        shown.update((proof.claim_id, name) for name in (None, *proof.technologies))
 
 
 def _standouts(

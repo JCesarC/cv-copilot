@@ -20,6 +20,7 @@ from copilot.domain import (
     RequirementKind,
     Role,
     Section,
+    Summary,
     Technology,
 )
 from copilot.pipeline.selection import (
@@ -238,7 +239,8 @@ def test_a_project_does_not_replace_the_job_that_shows_a_must() -> None:
 def select_proofs(
     facts: Sequence[Fact],
     *proofs: tuple[RequirementKind, tuple[str, ...], Sequence[Fact]],
-    lines: Mapping[str, str],
+    lines: Mapping[str, str] | None = None,
+    summary: Summary | None = None,
 ) -> Selection:
     """Each proof is a requirement with the technologies that it names and its facts.
 
@@ -250,7 +252,9 @@ def select_proofs(
     ]
     return select_lines(
         facts=facts,
-        variants=[phrase(fact, text=lines.get(fact.summary, fact.summary)) for fact in facts],
+        variants=[
+            phrase(fact, text=(lines or {}).get(fact.summary, fact.summary)) for fact in facts
+        ],
         requirements=requirements,
         coverage=[
             RequirementCoverage(
@@ -263,6 +267,7 @@ def select_proofs(
         ],
         language=Language.EN,
         role=Role.BACKEND,
+        summary=summary,
     )
 
 
@@ -278,7 +283,6 @@ def test_a_line_that_does_not_name_the_technology_is_weaker_proof() -> None:
         (NICE, (), [silent]),
         (NICE, (), [visible]),
         (NICE, (), [visible]),
-        lines={},
     )
 
     # By points alone they are a tie. The line of "silent" says nothing about AWS.
@@ -312,6 +316,37 @@ def test_each_technology_of_a_requirement_is_shown_apart() -> None:
     )
 
     assert "Packed the app with Docker" in texts(selection, Section.PROJECTS)
+
+
+def test_what_the_summary_says_gets_a_line_unless_a_must_needs_it() -> None:
+    musts = [make_fact(f"must {number}") for number in range(MAX_LINES_PER_JOB - 1)]
+    told, better = make_fact("told"), make_fact("better")
+    facts = [*musts, told, better]
+    proofs = [
+        *((MUST, (), [fact]) for fact in musts),
+        (NICE, (), [told]),
+        (NICE, (), [better]),
+        (NICE, ("AWS",), [better]),
+    ]
+    summary = Summary(
+        id=uuid4(),
+        role=Role.BACKEND,
+        language=Language.EN,
+        text="Engineer.",
+        fact_ids=(told.id,),
+        approved_at=NOW,
+    )
+
+    assert "better" in texts(select_proofs(facts, *proofs))
+    with_summary = texts(select_proofs(facts, *proofs, summary=summary))
+    assert "told" in with_summary
+    assert "better" not in with_summary
+
+    # One more must takes the last place: the summary was not written for this posting.
+    needed = make_fact("needed")
+    full = texts(select_proofs([*facts, needed], *proofs, (MUST, (), [needed]), summary=summary))
+    assert "needed" in full
+    assert "told" not in full
 
 
 def test_a_job_without_relevant_facts_still_appears() -> None:
