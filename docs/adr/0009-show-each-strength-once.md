@@ -22,6 +22,7 @@ What the choice has to satisfy: the same coverage still gives the same CV, every
 ## Decision
 
 - **A job shows at most 5 lines, chosen one at a time.** Each time that a requirement was already shown, by any job, one more proof of it is worth half. A strong line can still repeat a requirement, but not five times while another one is missing. The points are the ones of ADR 0005.
+- **What counts is what the line says.** In a requirement that names technologies, each one is shown apart: five lines about React do not show the MySQL that the same requirement asks for, so the first line that names it is worth all the points. A line that names none of them is worth half, because whoever reads the CV cannot see the proof. A requirement never gives a line more than its points, however many technologies it lists.
 - **Two projects instead of three,** chosen in the same way after the jobs, so that they show what the jobs do not.
 - **The only evidence of a must-have requirement always appears,** even over the limits. The report says that the requirement is supported, so the CV has to show it. A nice-to-have does not justify a longer CV.
 - **A project does not stand in for a job.** If a job shows a must-have too, the CV has a line of that job, even over the limits.
@@ -39,6 +40,8 @@ What the choice has to satisfy: the same coverage still gives the same CV, every
 | --- | --- |
 | More lines if the page has room | It was tried. It adds the repeated lines too, and a reader skims a long list |
 | Show a requirement once and give no value to a second proof | A line that proves three important requirements would lose to one that proves a minor one |
+| Give the points once for each technology | A line that lists six tools would win over any achievement, and a second one like it too |
+| Give no points to a line that does not name the technology | "Reduced the latency of the API" is still proof for a requirement about backend services in Python |
 | Let a model choose the lines that stand out | Two runs could give two CVs, and "the model preferred it" explains nothing |
 | Offer more than 8 facts for every requirement | It adds noise to the ones that name no technology, and a fixed number fails again when the profile grows |
 | Give points to every fact that has the technology, without asking the model | Having used a tool does not show "3 years in production", so it would skip the judgment that coverage exists for |
