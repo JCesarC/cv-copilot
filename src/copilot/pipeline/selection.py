@@ -118,6 +118,7 @@ class _Proof:
     claim_id: UUID
     """A requirement, or a fact that the summary cites."""
     points: int
+    must: bool
     names_technologies: bool
     """Whether the requirement names any."""
     technologies: frozenset[str]
@@ -321,6 +322,7 @@ def _support(
                 _Proof(
                     claim_id=item.requirement_id,
                     points=_POINTS[requirement.kind, item.status],
+                    must=requirement.kind is RequirementKind.MUST,
                     names_technologies=bool(requested),
                     technologies=_named(known[fact_id], text, requested),
                 )
@@ -330,6 +332,7 @@ def _support(
             _Proof(
                 claim_id=fact_id,
                 points=_POINTS[RequirementKind.NICE, CoverageStatus.COVERED],
+                must=False,
                 names_technologies=False,
                 technologies=frozenset(),
             )
@@ -395,11 +398,27 @@ def _best_projects(
     support: Mapping[UUID, Sequence[_Proof]],
     shown: Counter[_Shown],
 ) -> list[Fact]:
-    """The projects that add the most to what the jobs already show."""
+    """The projects that add the most to what the jobs already show.
+
+    First, the ones that name a technology of a must-have that no line names yet. Points cannot
+    guarantee it, because several proofs of what the jobs show can add up to more.
+    """
+
+    def added(project: Sequence[Fact]) -> tuple[int, float]:
+        seen = {name for _, name in shown}
+        new = {
+            name
+            for fact in project[:MAX_LINES_PER_PROJECT]
+            for proof in support.get(fact.id, ())
+            if proof.must
+            for name in proof.technologies - seen
+        }
+        return len(new), max(_value(fact, support, shown) for fact in project)
+
     left = list(projects)
     lines: list[Fact] = []
     for _ in range(min(MAX_PROJECTS, len(projects))):
-        best = max(left, key=lambda project: max(_value(f, support, shown) for f in project))
+        best = max(left, key=added)
         left.remove(best)
         for fact in best[:MAX_LINES_PER_PROJECT]:
             lines.append(fact)

@@ -318,6 +318,26 @@ def test_each_technology_of_a_requirement_is_shown_apart() -> None:
     assert "Packed the app with Docker" in texts(selection, Section.PROJECTS)
 
 
+def test_a_project_with_a_must_technology_that_no_line_names_goes_first() -> None:
+    job = make_fact("Python job", technologies=(PYTHON,))
+    docker = make_fact("Docker project", FactKind.PROJECT, title="Docker", technologies=(DOCKER,))
+    repeated = [
+        make_fact(f"Python {n}", FactKind.PROJECT, title=f"P{n}", technologies=(PYTHON,))
+        for n in range(MAX_PROJECTS)
+    ]
+
+    selection = select_proofs(
+        [job, docker, *repeated],
+        (MUST, ("Python", "Docker"), [job, docker, *repeated]),
+        *((NICE, (), repeated) for _ in range(3)),
+    )
+
+    # The others are worth more points, for things that the job or the first of them shows.
+    found = texts(selection, Section.PROJECTS)
+    assert len(found) == MAX_PROJECTS
+    assert "Docker project" in found
+
+
 def test_what_the_summary_says_gets_a_line_unless_a_must_needs_it() -> None:
     musts = [make_fact(f"must {number}") for number in range(MAX_LINES_PER_JOB - 1)]
     told, better = make_fact("told"), make_fact("better")
