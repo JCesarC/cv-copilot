@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Draft 0.13 |
+| Status | Draft 0.14 |
 | Maintainer | JCesarC |
 | Last updated | 2026-12-24 |
 | Repository | `cv-copilot` |
@@ -185,7 +185,8 @@ How the deterministic rules read a line. When in doubt they reject it: a rejecte
 - **Whole CVs (M0):** the same command generates a CV for every posting of the sample set, one more in Spanish, and one as if every character that is cut saved a page. The fictional CVs fit in one page, so that last one is where the drafting model runs. It fails on any unsupported claim, and on any requirement whose coverage is above its label. The claims are looked for without trusting the pipeline: the deterministic rules run again on the final lines, the judge reads each rewritten line again by itself, and the names that the posting asks for and no fact shows must not be in the CV. It reports the coverage accuracy and the expected facts that a CV does not use.
 - **Golden cases (M1):** real tailoring sessions converted into anonymized cases (posting, expected facts, approved lines). The public repository uses only the fictional profile.
 - **Metrics:** unsupported claims (must be 0), requirement extraction F1, coverage accuracy, fact selection precision@k against the golden cases, judge agreement with human labels, and ATS readability checks (text extractable from the PDF, single column, standard headings).
-- **CI:** evals run on changes to prompts, the pipeline or the validators, and fail on any unsupported claim from M0. From M2 they also fail on a metric drop beyond its threshold. A merge to `main` requires both checks, `checks` and `evals`. The second one runs on every pull request and passes without calling the model when nothing it measures has changed.
+- **When they run:** by hand, because they call the real model ([ADR 0012](adr/0012-run-the-evals-by-hand.md)). The maintainer starts the Evals workflow on a branch when a change can alter a decision of the pipeline: prompts, models, selection, retrieval, validators or the judge. They fail on any unsupported claim from M0. From M2 they also fail on a metric drop beyond its threshold.
+- **CI:** a merge to `main` requires both checks, `checks` and `evals`. The second one never calls the model: it warns when a pull request changes something that the evals measure.
 
 ## 10. Privacy
 
@@ -246,7 +247,7 @@ cv-copilot/
 | Milestone | Scope | Acceptance criteria |
 | --- | --- | --- |
 | M0 — Facts and CLI | Schema and migrations, fictional profile, import of the maintainer's real CVs into the local fact base, CLI that turns a pasted posting into a validated PDF, basic application log, sample-set evals in CI | A real posting produces a validated PDF; zero unsupported claims on the sample set |
-| M1 — MCP, evals and demo | MCP server tools, including the application log and adding courses and certifications; postings by URL; golden cases; Terraform demo environment | An application is generated and recorded from an MCP client; evals pass in CI; the demo environment works with the fictional profile |
+| M1 — MCP, evals and demo | MCP server tools, including the application log and adding courses and certifications; postings by URL; golden cases; Terraform demo environment | An application is generated and recorded from an MCP client; evals pass when run by hand; the demo environment works with the fictional profile |
 | M2 — Quality gates and observability | CI blocks eval regressions; OpenTelemetry traces with cost per posting | A deliberate prompt regression fails CI; traces show tokens, cost and latency per posting |
 | M3 — Web and gap radar (optional) | Next.js diff and approval UI, applications dashboard, gap radar across postings | The radar lists the most frequent missing technologies across the last N postings |
 
