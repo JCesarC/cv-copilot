@@ -80,7 +80,7 @@ Rules the schema has to support:
 - **One vocabulary of technologies.** Every name and alias belongs to a single technology, so rule 3 in section 7 has one answer for each term.
 - **Language.** `facts.language` is the language the fact was recorded in and selects its text search configuration. `fact_variants.title` holds the localized title when it differs from the recorded one. Each language has at most one active base CV.
 - **Coverage.** Each requirement has exactly one `coverage` row. Its supporting facts, if any, are in `coverage_facts`.
-- **Approval and applications.** Approving a CV stores the base CV it was compared with. An application takes its posting from the CV, and turns the CV from approved to sent, so each version is sent once.
+- **Approval and applications.** Approving a CV stores the base CV it was compared with. An application takes its posting from the CV, and turns the CV from approved to sent, so each version is sent once. Its status and notes can change later, in any order, and only the current values are stored.
 - **Dropped lines** are stored with status `dropped`, no position, and the rule and reason in `rejection`. They are never rendered.
 
 Retrieval is hybrid: PostgreSQL full-text search and pgvector cosine similarity, merged with reciprocal rank fusion (RRF); see [ADR 0003](adr/0003-hybrid-search-with-rrf.md). Embeddings are computed locally; see [ADR 0001](adr/0001-local-embeddings.md).
@@ -170,6 +170,9 @@ How the deterministic rules read a line. When in doubt they reject it: a rejecte
   - `--lang` defaults to `en`. `--role` chooses the summary and the phrasing of the facts, and by default the title of the posting does.
   - `approve` checks the draft again, shows its diff against the base CV and the lines that a model rewrote, and asks. If a fact, a text or a contact detail has changed since the CV was generated, it refuses and asks for a new one. It also makes sure that the PDF in the folder is the one of the approved lines.
   - `log-application` is a basic record: posting, approved CV version, date, channel, status and notes. It only takes an approved CV that was not sent before. The date is today unless `--date` says otherwise, and never in the future.
+- **CLI (M1):** `copilot list-applications`, `copilot update-application <application_id> --status <status> --notes <text>`.
+  - `list-applications` shows every application, the newest first, with its status, notes and ID. `--status` shows only one status, and can be repeated.
+  - `update-application` changes the status, the notes or both, and shows the old values. New notes replace the stored ones. It never changes the CV, the posting, the date or the channel, because they say what was sent.
 - **MCP server (M1):** tools `search_facts`, `analyze_posting`, `coverage_report`, `generate_cv`, `validate_cv`, `record_application`, `add_credential` and `gap_radar`. The server does not trust the model: every tool validates its inputs and outputs server-side.
   - `add_credential` records a course or certification from any MCP client. It stays unverified until the maintainer runs `copilot verify-fact <fact_id>` (also M1): a model can propose a fact, but only the maintainer can make it usable.
 - **REST API and web UI (M3, optional):** FastAPI endpoints for a Next.js interface with the diff, approvals and an applications dashboard.
