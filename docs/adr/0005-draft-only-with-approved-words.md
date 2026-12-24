@@ -3,6 +3,7 @@
 - **Status:** Accepted when the pull request that adds it is merged
 - **Date:** 2026-12-23
 - **Decider:** JCesarC
+- **Extended by:** [ADR 0006](0006-projects-are-not-work-experience.md), which adapts project lines too and adds their technologies to the skills line
 
 ## Context
 
