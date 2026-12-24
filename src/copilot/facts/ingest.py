@@ -18,6 +18,7 @@ from copilot.domain import (
     FactInput,
     FactSource,
     FactVariantInput,
+    SummaryInput,
     Technology,
 )
 from copilot.facts.profile_file import (
@@ -26,6 +27,8 @@ from copilot.facts.profile_file import (
     ProfileEntry,
     ProfileFile,
     ProfileFileError,
+    SummaryEntry,
+    fact_id,
 )
 from copilot.facts.technologies import TechnologyCatalog
 
@@ -89,22 +92,40 @@ class FactPlan:
         )
 
     @property
+    def ends_approvals(self) -> bool:
+        """Whether the fact says something else than when the texts about it were approved.
+
+        Evidence is the exception: it supports the fact and says nothing new.
+        """
+        return bool(self.changes.keys() - {"evidence"})
+
+    @property
     def withdrawn_approvals(self) -> list[models.FactVariant]:
         """Approved variants that the maintainer has to look at again.
 
-        An approval is about one text for one fact, so it ends when either changes. Evidence is the
-        exception: it supports the fact and says nothing new. It also ends when the variant is no
-        longer in the file. The row stays, because CV lines may cite it.
+        An approval is about one text for one fact, so it ends when either changes. It also ends
+        when the variant is no longer in the file. The row stays, because CV lines may cite it.
         """
         if self.row is None:
             return []
         kept = {plan.id for plan in self.variants if not plan.changes}
-        fact_changed = bool(self.changes.keys() - {"evidence"})
         return [
             variant
             for variant in self.row.variants
-            if variant.approved_at is not None and (fact_changed or variant.id not in kept)
+            if variant.approved_at is not None and (self.ends_approvals or variant.id not in kept)
         ]
+
+
+@dataclass(frozen=True)
+class SummaryPlan:
+    entry: SummaryEntry
+    summary: SummaryInput
+    row: models.Summary | None
+    changes: Changes
+
+    @property
+    def is_pending(self) -> bool:
+        return self.row is None or bool(self.changes)
 
 
 @dataclass(frozen=True)
@@ -113,6 +134,13 @@ class ImportPlan:
     base_cvs: tuple[BaseCVPlan, ...]
     facts: tuple[FactPlan, ...]
     technologies: TechnologyCatalog
+    summaries: tuple[SummaryPlan, ...]
+    withdrawn_summaries: tuple[models.Summary, ...]
+    """Approved summaries that the maintainer has to look at again.
+
+    They can be missing from the file: editing a fact is enough to end the approval of the ones that
+    rest on it.
+    """
 
     @property
     def is_empty(self) -> bool:
@@ -120,6 +148,7 @@ class ImportPlan:
             (self.profile is not None and self.profile.is_pending)
             or any(cv.is_pending for cv in self.base_cvs)
             or any(fact.is_pending for fact in self.facts)
+            or any(summary.is_pending for summary in self.summaries)
             or self.technologies.changes()
         )
 
@@ -144,11 +173,23 @@ def plan_import(
     }
     facts = tuple(_plan_fact(entry, stored_facts.get(entry.id), catalog) for entry in file.facts)
     _reject_duplicates(facts, stored_facts)
+    _reject_unknown_facts(file, stored_facts)
+    stored_summaries = {
+        row.id: row
+        for row in session.scalars(
+            select(models.Summary).options(selectinload(models.Summary.facts))
+        )
+    }
+    summaries = tuple(
+        _plan_summary(entry, stored_summaries.get(entry.id)) for entry in file.summaries
+    )
     return ImportPlan(
         profile=_plan_profile(session, file.profile),
         base_cvs=tuple(_plan_base_cv(session, document) for document in base_cvs),
         facts=facts,
         technologies=catalog,
+        summaries=summaries,
+        withdrawn_summaries=_withdrawn_summaries(stored_summaries.values(), summaries, facts),
     )
 
 
@@ -189,6 +230,24 @@ def _plan_fact(entry: FactEntry, row: models.Fact | None, catalog: TechnologyCat
     return FactPlan(entry, fact, row, changes, tuple(variants))
 
 
+def _plan_summary(entry: SummaryEntry, row: models.Summary | None) -> SummaryPlan:
+    summary = entry.to_summary()
+    return SummaryPlan(entry, summary, row, _changes(row, summary))
+
+
+def _withdrawn_summaries(
+    stored: Iterable[models.Summary], plans: Iterable[SummaryPlan], facts: Iterable[FactPlan]
+) -> tuple[models.Summary, ...]:
+    edited = {plan.entry.id for plan in plans if plan.changes}
+    edited_facts = {plan.entry.id for plan in facts if plan.ends_approvals}
+    return tuple(
+        row
+        for row in stored
+        if row.approved_at is not None
+        and (row.id in edited or not edited_facts.isdisjoint(row.fact_ids))
+    )
+
+
 def _changes(row: models.Base | None, new: DomainModel) -> Changes:
     if row is None:
         return {}
@@ -219,6 +278,18 @@ def _reject_duplicates(facts: Iterable[FactPlan], stored: Mapping[UUID, models.F
         seen[content(plan.fact)] = f"fact {plan.entry.key}"
 
 
+def _reject_unknown_facts(file: ProfileFile, stored: Iterable[UUID]) -> None:
+    known = {*stored, *(entry.id for entry in file.facts)}
+    problems = [
+        f"summary {entry.role}/{entry.language}: there is no fact with the key {key}"
+        for entry in file.summaries
+        for key in entry.facts
+        if fact_id(key) not in known
+    ]
+    if problems:
+        raise ProfileFileError("\n".join(problems))
+
+
 def apply_import(session: Session, plan: ImportPlan, *, now: datetime) -> None:
     """Write a plan that the maintainer has confirmed. The caller commits."""
     if plan.profile is not None and plan.profile.is_pending:
@@ -232,6 +303,12 @@ def apply_import(session: Session, plan: ImportPlan, *, now: datetime) -> None:
     technologies = _write_technologies(session, plan.technologies)
     for fact_plan in plan.facts:
         _write_fact(session, fact_plan, technologies, now)
+    session.flush()
+    for row in plan.withdrawn_summaries:
+        row.approved_at = None
+    for summary_plan in plan.summaries:
+        if summary_plan.is_pending:
+            _write_summary(session, summary_plan)
     session.flush()
 
 
@@ -305,6 +382,13 @@ def _write_fact(
                 fact.variants.append(variant)
 
 
+def _write_summary(session: Session, plan: SummaryPlan) -> None:
+    row = plan.row or models.Summary(id=plan.entry.id)
+    _copy(plan.summary, row, exclude={"fact_ids"})
+    row.facts = [session.get_one(models.Fact, id_) for id_ in plan.summary.fact_ids]
+    session.add(row)
+
+
 def _copy(source: DomainModel, row: models.Base, *, exclude: Iterable[str] = ()) -> None:
     for name in type(source).model_fields.keys() - set(exclude):
         setattr(row, name, getattr(source, name))
@@ -322,3 +406,14 @@ def pending_variants(session: Session, plan: ImportPlan) -> Sequence[models.Fact
         )
     }
     return [rows[id] for id in ids if id in rows]
+
+
+def pending_summaries(session: Session, plan: ImportPlan) -> Sequence[models.Summary]:
+    """Every summary that waits for approval, also the ones that an edited fact sent back."""
+    ids = {summary.entry.id for summary in plan.summaries}
+    ids |= {row.id for row in plan.withdrawn_summaries}
+    return session.scalars(
+        select(models.Summary)
+        .where(models.Summary.id.in_(ids), models.Summary.approved_at.is_(None))
+        .order_by(models.Summary.language, models.Summary.role)
+    ).all()

@@ -9,7 +9,13 @@ from typer.testing import CliRunner
 from copilot.cli import app
 from copilot.db import models
 from copilot.domain import FactSource
-from copilot.facts.ingest import ImportPlan, apply_import, pending_variants, plan_import
+from copilot.facts.ingest import (
+    ImportPlan,
+    apply_import,
+    pending_summaries,
+    pending_variants,
+    plan_import,
+)
 from copilot.facts.profile_file import ProfileFileError, load_profile_file, read_base_cv
 from copilot.facts.review import describe_import
 
@@ -38,6 +44,15 @@ text = "Contributed to the orders API."
 language = "es"
 angle = "any"
 text = "Contribuí a la API de pedidos."
+"""
+
+
+SUMMARY = """
+[[summaries]]
+role = "backend"
+language = "en"
+text = "Backend engineer who contributed to an orders API."
+facts = ["orders-latency"]
 """
 
 
@@ -77,6 +92,7 @@ def test_importing_the_sample_twice_changes_nothing(session: Session) -> None:
     assert set(session.scalars(select(models.Fact.verified_at))) == {FIRST}
     assert set(session.scalars(select(models.Fact.source))) == {FactSource.IMPORT}
     assert len(pending_variants(session, again)) == sum(len(f.variants) for f in file.facts)
+    assert len(pending_summaries(session, again)) == len(file.summaries) > 0
 
 
 def test_edited_fact_is_updated_and_its_variants_need_approval_again(
@@ -134,6 +150,74 @@ def test_variant_removed_from_the_file_is_kept_without_approval(
     approvals = {variant.language: variant.approved_at for variant in updated.variants}
     assert approvals == {"en": FIRST, "es": None}
     assert plan(session, tmp_path, without_spanish).is_empty
+
+
+def ingest_summary(session: Session, tmp_path: Path) -> models.Summary:
+    ingest(session, tmp_path, FACT + SUMMARY)
+    summary = session.scalars(select(models.Summary)).one()
+    summary.approved_at = FIRST
+    session.flush()
+    return summary
+
+
+def test_summary_is_stored_with_its_facts(session: Session, tmp_path: Path) -> None:
+    review = "\n".join(describe_import(plan(session, tmp_path, FACT + SUMMARY)))
+    summary = ingest_summary(session, tmp_path)
+
+    assert "NEW summary [backend/en]" in review
+    assert "facts: orders-latency" in review
+    assert summary.text == "Backend engineer who contributed to an orders API."
+    assert [fact.title for fact in summary.facts] == ["Backend Engineer"]
+    assert plan(session, tmp_path, FACT + SUMMARY).is_empty
+
+
+def test_edited_summary_loses_its_approval(session: Session, tmp_path: Path) -> None:
+    summary = ingest_summary(session, tmp_path)
+    # A small file can hold only the summary, because its fact is already stored.
+    edited = SUMMARY.replace("an orders API", "the orders API")
+
+    imported = plan(session, tmp_path, edited)
+    review = "\n".join(describe_import(imported))
+    apply_import(session, imported, now=LATER)
+
+    assert "before: Backend engineer who contributed to an orders API." in review
+    assert "summary [backend/en] loses its approval" in review
+    assert summary.text.endswith("the orders API.")
+    assert summary.approved_at is None
+
+
+def test_summary_on_other_facts_loses_its_approval(session: Session, tmp_path: Path) -> None:
+    summary = ingest_summary(session, tmp_path)
+    other = FACT.replace("orders-latency", "billing").replace("orders API", "billing API")
+    moved = SUMMARY.replace("orders-latency", "billing")
+
+    [_, fact] = ingest(session, tmp_path, FACT + other + moved, now=LATER)
+
+    assert summary.facts == [fact]
+    assert summary.approved_at is None
+
+
+def test_editing_a_fact_ends_the_approval_of_the_summaries_that_rest_on_it(
+    session: Session, tmp_path: Path
+) -> None:
+    summary = ingest_summary(session, tmp_path)
+    evidence = 'evidence = [{ kind = "document", reference = "Letter" }]\n\n[[facts.variants]]'
+    ingest(session, tmp_path, FACT.replace("[[facts.variants]]", evidence, 1), LATER)
+    assert summary.approved_at == FIRST
+
+    # The summary is not in this file, and it still has to be read again.
+    edited = plan(session, tmp_path, FACT.replace('"Contributed to', '"Maintained'))
+    review = "\n".join(describe_import(edited))
+    apply_import(session, edited, now=LATER)
+
+    assert "summary [backend/en] loses its approval" in review
+    assert summary.approved_at is None
+    assert pending_summaries(session, edited) == [summary]
+
+
+def test_summary_of_an_unknown_fact_is_rejected(session: Session, tmp_path: Path) -> None:
+    with pytest.raises(ProfileFileError, match="backend/en: there is no fact with the key orders"):
+        plan(session, tmp_path, SUMMARY)
 
 
 def test_a_small_file_adds_a_course_and_leaves_the_rest(session: Session, tmp_path: Path) -> None:
@@ -219,6 +303,7 @@ def test_command_saves_only_after_the_maintainer_confirms(cli_database: Engine) 
     confirmed = runner.invoke(app, args, input="y\n")
     assert confirmed.exit_code == 0
     assert "variants need your approval" in confirmed.output
+    assert "5 summaries need your approval (copilot approve-summary <id>)" in confirmed.output
     assert stored() == 13
 
     repeated = runner.invoke(app, args)

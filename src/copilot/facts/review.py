@@ -15,9 +15,10 @@ from copilot.domain import (
     Metric,
     MetricKind,
     ProfileLink,
+    SummaryInput,
     Technology,
 )
-from copilot.facts.ingest import Changes, FactPlan, ImportPlan
+from copilot.facts.ingest import Changes, FactPlan, ImportPlan, SummaryPlan
 from copilot.facts.profile_file import ProfileFile
 
 _DATE_FORMATS = {
@@ -50,6 +51,14 @@ def describe_import(plan: ImportPlan) -> Iterator[str]:
         if fact.is_pending:
             yield ""
             yield from _describe_fact(fact)
+    for summary in plan.summaries:
+        if summary.is_pending:
+            yield ""
+            yield from _describe_summary_plan(summary)
+    if plan.withdrawn_summaries:
+        yield ""
+    for row in plan.withdrawn_summaries:
+        yield f"summary [{_summary_slot(row)}] loses its approval"
 
     unchanged = sum(not fact.is_pending for fact in plan.facts)
     if unchanged:
@@ -77,6 +86,15 @@ def _describe_fact(plan: FactPlan) -> Iterator[str]:
         yield f"  variant [{_slot(row)}] loses its approval"
 
 
+def _describe_summary_plan(plan: SummaryPlan) -> Iterator[str]:
+    yield f"{'NEW' if plan.row is None else 'CHANGED'} summary [{_summary_slot(plan.summary)}]"
+    if plan.row is not None and "text" in plan.changes:
+        yield f"  before: {plan.row.text}"
+    yield f"  {plan.summary.text}"
+    # By key, because the IDs that would show in a list of changes say nothing to the maintainer.
+    yield f"  facts: {', '.join(plan.entry.facts)}"
+
+
 def _headline(fact: FactInput) -> Iterator[str]:
     header = ", ".join(part for part in (fact.title, fact.organization) if part)
     yield "  " + " | ".join(part for part in (header, format_dates(fact)) if part)
@@ -92,6 +110,17 @@ def describe_variant(variant: FactVariantInput, fact: FactInput) -> Iterator[str
     yield f"FACT [{fact.language}]"
     yield from _headline(fact)
     yield from _fields(fact, ("context", "metrics", "technologies"))
+
+
+def describe_summary(summary: SummaryInput, facts: Iterable[FactInput]) -> Iterator[str]:
+    """A summary above every fact that it rests on."""
+    yield f"SUMMARY [{_summary_slot(summary)}]"
+    yield f"  {summary.text}"
+    for fact in facts:
+        yield ""
+        yield f"FACT [{fact.language}]"
+        yield from _headline(fact)
+        yield from _fields(fact, ("context", "metrics", "technologies"))
 
 
 def format_dates(fact: FactInput) -> str:
@@ -124,6 +153,19 @@ def describe_pending_variants(
     yield f"{len(variants)} variants need your approval (copilot approve-variant <id>):"
     for variant in variants:
         yield f"  {variant.id}  {keys[variant.fact_id]} [{_slot(variant)}]"
+
+
+def describe_pending_summaries(summaries: Sequence[models.Summary]) -> Iterator[str]:
+    if not summaries:
+        return
+    yield ""
+    yield f"{len(summaries)} summaries need your approval (copilot approve-summary <id>):"
+    for summary in summaries:
+        yield f"  {summary.id}  [{_summary_slot(summary)}]"
+
+
+def _summary_slot(summary: Any) -> str:
+    return f"{summary.role}/{summary.language}"
 
 
 def _slot(variant: Any) -> str:
