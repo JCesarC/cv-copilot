@@ -99,6 +99,17 @@ uv run --env-file .env copilot log-application <cv_id> --channel LinkedIn --note
 It only takes an approved CV, and each one is sent once. Use `--date 2026-01-15` for an earlier day
 and `--status` if the application has already moved on.
 
+See your applications, and update one when the company answers:
+
+```sh
+uv run --env-file .env copilot list-applications --status applied --status interviewing
+uv run --env-file .env copilot update-application <application_id> --status interviewing --notes "Call on Monday"
+```
+
+The statuses are `applied`, `interviewing`, `offer`, `rejected` and `withdrawn`, and any of them can
+follow any other. New notes replace the old ones, which the command shows for the last time. The CV,
+the date and the channel never change, because they say what was sent.
+
 Run the same checks as CI:
 
 ```sh
