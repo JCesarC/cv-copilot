@@ -1,4 +1,4 @@
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import date
 from math import ceil
 from typing import Any
@@ -233,6 +233,85 @@ def test_a_project_does_not_replace_the_job_that_shows_a_must() -> None:
 
     assert texts(selection, Section.PROJECTS) == ["project"]
     assert "at work" in texts(selection)
+
+
+def select_proofs(
+    facts: Sequence[Fact],
+    *proofs: tuple[RequirementKind, tuple[str, ...], Sequence[Fact]],
+    lines: Mapping[str, str],
+) -> Selection:
+    """Each proof is a requirement with the technologies that it names and its facts.
+
+    `lines` has the approved text of the facts whose line says more than their name.
+    """
+    requirements = [
+        PostingRequirement(id=uuid4(), kind=kind, text="Text", technologies=names)
+        for kind, names, _ in proofs
+    ]
+    return select_lines(
+        facts=facts,
+        variants=[phrase(fact, text=lines.get(fact.summary, fact.summary)) for fact in facts],
+        requirements=requirements,
+        coverage=[
+            RequirementCoverage(
+                requirement_id=requirement.id,
+                status=COVERED,
+                rationale="Because.",
+                fact_ids=tuple(fact.id for fact in shown),
+            )
+            for requirement, (_, _, shown) in zip(requirements, proofs, strict=True)
+        ],
+        language=Language.EN,
+        role=Role.BACKEND,
+    )
+
+
+def test_a_line_that_does_not_name_the_technology_is_weaker_proof() -> None:
+    strong = [make_fact(f"strong {number}") for number in range(MAX_LINES_PER_JOB - 1)]
+    silent = make_fact("silent", technologies=(AWS,))
+    visible = make_fact("visible")
+
+    selection = select_proofs(
+        [*strong, silent, visible],
+        *((MUST, (), [fact]) for fact in strong),
+        (NICE, ("AWS",), [silent]),
+        (NICE, (), [silent]),
+        (NICE, (), [visible]),
+        (NICE, (), [visible]),
+        lines={},
+    )
+
+    # By points alone they are a tie. The line of "silent" says nothing about AWS.
+    assert "visible" in texts(selection)
+    assert "silent" not in texts(selection)
+
+    named = select_proofs(
+        [*strong, silent, visible],
+        *((MUST, (), [fact]) for fact in strong),
+        (NICE, ("AWS",), [silent]),
+        (NICE, (), [silent]),
+        (NICE, (), [visible]),
+        lines={"silent": "Moved the services to Amazon Web Services"},
+    )
+
+    assert "Moved the services to Amazon Web Services" in texts(named)
+    assert "visible" not in texts(named)
+
+
+def test_each_technology_of_a_requirement_is_shown_apart() -> None:
+    # The requirement asks for Python and Docker. The job shows Python, and only a project, Docker.
+    jobs = [make_fact(f"Python {number}", technologies=(PYTHON,)) for number in range(3)]
+    docker = make_fact("docker", FactKind.PROJECT, title="Docker", technologies=(DOCKER,))
+    others = [make_fact(f"other {n}", FactKind.PROJECT, title=f"Other {n}") for n in range(2)]
+
+    selection = select_proofs(
+        [*jobs, docker, *others],
+        (MUST, ("Python", "Docker"), [*jobs, docker]),
+        *((NICE, (), [other]) for other in others),
+        lines={"docker": "Packed the app with Docker"},
+    )
+
+    assert "Packed the app with Docker" in texts(selection, Section.PROJECTS)
 
 
 def test_a_job_without_relevant_facts_still_appears() -> None:

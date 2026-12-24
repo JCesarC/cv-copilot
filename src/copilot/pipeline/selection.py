@@ -5,10 +5,9 @@ explained. What needs judgment, whether a fact supports a requirement, is alread
 """
 
 from collections import Counter, defaultdict
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence, Set
 from dataclasses import dataclass
 from datetime import date
-from operator import add
 from uuid import UUID
 
 from copilot.domain import (
@@ -112,6 +111,22 @@ class Selection:
     with the posting is not listed."""
 
 
+@dataclass(frozen=True)
+class _Proof:
+    """That a fact supports a requirement."""
+
+    requirement_id: UUID
+    points: int
+    names_technologies: bool
+    """Whether the requirement names any."""
+    technologies: frozenset[str]
+    """The ones that the line of the fact names too."""
+
+
+type _Shown = tuple[UUID, str | None]
+"""A requirement, or one of the technologies that it names."""
+
+
 def select_lines(
     *,
     facts: Iterable[Fact],
@@ -123,9 +138,10 @@ def select_lines(
     summary: Summary | None = None,
 ) -> Selection:
     verified = [fact for fact in facts if fact.verified_at is not None]
-    points = _relevance(requirements, coverage)
     angles = _ANGLES[role]
     chosen = _phrasings(verified, variants, requirements, language, angles)
+    support = _support(verified, chosen, requirements, coverage)
+    points = {fact.id: _value(fact, support, Counter()) for fact in verified}
 
     def rank(fact: Fact) -> tuple[object, ...]:
         """What the posting asks for goes first, then what suits the role, then the latest."""
@@ -161,8 +177,7 @@ def select_lines(
     if skills:
         opening.append(skills_line(skills))
 
-    support = _support(requirements, coverage)
-    shown: Counter[UUID] = Counter()
+    shown: Counter[_Shown] = Counter()
     kept = {
         fact.id
         for fact in (
@@ -255,13 +270,7 @@ def _phrasings(
             options[variant.fact_id].append(variant)
 
     def preference(fact: Fact, variant: FactVariant) -> tuple[object, ...]:
-        names = [technology_names([technology]) for technology in fact.technologies]
-        shown = sum(
-            any(name.casefold() in requested for name in group)
-            and bool(find_names(variant.text, group))
-            for group in names
-        )
-        return -shown, angles.index(variant.angle), variant.id
+        return -len(_named(fact, variant.text, requested)), angles.index(variant.angle), variant.id
 
     return {
         fact.id: min(options[fact.id], key=lambda variant: preference(fact, variant))
@@ -270,46 +279,86 @@ def _phrasings(
     }
 
 
-def _relevance(
+def _best_points(
     requirements: Sequence[PostingRequirement],
     coverage: Iterable[RequirementCoverage],
-    combine: Callable[[int, int], int] = add,
 ) -> Mapping[UUID, int]:
-    """Points of each fact: one that supports several requirements gets the points of all."""
+    """The points of the best requirement that each fact supports."""
     kinds = {requirement.id: requirement.kind for requirement in requirements}
     points: defaultdict[UUID, int] = defaultdict(int)
     for item in coverage:
         for fact_id in item.fact_ids:
             earned = _POINTS[kinds[item.requirement_id], item.status]
-            points[fact_id] = combine(points[fact_id], earned)
+            points[fact_id] = max(points[fact_id], earned)
     return points
 
 
 def _support(
-    requirements: Iterable[PostingRequirement], coverage: Iterable[RequirementCoverage]
-) -> Mapping[UUID, Mapping[UUID, int]]:
-    """The requirements that each fact supports, with their points."""
-    kinds = {requirement.id: requirement.kind for requirement in requirements}
-    support: defaultdict[UUID, dict[UUID, int]] = defaultdict(dict)
+    facts: Iterable[Fact],
+    chosen: Mapping[UUID, FactVariant],
+    requirements: Iterable[PostingRequirement],
+    coverage: Iterable[RequirementCoverage],
+) -> Mapping[UUID, Sequence[_Proof]]:
+    """What each fact proves, and which of the requested technologies its line names."""
+    known = {fact.id: fact for fact in facts}
+    asked = {requirement.id: requirement for requirement in requirements}
+    support: defaultdict[UUID, list[_Proof]] = defaultdict(list)
     for item in coverage:
+        requirement = asked[item.requirement_id]
+        requested = {name.casefold() for name in requirement.technologies}
         for fact_id in item.fact_ids:
-            support[fact_id][item.requirement_id] = _POINTS[kinds[item.requirement_id], item.status]
+            if fact_id not in known:
+                continue
+            text = chosen[fact_id].text if fact_id in chosen else ""
+            support[fact_id].append(
+                _Proof(
+                    requirement_id=item.requirement_id,
+                    points=_POINTS[requirement.kind, item.status],
+                    names_technologies=bool(requested),
+                    technologies=_named(known[fact_id], text, requested),
+                )
+            )
     return support
 
 
-def _value(
-    fact: Fact, support: Mapping[UUID, Mapping[UUID, int]], shown: Mapping[UUID, int]
-) -> float:
+def _named(fact: Fact, text: str, requested: Set[str]) -> frozenset[str]:
+    """The requested technologies of the fact that the text names, by any of their names."""
+    return frozenset(
+        technology.name
+        for technology in fact.technologies
+        if any(name.casefold() in requested for name in technology_names([technology]))
+        and find_names(text, technology_names([technology]))
+    )
+
+
+def _value(fact: Fact, support: Mapping[UUID, Sequence[_Proof]], shown: Counter[_Shown]) -> float:
     """What a line adds to the ones that are already in the CV.
 
-    Each time that a requirement was shown, one more proof of it is worth half. Otherwise five lines
+    Each time that something was shown, one more proof of it is worth half. Otherwise five lines
     about the same strength would leave out the only one about another.
+
+    In a requirement that names technologies, what counts is the least shown one that the line
+    names: "React and MySQL" is not fully shown by five lines about React. A line that names none of
+    them is worth half, because whoever reads the CV cannot see the proof.
     """
-    return sum(points / 2 ** shown[item] for item, points in support.get(fact.id, {}).items())
+
+    def worth(proof: _Proof) -> float:
+        if proof.technologies:
+            times = min(shown[proof.requirement_id, name] for name in proof.technologies)
+        else:
+            times = shown[proof.requirement_id, None] + proof.names_technologies
+        return proof.points / 2.0**times
+
+    return sum(worth(proof) for proof in support.get(fact.id, ()))
+
+
+def _show(fact: Fact, support: Mapping[UUID, Sequence[_Proof]], shown: Counter[_Shown]) -> None:
+    for proof in support.get(fact.id, ()):
+        shown.update((proof.requirement_id, name) for name in (None, *proof.technologies))
 
 
 def _standouts(
-    job: Sequence[Fact], support: Mapping[UUID, Mapping[UUID, int]], shown: Counter[UUID]
+    job: Sequence[Fact], support: Mapping[UUID, Sequence[_Proof]], shown: Counter[_Shown]
 ) -> list[Fact]:
     """The lines of a job that add the most, one at a time. `shown` counts them."""
     left = list(job)
@@ -321,14 +370,14 @@ def _standouts(
             break
         left.remove(best)
         lines.append(best)
-        shown.update(support.get(best.id, {}).keys())
+        _show(best, support, shown)
     return lines
 
 
 def _best_projects(
     projects: Sequence[Sequence[Fact]],
-    support: Mapping[UUID, Mapping[UUID, int]],
-    shown: Counter[UUID],
+    support: Mapping[UUID, Sequence[_Proof]],
+    shown: Counter[_Shown],
 ) -> list[Fact]:
     """The projects that add the most to what the jobs already show."""
     left = list(projects)
@@ -338,7 +387,7 @@ def _best_projects(
         left.remove(best)
         for fact in best[:MAX_LINES_PER_PROJECT]:
             lines.append(fact)
-            shown.update(support.get(fact.id, {}).keys())
+            _show(fact, support, shown)
     return lines
 
 
@@ -391,7 +440,7 @@ def _skills(
     technologies: dict[str, Technology] = {}
     # By the best requirement that a fact supports, and not by the sum: a tool for the only
     # requirement about tests matters as much as one that is used everywhere.
-    support = _relevance(requirements, coverage, combine=max)
+    support = _best_points(requirements, coverage)
     relevance: defaultdict[str, int] = defaultdict(int)
     for fact in practice:
         for technology in fact.technologies:
