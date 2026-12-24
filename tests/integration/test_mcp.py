@@ -123,6 +123,7 @@ def test_a_posting_becomes_a_recorded_application(
     generated = call("generate_cv", posting_id=posting["posting_id"])
     assert generated["status"] == "ready"
     cv = generated["cv"]
+    assert (cv["lines"][0]["section"], cv["headline_note"]) == ("headline", None)
     assert (tmp_path / f"{cv['cv_id']}.pdf").exists()
     assert f"copilot approve {cv['cv_id']}" in cv["next_step"]
     assert [line["position"] for line in cv["lines"]] == list(range(1, len(cv["lines"]) + 1))

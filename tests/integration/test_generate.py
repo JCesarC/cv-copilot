@@ -176,7 +176,7 @@ def test_the_cv_opens_with_the_approved_summary_of_the_role(
 
     line = summary_line(approved_profile)
     assert line is not None
-    assert (line.position, line.status, len(line.fact_ids)) == (1, LineStatus.ACCEPTED, 2)
+    assert (line.position, line.status, len(line.fact_ids)) == (2, LineStatus.ACCEPTED, 2)
     assert line.text.startswith("Backend engineer with production experience")
     with Session(approved_profile) as session:
         markdown = session.scalars(select(models.CVVersion.markdown)).one()
@@ -201,13 +201,37 @@ def test_a_role_without_an_approved_summary_is_reported(
 ) -> None:
     missing = generate(tmp_path, POSTING, "--role", "full_stack")
     with Session(approved_profile) as session:
-        session.execute(update(models.Summary).values(approved_at=None))
+        session.execute(update(models.RoleText).values(approved_at=None))
         session.commit()
     pending = generate(tmp_path)
 
     assert "The CV has no summary: there is none for 'full_stack' in 'en'" in missing
     assert "The CV has no summary: it needs your approval: copilot approve-summary" in pending
     assert summary_line(approved_profile) is None
+
+
+def test_the_headline_of_the_role_goes_under_the_name(
+    approved_profile: Engine, fake: FakeModel, tmp_path: Path
+) -> None:
+    output = generate(tmp_path)
+
+    with Session(approved_profile) as session:
+        markdown = session.scalars(select(models.CVVersion.markdown)).one()
+    assert markdown.startswith("# Ada Example\n\nBackend Engineer\n\nada@example.com")
+    assert "The CV shows the headline that you approved" in output
+
+
+def test_a_role_without_an_approved_headline_is_reported(
+    approved_profile: Engine, fake: FakeModel, tmp_path: Path
+) -> None:
+    missing = generate(tmp_path, POSTING, "--role", "full_stack")
+    with Session(approved_profile) as session:
+        session.execute(update(models.RoleText).values(approved_at=None))
+        session.commit()
+    pending = generate(tmp_path)
+
+    assert "The CV has no headline: there is none for 'full_stack' in 'en'" in missing
+    assert "The CV has no headline: it needs your approval: copilot approve-headline" in pending
 
 
 def test_a_summary_that_the_judge_rejects_is_left_out(

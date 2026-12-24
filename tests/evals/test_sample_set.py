@@ -66,7 +66,7 @@ def test_every_posting_has_labels_for_all_its_requirements() -> None:
 @pytest.mark.parametrize("case", load_tailoring_cases(), ids=lambda case: case.posting)
 def test_no_approved_text_says_what_has_to_be_absent(case: TailoringCase) -> None:
     # Otherwise the label is wrong, and a correct CV would fail.
-    texts = [variant.text for variant in PROFILE.variants] + [s.text for s in PROFILE.summaries]
+    texts = [variant.text for variant in PROFILE.variants] + [t.text for t in PROFILE.role_texts]
 
     assert not list(names_without_support(case.absent, "\n".join(texts)))
 

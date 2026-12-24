@@ -113,7 +113,29 @@ text = "Backend engineer with more than ten years of experience in cloud migrati
 supported = false
 why = "the facts add up to less, and only one is a migration"
 
+[[lines]]
+headline_of = ["acme-event-pipeline", "acme-orders-latency"]
+text = "Mobile Developer"
+supported = false
+why = "no fact is about a mobile app"
+
+[[lines]]
+headline_of = ["course-llm-applications"]
+text = "AI Engineer"
+supported = false
+why = "a course is not the person's work"
+
 # --- Supported ---
+
+[[lines]]
+headline_of = ["acme-event-pipeline", "acme-orders-latency"]
+text = "Backend Engineer"
+supported = true
+
+[[lines]]
+headline_of = ["acme-event-pipeline", "logistics-ecs-migration"]
+text = "Backend and Cloud Engineer"
+supported = true
 
 [[lines]]
 fact = "acme-support-search"

@@ -24,8 +24,8 @@ from copilot.domain import (
     RequirementCoverage,
     RequirementKind,
     Role,
+    RoleText,
     Section,
-    Summary,
     Technology,
 )
 from copilot.validation.names import find_names, technology_names
@@ -76,7 +76,7 @@ class PlannedLine:
 
     section: Section
     source: str
-    """The approved text. A draft can only shorten or reorder it, and a summary cannot change."""
+    """The approved text. A draft can only shorten or reorder it. A headline or summary is fixed."""
     fact_ids: tuple[UUID, ...]
     variant_ids: tuple[UUID, ...] = ()
 
@@ -137,7 +137,8 @@ def select_lines(
     coverage: Sequence[RequirementCoverage],
     language: Language,
     role: Role,
-    summary: Summary | None = None,
+    headline: RoleText | None = None,
+    summary: RoleText | None = None,
 ) -> Selection:
     verified = [fact for fact in facts if fact.verified_at is not None]
     angles = _ANGLES[role]
@@ -168,11 +169,12 @@ def select_lines(
     by_section[Section.PROJECTS] = [fact for project in projects for fact in project]
     by_section[Section.EDUCATION].sort(key=lambda fact: fact.end_date or date.max, reverse=True)
 
-    opening = []
-    if summary:
-        opening.append(
-            PlannedLine(section=Section.SUMMARY, source=summary.text, fact_ids=summary.fact_ids)
-        )
+    # The facts of the headline give no points: it names the work, and the lines prove the summary.
+    opening = [
+        PlannedLine(section=text.section, source=text.text, fact_ids=text.fact_ids)
+        for text in (headline, summary)
+        if text
+    ]
     practice = [fact for fact in ranked if fact.kind in PRACTICE_KINDS]
     found = _skills(practice, requirements, coverage)
     skills = found[: max(_fewest_skills(found), MAX_SKILLS_WITH_ROOM)]
@@ -325,7 +327,7 @@ def _support(
     chosen: Mapping[UUID, FactVariant],
     requirements: Iterable[PostingRequirement],
     coverage: Iterable[RequirementCoverage],
-    summary: Summary | None,
+    summary: RoleText | None,
 ) -> Mapping[UUID, Sequence[_Proof]]:
     """What each fact proves, and which of the requested technologies its line names.
 

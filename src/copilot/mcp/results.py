@@ -95,6 +95,8 @@ class GeneratedResult(BaseModel):
     cv_id: UUID
     role: Role
     language: Language
+    headline_note: str | None
+    """Why the CV has no headline, or null if it has one."""
     summary_note: str | None
     """Why the CV has no summary, or null if it has one."""
     coverage: CoverageReport

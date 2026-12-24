@@ -18,8 +18,9 @@ from copilot.domain import (
     FactInput,
     FactSource,
     FactVariantInput,
-    SummaryInput,
+    RoleTextInput,
     Technology,
+    WrittenSection,
 )
 from copilot.facts.profile_file import (
     BaseCVDocument,
@@ -27,7 +28,7 @@ from copilot.facts.profile_file import (
     ProfileEntry,
     ProfileFile,
     ProfileFileError,
-    SummaryEntry,
+    RoleTextEntry,
     fact_id,
 )
 from copilot.facts.technologies import TechnologyCatalog
@@ -117,10 +118,11 @@ class FactPlan:
 
 
 @dataclass(frozen=True)
-class SummaryPlan:
-    entry: SummaryEntry
-    summary: SummaryInput
-    row: models.Summary | None
+class RoleTextPlan:
+    id: UUID
+    entry: RoleTextEntry
+    role_text: RoleTextInput
+    row: models.RoleText | None
     changes: Changes
 
     @property
@@ -134,9 +136,10 @@ class ImportPlan:
     base_cvs: tuple[BaseCVPlan, ...]
     facts: tuple[FactPlan, ...]
     technologies: TechnologyCatalog
-    summaries: tuple[SummaryPlan, ...]
-    withdrawn_summaries: tuple[models.Summary, ...]
-    """Approved summaries that the maintainer has to look at again.
+    role_texts: tuple[RoleTextPlan, ...]
+    """Headlines and summaries."""
+    withdrawn_texts: tuple[models.RoleText, ...]
+    """Approved headlines and summaries that the maintainer has to look at again.
 
     They can be missing from the file: editing a fact is enough to end the approval of the ones that
     rest on it.
@@ -148,7 +151,7 @@ class ImportPlan:
             (self.profile is not None and self.profile.is_pending)
             or any(cv.is_pending for cv in self.base_cvs)
             or any(fact.is_pending for fact in self.facts)
-            or any(summary.is_pending for summary in self.summaries)
+            or any(text.is_pending for text in self.role_texts)
             or self.technologies.changes()
         )
 
@@ -174,22 +177,25 @@ def plan_import(
     facts = tuple(_plan_fact(entry, stored_facts.get(entry.id), catalog) for entry in file.facts)
     _reject_duplicates(facts, stored_facts)
     _reject_unknown_facts(file, stored_facts)
-    stored_summaries = {
+    stored_texts = {
         row.id: row
         for row in session.scalars(
-            select(models.Summary).options(selectinload(models.Summary.facts))
+            select(models.RoleText)
+            .options(selectinload(models.RoleText.facts))
+            .order_by(models.RoleText.language, models.RoleText.role, models.RoleText.section)
         )
     }
-    summaries = tuple(
-        _plan_summary(entry, stored_summaries.get(entry.id)) for entry in file.summaries
+    role_texts = tuple(
+        _plan_role_text(section, entry, stored_texts.get(entry.id(section)))
+        for section, entry in file.role_texts
     )
     return ImportPlan(
         profile=_plan_profile(session, file.profile),
         base_cvs=tuple(_plan_base_cv(session, document) for document in base_cvs),
         facts=facts,
         technologies=catalog,
-        summaries=summaries,
-        withdrawn_summaries=_withdrawn_summaries(stored_summaries.values(), summaries, facts),
+        role_texts=role_texts,
+        withdrawn_texts=_withdrawn_texts(stored_texts.values(), role_texts, facts),
     )
 
 
@@ -230,15 +236,17 @@ def _plan_fact(entry: FactEntry, row: models.Fact | None, catalog: TechnologyCat
     return FactPlan(entry, fact, row, changes, tuple(variants))
 
 
-def _plan_summary(entry: SummaryEntry, row: models.Summary | None) -> SummaryPlan:
-    summary = entry.to_summary()
-    return SummaryPlan(entry, summary, row, _changes(row, summary))
+def _plan_role_text(
+    section: WrittenSection, entry: RoleTextEntry, row: models.RoleText | None
+) -> RoleTextPlan:
+    role_text = entry.to_role_text(section)
+    return RoleTextPlan(entry.id(section), entry, role_text, row, _changes(row, role_text))
 
 
-def _withdrawn_summaries(
-    stored: Iterable[models.Summary], plans: Iterable[SummaryPlan], facts: Iterable[FactPlan]
-) -> tuple[models.Summary, ...]:
-    edited = {plan.entry.id for plan in plans if plan.changes}
+def _withdrawn_texts(
+    stored: Iterable[models.RoleText], plans: Iterable[RoleTextPlan], facts: Iterable[FactPlan]
+) -> tuple[models.RoleText, ...]:
+    edited = {plan.id for plan in plans if plan.changes}
     edited_facts = {plan.entry.id for plan in facts if plan.ends_approvals}
     return tuple(
         row
@@ -281,8 +289,8 @@ def _reject_duplicates(facts: Iterable[FactPlan], stored: Mapping[UUID, models.F
 def _reject_unknown_facts(file: ProfileFile, stored: Iterable[UUID]) -> None:
     known = {*stored, *(entry.id for entry in file.facts)}
     problems = [
-        f"summary {entry.role}/{entry.language}: there is no fact with the key {key}"
-        for entry in file.summaries
+        f"{section} {entry.role}/{entry.language}: there is no fact with the key {key}"
+        for section, entry in file.role_texts
         for key in entry.facts
         if fact_id(key) not in known
     ]
@@ -304,11 +312,11 @@ def apply_import(session: Session, plan: ImportPlan, *, now: datetime) -> None:
     for fact_plan in plan.facts:
         _write_fact(session, fact_plan, technologies, now)
     session.flush()
-    for row in plan.withdrawn_summaries:
+    for row in plan.withdrawn_texts:
         row.approved_at = None
-    for summary_plan in plan.summaries:
-        if summary_plan.is_pending:
-            _write_summary(session, summary_plan)
+    for text_plan in plan.role_texts:
+        if text_plan.is_pending:
+            _write_role_text(session, text_plan)
     session.flush()
 
 
@@ -382,10 +390,10 @@ def _write_fact(
                 fact.variants.append(variant)
 
 
-def _write_summary(session: Session, plan: SummaryPlan) -> None:
-    row = plan.row or models.Summary(id=plan.entry.id)
-    _copy(plan.summary, row, exclude={"fact_ids"})
-    row.facts = [session.get_one(models.Fact, id_) for id_ in plan.summary.fact_ids]
+def _write_role_text(session: Session, plan: RoleTextPlan) -> None:
+    row = plan.row or models.RoleText(id=plan.id)
+    _copy(plan.role_text, row, exclude={"fact_ids"})
+    row.facts = [session.get_one(models.Fact, id_) for id_ in plan.role_text.fact_ids]
     session.add(row)
 
 
@@ -408,12 +416,13 @@ def pending_variants(session: Session, plan: ImportPlan) -> Sequence[models.Fact
     return [rows[id] for id in ids if id in rows]
 
 
-def pending_summaries(session: Session, plan: ImportPlan) -> Sequence[models.Summary]:
-    """Every summary that waits for approval, also the ones that an edited fact sent back."""
-    ids = {summary.entry.id for summary in plan.summaries}
-    ids |= {row.id for row in plan.withdrawn_summaries}
+def pending_role_texts(session: Session, plan: ImportPlan) -> Sequence[models.RoleText]:
+    """Every headline and summary that waits for approval, also the ones that an edited fact sent
+    back."""
+    ids = {text.id for text in plan.role_texts}
+    ids |= {row.id for row in plan.withdrawn_texts}
     return session.scalars(
-        select(models.Summary)
-        .where(models.Summary.id.in_(ids), models.Summary.approved_at.is_(None))
-        .order_by(models.Summary.language, models.Summary.role)
+        select(models.RoleText)
+        .where(models.RoleText.id.in_(ids), models.RoleText.approved_at.is_(None))
+        .order_by(models.RoleText.language, models.RoleText.role, models.RoleText.section)
     ).all()

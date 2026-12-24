@@ -28,12 +28,14 @@ from copilot.domain import (
     NonEmptyStr,
     ProfileLink,
     Role,
-    SummaryInput,
+    RoleTextInput,
+    Section,
     Technology,
+    WrittenSection,
 )
 
 FACT_NAMESPACE = UUID("d6c58989-050b-4241-b517-99ab7b9a505d")
-"""Never change it: the ID of every imported fact and summary is derived from it."""
+"""Never change it: the ID of every imported fact, headline and summary is derived from it."""
 
 
 class ProfileFileError(Exception):
@@ -141,20 +143,22 @@ def _truncate(value: date, precision: DatePrecision | None) -> date:
             return value
 
 
-class SummaryEntry(DomainModel):
+class RoleTextEntry(DomainModel):
+    """A `[[headlines]]` or `[[summaries]]` entry."""
+
     role: Role
     language: Language
     text: Prose
     facts: Annotated[tuple[FactKey, ...], Field(min_length=1)]
     """Keys of the facts it rests on, from this file or from an earlier import."""
 
-    @property
-    def id(self) -> UUID:
-        # The key of a fact has no slash, so the ID of a summary is never the ID of a fact.
-        return uuid5(FACT_NAMESPACE, f"summary/{self.role}/{self.language}")
+    def id(self, section: WrittenSection) -> UUID:
+        # The key of a fact has no slash, so the ID of a text is never the ID of a fact.
+        return uuid5(FACT_NAMESPACE, f"{section}/{self.role}/{self.language}")
 
-    def to_summary(self) -> SummaryInput:
-        return SummaryInput(
+    def to_role_text(self, section: WrittenSection) -> RoleTextInput:
+        return RoleTextInput(
+            section=section,
             role=self.role,
             language=self.language,
             text=self.text,
@@ -191,7 +195,16 @@ class ProfileFile(DomainModel):
     technologies: tuple[Technology, ...] = ()
     """Only the ones that need aliases. The rest are created from the names used in the facts."""
     facts: tuple[FactEntry, ...] = ()
-    summaries: tuple[SummaryEntry, ...] = ()
+    headlines: tuple[RoleTextEntry, ...] = ()
+    summaries: tuple[RoleTextEntry, ...] = ()
+
+    @property
+    def role_texts(self) -> tuple[tuple[WrittenSection, RoleTextEntry], ...]:
+        """The headlines and the summaries, each with the section where it is printed."""
+        return (
+            *((Section.HEADLINE, entry) for entry in self.headlines),
+            *((Section.SUMMARY, entry) for entry in self.summaries),
+        )
 
     @model_validator(mode="after")
     def _no_repeated_entries(self) -> Self:
@@ -199,7 +212,8 @@ class ProfileFile(DomainModel):
             ("fact key", [fact.key for fact in self.facts]),
             ("technology", [technology.name.lower() for technology in self.technologies]),
             ("base CV language", [cv.language.value for cv in self.base_cvs]),
-            ("summary", [f"{summary.role}/{summary.language}" for summary in self.summaries]),
+            ("headline", [f"{entry.role}/{entry.language}" for entry in self.headlines]),
+            ("summary", [f"{entry.role}/{entry.language}" for entry in self.summaries]),
         ):
             if repeated := [value for value, count in Counter(values).items() if count > 1]:
                 raise ValueError(f"repeated {what}: {', '.join(repeated)}")

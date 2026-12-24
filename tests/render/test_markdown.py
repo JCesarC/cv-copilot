@@ -95,3 +95,13 @@ def test_text_is_escaped_only_where_markdown_would_change_it(
     document = build_document([line(Section.SKILLS, text, LATENCY)], FACTS, language=Language.EN)
 
     assert f"- {escaped or text}\n" in render_markdown(document, CONTACT)
+
+
+def test_the_headline_goes_under_the_name() -> None:
+    headline = line(Section.HEADLINE, "Backend Engineer", LATENCY)
+    document = build_document([*LINES_EN, headline], FACTS, language=Language.EN)
+
+    assert document.headline == "Backend Engineer"
+    assert render_markdown(document, CONTACT).startswith(
+        "# Ada Example\n\nBackend Engineer\n\nada@example.com | "
+    )

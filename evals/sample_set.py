@@ -24,6 +24,7 @@ from copilot.domain import (
     DomainModel,
     Language,
     RequirementCoverage,
+    Section,
 )
 from copilot.llm import LLMError, Mode
 from copilot.pipeline.graph import (
@@ -186,7 +187,9 @@ def broken_rules(given: TailoringInput, result: TailoringResult) -> Iterator[str
             known_technologies=known,
             variants=given.variants,
             language=given.language,
-            summary=given.summary,
+            role_text={Section.HEADLINE: given.headline, Section.SUMMARY: given.summary}.get(
+                Section(line.plan.section)
+            ),
         ):
             yield f"{rejection.rule}: {rejection.reason}: {line.text}"
 
