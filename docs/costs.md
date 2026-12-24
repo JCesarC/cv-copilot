@@ -7,6 +7,29 @@ that follows from them is [ADR 0011](adr/0011-use-the-smallest-model-that-passes
 All runs used the fictional profile and postings of the evals. The samples are small (5 postings,
 30 judge lines, 7 CVs), so a few points of difference are not evidence that one model is better.
 
+## Actual spend
+
+What the Anthropic Console showed for the API key of the project, from 1 December to 2026-12-24 at
+06:57 UTC (**measured**). It covers development: runs of the evals and the maintainer's own use.
+
+| Model | Input tokens | Output tokens | Cost |
+| --- | --- | --- | --- |
+| Claude Opus 5.6 | 1,196,977 | 202,117 | US$8.83 |
+
+About US$0.41 of it was spent on 23 December and the rest on 24 December, most of it by runs of the
+evals that CI started on every push. The same tokens at the prices below give US$8.83 too, so the
+price list that the ledger uses matches the bill.
+
+Three changes followed, on the same day:
+
+1. Each step moved to the cheapest model that passes its evals
+   ([ADR 0011](adr/0011-use-the-smallest-model-that-passes.md)).
+2. The evals stopped running on every push and now run by hand
+   ([ADR 0012](adr/0012-run-the-evals-by-hand.md)).
+3. Every call is now recorded (see [Keeping the record](#keeping-the-record)).
+
+Their effect on the bill is not measured yet.
+
 ## Price per million tokens
 
 | Model | Input | Output |
@@ -55,7 +78,10 @@ order of magnitude:
 | Sonnet 5.6 | US$0.56 |
 | Haiku 5.5 | US$0.03 (measured: US$0.036) |
 
-The runs with Opus did not report tokens, so their cost was never measured.
+The runs with Opus did not report tokens, so the cost of one was never measured. The US$1.12 is
+probably too high: the total above does not leave room for that much in each of the Opus runs of
+that day, which suggests that Opus writes fewer tokens than Haiku and Sonnet. Do not quote a saving
+against Opus from it.
 
 One CV costs about US$0.05 with the models in use (**estimate**: the US$0.39 of the whole-CV part of
 the last run, over 7 fictional CVs). A real profile has more facts than the fictional one.
