@@ -41,7 +41,7 @@ class ReviewCall:
 
 
 def current_mode() -> Mode:
-    value = os.environ.get(MODE_VARIABLE) or Mode.ECONOMY
+    value = os.environ.get(MODE_VARIABLE) or Mode.QUALITY
     try:
         return Mode(value)
     except ValueError as error:
