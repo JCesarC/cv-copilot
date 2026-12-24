@@ -29,6 +29,8 @@ def render_markdown(document: CVDocument, contact: Contact) -> str:
             blocks += [f"### {_entry_heading(entry)}", _bullets(entry.items)]
         if section.kind is Section.SUMMARY:
             blocks += [_escape(item.text) for item in section.items]
+        elif any(item.label for item in section.items):
+            blocks += [f"**{item.label}:** {_escape(item.text)}" for item in section.items]
         elif section.items:
             blocks.append(_bullets(section.items))
     return "\n\n".join(blocks) + "\n"
