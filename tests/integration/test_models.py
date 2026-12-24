@@ -43,6 +43,14 @@ WORK: dict[str, Any] = {
     "date_precision": DatePrecision.MONTH,
     "summary": "Reduced the latency of the orders API",
 }
+PROJECT: dict[str, Any] = {
+    "kind": FactKind.PROJECT,
+    "language": Language.EN,
+    "title": "Trail Alerts",
+    "start_date": date(2022, 1, 1),
+    "date_precision": DatePrecision.YEAR,
+    "summary": "Built a service that sends storm alerts",
+}
 CERTIFICATION: dict[str, Any] = {
     "kind": FactKind.CERTIFICATION,
     "language": Language.EN,
@@ -91,7 +99,9 @@ def test_fact_survives_a_round_trip_to_the_shared_type(session: Session) -> None
     assert variant.approved_at is None
 
 
-@pytest.mark.parametrize("values", [WORK, CERTIFICATION, SPOKEN_LANGUAGE], ids=lambda v: v["kind"])
+@pytest.mark.parametrize(
+    "values", [WORK, PROJECT, CERTIFICATION, SPOKEN_LANGUAGE], ids=lambda v: v["kind"]
+)
 def test_valid_fact_is_accepted_by_the_type_and_by_the_database(
     session: Session, values: dict[str, Any]
 ) -> None:
@@ -110,6 +120,8 @@ def test_valid_fact_is_accepted_by_the_type_and_by_the_database(
         (WORK, {"end_date": date(2021, 1, 1)}, "end_after_start"),
         (CERTIFICATION, {"expires_on": date(2022, 1, 1)}, "expires_after_issue"),
         (WORK, {"start_date": None}, "work_has_start"),
+        (PROJECT, {"start_date": None, "date_precision": None}, "project_has_start"),
+        (PROJECT, {"title": None}, "credential_has_title"),
         (CERTIFICATION, {"title": None}, "credential_has_title"),
         (CERTIFICATION, {"end_date": None, "date_precision": None}, "certification_has_issue_date"),
         (WORK, {"expires_on": date(2025, 1, 1)}, "only_certifications_expire"),

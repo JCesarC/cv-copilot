@@ -159,6 +159,7 @@ class Fact(Base):
             "kind NOT IN ('achievement', 'responsibility') OR start_date IS NOT NULL",
             name="work_has_start",
         ),
+        CheckConstraint("kind <> 'project' OR start_date IS NOT NULL", name="project_has_start"),
         CheckConstraint(
             "kind IN ('achievement', 'responsibility') OR title IS NOT NULL",
             name="credential_has_title",

@@ -11,6 +11,7 @@ from copilot.facts.review import format_dates
     [
         ("achievement", 'start_date = "2022-03"', "2022-03 to present"),
         ("achievement", "start_date = 2020\nend_date = 2022-05-10", "2020 to 2022"),
+        ("project", "start_date = 2024", "2024 to present"),
         ("education", "start_date = 2024", "since 2024, in progress"),
         ("course", "", "in progress"),
         ("course", "end_date = 2025", "2025"),
