@@ -122,6 +122,24 @@ def test_limit_keeps_the_best(session: Session) -> None:
     assert [result.fact.summary for result in results] == ["Fact at 0.1", "Fact at 0.2"]
 
 
+def test_the_limit_does_not_hide_facts_with_a_technology_that_the_text_names(
+    session: Session,
+) -> None:
+    react = models.Technology(name="React", aliases=["React.js"])
+    add_fact(session, "React at a course", angle=0.1, technologies=[react])
+    add_fact(session, "Close, about something else", angle=0.2)
+    add_fact(session, "Built the checkout", angle=1.2, technologies=[react])
+    add_fact(session, "Wrote the reports", angle=1.3)
+    add_fact(session, "Unverified", angle=1.4, technologies=[react], verified=False)
+
+    results = search_facts(session, "Experience with React.js", QUERY, limit=1)
+
+    assert [result.fact.summary for result in results] == [
+        "React at a course",
+        "Built the checkout",
+    ]
+
+
 def test_unverified_facts_are_never_found(session: Session) -> None:
     add_fact(session, "Wrote Rust services", angle=0, verified=False)
 
