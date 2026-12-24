@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from copilot.db import models
 from copilot.db.engine import create_database_engine
-from copilot.domain import Fact, FactVariant, Language, Summary
+from copilot.domain import Fact, FactVariant, Language, Role, Summary
 from copilot.facts import approval
 from copilot.facts.ingest import (
     apply_import,
@@ -245,6 +245,10 @@ def generate(
     ],
     template: Annotated[Template, typer.Option(help="Role template.")] = Template.BACKEND,
     lang: Annotated[Language, typer.Option(help="Language of the CV.")] = Language.EN,
+    role: Annotated[
+        Role | None,
+        typer.Option(help="Role of the summary. By default, the one that the title names."),
+    ] = None,
     output: Annotated[
         Path, typer.Option(help="Folder for the PDF and the Markdown. Keep it out of Git.")
     ] = Path("private/cvs"),
@@ -263,6 +267,7 @@ def generate(
                 template=template,
                 output=output,
                 now=datetime.now().astimezone(),
+                role=role,
             )
             session.commit()
             for line in describe_cv(cv):

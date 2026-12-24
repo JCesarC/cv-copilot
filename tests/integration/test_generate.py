@@ -57,6 +57,7 @@ def imported(cli_database: Engine) -> Engine:
     assert runner.invoke(cli.app, ["ingest-facts", str(PROFILE)], input="y\n").exit_code == 0
     with Session(cli_database) as session:
         session.execute(update(models.FactVariant).values(approved_at=datetime.now(UTC)))
+        session.execute(update(models.Summary).values(approved_at=datetime.now(UTC)))
         session.commit()
     return cli_database
 
@@ -168,6 +169,66 @@ def test_dropped_and_rewritten_lines_are_shown_and_stored(
         assert dropped.text not in session.scalars(select(models.CVVersion.markdown)).one()
 
 
+def summary_line(engine: Engine) -> models.CVLine | None:
+    with Session(engine) as session:
+        return session.scalars(
+            select(models.CVLine).where(models.CVLine.section == "summary")
+        ).one_or_none()
+
+
+def test_the_cv_opens_with_the_approved_summary_of_the_role(
+    imported: Engine, fake: FakeModel, tmp_path: Path
+) -> None:
+    output = generate(tmp_path)
+
+    line = summary_line(imported)
+    assert line is not None
+    assert (line.position, line.status, len(line.fact_ids)) == (1, LineStatus.ACCEPTED, 2)
+    assert line.text.startswith("Backend engineer with production experience")
+    with Session(imported) as session:
+        markdown = session.scalars(select(models.CVVersion.markdown)).one()
+    assert f"## Summary\n\n{line.text}\n\n## Skills" in markdown
+    assert "ROLE backend (choose another with --role)" in output
+    assert "The CV opens with the summary that you approved" in output
+
+
+def test_another_role_can_be_chosen(imported: Engine, fake: FakeModel, tmp_path: Path) -> None:
+    output = generate(tmp_path, POSTING, "--role", "cloud")
+
+    line = summary_line(imported)
+    assert line is not None
+    assert line.text.startswith("Engineer with cloud migration experience")
+    assert "ROLE cloud" in output
+
+
+def test_a_role_without_an_approved_summary_is_reported(
+    imported: Engine, fake: FakeModel, tmp_path: Path
+) -> None:
+    missing = generate(tmp_path, POSTING, "--role", "full_stack")
+    with Session(imported) as session:
+        session.execute(update(models.Summary).values(approved_at=None))
+        session.commit()
+    pending = generate(tmp_path)
+
+    assert "The CV has no summary: there is none for 'full_stack' in 'en'" in missing
+    assert "The CV has no summary: it needs your approval: copilot approve-summary" in pending
+    assert summary_line(imported) is None
+
+
+def test_a_summary_that_the_judge_rejects_is_left_out(
+    imported: Engine, fake: FakeModel, tmp_path: Path
+) -> None:
+    fake.judge = lambda line: "It says too much." if line["section"] == "summary" else None
+
+    output = generate(tmp_path)
+
+    line = summary_line(imported)
+    assert line is not None
+    assert (line.status, line.attempts, line.position) == (LineStatus.DROPPED, 1, None)
+    assert "The CV has no summary: the approved one was dropped" in output
+    assert "meaning: It says too much." in output
+
+
 def test_spanish_uses_only_spanish_variants_and_lists_the_rest(
     imported: Engine, fake: FakeModel, tmp_path: Path
 ) -> None:
@@ -178,6 +239,7 @@ def test_spanish_uses_only_spanish_variants_and_lists_the_rest(
         cv = session.scalars(select(models.CVVersion)).one()
     assert "### Ingeniera Backend Senior, Acme Robotics" in cv.markdown
     assert "Reduje la latencia p95" in cv.markdown
+    assert "## Resumen\n\nIngeniera backend con experiencia" in cv.markdown
     assert "## Proyectos\n\n### Trail Alerts (2016 – 2019)" in cv.markdown  # noqa: RUF001
     assert "carriers" not in cv.markdown
     assert cv.base_cv_id is None
