@@ -74,7 +74,7 @@ there is no approved one, the CV has no summary. The result shows:
 - the lines that differ from the text you approved,
 - the lines that were dropped, and why,
 - the facts that have no approved variant in that language,
-- the relevant facts and the projects that were left out, because of a limit or for lack of room.
+- the relevant facts and the projects that were left out, because other lines add more.
 
 The PDF and the Markdown go to `private/cvs`, which Git ignores. They contain your contact details,
 so if you choose another folder with `--output`, keep it out of the repository.
