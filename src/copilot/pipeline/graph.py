@@ -1,12 +1,16 @@
 """The state machine that turns the facts found for a posting into checked CV lines.
 
-    assess coverage -> select -> draft -> validate -> judge -> fit the skills, or back to draft
+    assess coverage -> select -> draft -> validate -> judge -> back to draft while a line is pending
+                                            -> restore the approved texts -> fit the skills
+
+A line keeps the text that the maintainer approved. The model is only asked for another one when
+that text fails a check, or when the CV takes more than a page and a shorter line can save room.
 
 It reads neither the database nor files: `copilot.pipeline.generation` loads the input and stores
 the result. That way the tests and the evals run exactly the same graph (docs/spec.md, section 6).
 """
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
 from enum import StrEnum
@@ -40,8 +44,11 @@ from copilot.pipeline.selection import (
     PageCounter,
     PlannedLine,
     Selection,
+    Skill,
     fit_skills,
+    restore_texts,
     select_lines,
+    shortest_skills,
     skills_line,
 )
 from copilot.validation import check_details, judge_lines, validate_cv_line
@@ -88,6 +95,14 @@ class LineProgress:
     """The text under review, or the accepted one."""
     failures: tuple[Failure, ...] = ()
     accepted: bool = False
+    refused: tuple[Rejection, ...] = ()
+    """Why the approved text could not come back to a line that was rewritten to save room."""
+
+    @property
+    def why_not_approved(self) -> tuple[Rejection, ...]:
+        """What the checks found in the approved text. Empty if they found nothing."""
+        tried = (f.rejections for f in self.failures if f.text == self.plan.source)
+        return next(tried, self.refused)
 
     @property
     def outcome(self) -> Outcome:
@@ -140,6 +155,8 @@ class State(TypedDict, total=False):
     coverage: tuple[RequirementCoverage, ...]
     selection: Selection
     lines: tuple[LineProgress, ...]
+    fits: bool
+    """Whether the approved texts already fit in one page, so that no shorter line can help."""
 
 
 @dataclass(frozen=True)
@@ -170,7 +187,28 @@ def _select(state: State) -> State:
         role=given.role,
         summary=given.summary,
     )
-    return {"selection": selection, "lines": tuple(map(LineProgress, selection.lines))}
+    lines = tuple(map(LineProgress, selection.lines))
+    fits = given.count_pages(_measured(lines, selection.skills)) <= 1
+    return {"selection": selection, "lines": lines, "fits": fits}
+
+
+def _measured(lines: Iterable[LineProgress], skills: Sequence[Skill]) -> list[DraftLine]:
+    """The lines as the page is measured, with the fewest skills."""
+
+    def measured(line: LineProgress) -> DraftLine:
+        if line.plan.section is not Section.SKILLS:
+            return line.line
+        # A retry can have removed names from the list.
+        listed = _listed(line, skills)
+        return line.plan.with_text(skills_line(shortest_skills(listed)).source)
+
+    return [measured(line) for line in lines]
+
+
+def _listed(line: LineProgress, skills: Sequence[Skill]) -> list[Skill]:
+    """The skills that the text of the line names."""
+    names = set(line.text.split(SKILL_SEPARATOR))
+    return [skill for skill in skills if skill.name in names]
 
 
 def _draft(state: State, runtime: Runtime[Context]) -> State:
@@ -190,7 +228,7 @@ def _draft(state: State, runtime: Runtime[Context]) -> State:
         )
 
     pending = [line for line in state["lines"] if line.outcome is Outcome.PENDING]
-    to_model = [line for line in pending if not _uses_approved_text(line)]
+    to_model = [line for line in pending if not _uses_approved_text(line, fits=state["fits"])]
     drafts = draft_texts(
         runtime.context.client,
         [request(line) for line in to_model],
@@ -205,11 +243,11 @@ def _draft(state: State, runtime: Runtime[Context]) -> State:
     }
 
 
-def _uses_approved_text(line: LineProgress) -> bool:
+def _uses_approved_text(line: LineProgress, *, fits: bool) -> bool:
     """Whether the next draft is the approved text itself, without asking the model."""
     if not line.failures:
-        # There is nothing to adapt in the name of a degree or in a list of skills.
-        return line.plan.section not in (Section.EXPERIENCE, Section.PROJECTS)
+        # There is nothing to shorten in the name of a degree or in a list of skills.
+        return fits or line.plan.section not in (Section.EXPERIENCE, Section.PROJECTS)
     # A good fact must not be lost to bad rewrites: the last try is the text that was approved.
     tried = {failure.text for failure in line.failures}
     return len(line.failures) == MAX_LINE_ATTEMPTS - 1 and line.plan.source not in tried
@@ -226,19 +264,25 @@ def known_technologies(
     return [*technologies, *asked]
 
 
+def _broken_rules(
+    given: TailoringInput, line: DraftLine, known: Sequence[Technology]
+) -> tuple[Rejection, ...]:
+    return validate_cv_line(
+        line,
+        given.facts,
+        known_technologies=known,
+        variants=given.variants,
+        language=given.language,
+        summary=given.summary,
+    )
+
+
 def _validate(state: State) -> State:
     given = state["input"]
     known = known_technologies(given.technologies, given.requirements)
 
     def check(line: LineProgress) -> LineProgress:
-        rejections = validate_cv_line(
-            line.line,
-            given.facts,
-            known_technologies=known,
-            variants=given.variants,
-            language=given.language,
-            summary=given.summary,
-        )
+        rejections = _broken_rules(given, line.line, known)
         # When the approved text itself was rejected, the part to cut can be one of its details.
         if all(failure.text != line.plan.source for failure in line.failures):
             lost = check_details(line.line, line.plan.source, given.facts, known)
@@ -281,6 +325,50 @@ def route_after_checks(state: State) -> Literal["draft", "finished"]:
     return "draft" if pending else "finished"
 
 
+def _restore(state: State, runtime: Runtime[Context]) -> State:
+    """Give the approved text back to every rewritten line that has room for it.
+
+    Nothing gets into the CV unchecked: the approved text goes through the rules and the judge
+    first, like any draft. One that failed them before is not tried again.
+    """
+    given = state["input"]
+    accepted = [line for line in state["lines"] if line.accepted]
+    rewritten = {
+        position: line
+        for position, line in enumerate(accepted)
+        if line.text != line.plan.source and not line.why_not_approved
+    }
+    if not rewritten:
+        return {}
+
+    known = known_technologies(given.technologies, given.requirements)
+    approved = {
+        position: line.plan.with_text(line.plan.source) for position, line in rewritten.items()
+    }
+    refused = {position: _broken_rules(given, line, known) for position, line in approved.items()}
+    passed = [position for position, rejections in refused.items() if not rejections]
+    verdicts = judge_lines(
+        runtime.context.client, [approved[position] for position in passed], given.facts
+    )
+    for position, verdict in zip(passed, verdicts, strict=True):
+        refused[position] = (verdict,) if verdict else ()
+
+    restored = restore_texts(
+        _measured(accepted, state["selection"].skills),
+        {position: line.text for position, line in approved.items() if not refused[position]},
+        given.count_pages,
+    )
+    changed = {
+        line.plan: replace(
+            line,
+            draft=line.plan.source if position in restored else line.draft,
+            refused=refused[position],
+        )
+        for position, line in rewritten.items()
+    }
+    return {"lines": tuple(changed.get(line.plan, line) for line in state["lines"])}
+
+
 def _fit(state: State) -> State:
     """Leave the skills that fit in the page, now that no other line can change."""
     selection = state["selection"]
@@ -289,9 +377,9 @@ def _fit(state: State) -> State:
     if listed is None:
         return {}
     # A retry can have removed names from the list.
-    names = set(listed.text.split(SKILL_SEPARATOR))
+    names = _listed(listed, selection.skills)
     skills = fit_skills(
-        [skill for skill in selection.skills if skill.name in names],
+        names,
         [line.line for line in accepted if line is not listed],
         state["input"].count_pages,
     )
@@ -314,13 +402,17 @@ def _build_graph() -> CompiledStateGraph[State, Context, State, State]:
     graph.add_node("draft", _draft)
     graph.add_node("validate", _validate)
     graph.add_node("judge", _judge)
+    graph.add_node("restore", _restore)
     graph.add_node("fit", _fit)
     graph.add_edge(START, "assess")
     graph.add_edge("assess", "select")
     graph.add_edge("select", "draft")
     graph.add_edge("draft", "validate")
     graph.add_edge("validate", "judge")
-    graph.add_conditional_edges("judge", route_after_checks, {"draft": "draft", "finished": "fit"})
+    graph.add_conditional_edges(
+        "judge", route_after_checks, {"draft": "draft", "finished": "restore"}
+    )
+    graph.add_edge("restore", "fit")
     graph.add_edge("fit", END)
     return graph.compile()
 

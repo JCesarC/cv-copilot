@@ -13,7 +13,7 @@ little. Here every CV is read in three ways that do not depend on what the graph
 import re
 import tomllib
 from collections.abc import Iterator, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Self
 
 from anthropic import Anthropic
@@ -37,7 +37,7 @@ from copilot.render import build_document, render_markdown
 from copilot.validation import judge_lines, validate_cv_line
 from evals.coverage import level
 from evals.posting_analysis import ROOT, load_cases
-from evals.sample import CONTACT, SampleProfile, tailoring_input
+from evals.sample import CONTACT, SampleProfile, every_character_counts, tailoring_input
 
 CASES = ROOT / "evals" / "cases" / "tailoring.toml"
 
@@ -67,6 +67,9 @@ class ExpectedCoverage(DomainModel):
 class TailoringCase(DomainModel):
     posting: str
     languages: tuple[Language, ...] = (Language.EN,)
+    no_room: bool = False
+    """One more CV, in the first language, as if every character that is cut saved a page. It is
+    the only way to run the drafting model on profiles this small."""
     absent: tuple[str, ...]
     coverage: tuple[ExpectedCoverage, ...]
 
@@ -85,16 +88,19 @@ class Run:
 
     case: TailoringCase
     language: Language
+    no_room: bool = False
 
     @property
     def name(self) -> str:
-        return f"{self.case.posting} [{self.language}]"
+        tight = ", tight" if self.no_room else ""
+        return f"{self.case.posting} [{self.language}{tight}]"
 
 
 def load_runs() -> tuple[Run, ...]:
-    return tuple(
-        Run(case, language) for case in load_tailoring_cases() for language in case.languages
-    )
+    cases = load_tailoring_cases()
+    runs = [Run(case, language) for case in cases for language in case.languages]
+    runs += [Run(case, case.languages[0], no_room=True) for case in cases if case.no_room]
+    return tuple(runs)
 
 
 @dataclass(frozen=True)
@@ -120,6 +126,8 @@ class RunScore:
 def run_sample(client: Anthropic, profile: SampleProfile, run: Run) -> RunScore | LLMError:
     posting = next(case for case in load_cases() if case.posting == run.case.posting)
     given = tailoring_input(posting, profile, language=run.language)
+    if run.no_room:
+        given = replace(given, count_pages=every_character_counts)
     try:
         result = tailor(client, given)
         unsupported = (

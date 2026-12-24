@@ -1,4 +1,4 @@
-"""Adapt approved texts to a posting by shortening or reordering them (docs/spec.md, section 6)."""
+"""Shorten approved texts, when the page or a check asks for it (docs/spec.md, section 6)."""
 
 import json
 from collections.abc import Sequence
@@ -10,13 +10,10 @@ from copilot.domain import DomainModel, Language, Rejection
 from copilot.llm import generate
 
 SYSTEM_PROMPT = """\
-You adapt the lines of a CV to a job posting. The candidate has approved every text word by word, \
-so the best answer is often the same text, unchanged.
-
-Change a text only when it helps the reader of this posting:
-- move to the front the part that answers what the posting asks for, or
-- cut words that do not matter for it, if the text takes more than about 35 words. A shorter text \
-fits in two lines of the page, and cutting it gains nothing.
+You shorten the lines of a CV. The candidate has approved every text word by word, so you are only \
+asked about a line for one of two reasons:
+- the CV takes more pages than it should, and a shorter line can save room, or
+- the text was rejected, and the line comes with the drafts and the reasons.
 
 How to change it
 - Use only the words of the approved text, in the same form: do not replace a word with a synonym, \
@@ -28,6 +25,10 @@ says it too.
 loses one.
 - Keep the result of the work, such as what became faster, cheaper or possible. It is the reason \
 to read the line.
+- Cut what matters least to the reader of this posting. A row of the page holds about 16 words, so \
+a cut helps most when the text ends up with one row less.
+- Do not only change the order of the words: a line that takes the same room goes back to the \
+approved text.
 - The result is one natural, grammatical sentence without a heading, in sentence case.
 - If you cannot do that, return the approved text as it is.
 

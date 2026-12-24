@@ -17,7 +17,10 @@ from copilot import cli
 from copilot.db import models
 from copilot.db.engine import DATABASE_URL_VARIABLE, database_url
 from copilot.db.models import EMBEDDING_DIMENSIONS
+from copilot.domain import Contact
+from copilot.pipeline import generation
 from copilot.pipeline.analysis import AnalysisResult
+from copilot.render import CVDocument, Template, render_markdown
 from evals.posting_analysis import load_cases
 from evals.sample import PROFILE
 
@@ -106,6 +109,16 @@ def fake(monkeypatch: pytest.MonkeyPatch) -> FakeModel:
         cli, "analyze_posting", lambda client, text: AnalysisResult(case.expected, ())
     )
     return fake
+
+
+@pytest.fixture
+def no_room(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A page that nothing fits in, so that the lines are drafted and every cut is kept."""
+
+    def count_pages(document: CVDocument, contact: Contact, template: Template) -> int:
+        return len(render_markdown(document, contact))
+
+    monkeypatch.setattr(generation, "count_pages", count_pages)
 
 
 @pytest.fixture

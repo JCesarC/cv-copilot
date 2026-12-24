@@ -104,7 +104,8 @@ def test_contact_details_never_reach_the_model(
 ) -> None:
     generate(tmp_path)
 
-    assert len(fake.calls) == 3
+    # Coverage and judge: with room in the page, nothing is drafted.
+    assert len(fake.calls) == 2
     for value in CONTACT:
         assert value not in str(fake.calls)
 
@@ -127,8 +128,19 @@ def test_generating_again_replaces_the_coverage_and_keeps_both_cvs(
     assert len(list(tmp_path.glob("*.pdf"))) == 2
 
 
-def test_dropped_and_rewritten_lines_are_shown_and_stored(
+def test_a_cv_with_room_keeps_every_approved_text(
     approved_profile: Engine, fake: FakeModel, tmp_path: Path
+) -> None:
+    fake.draft = lambda line: line["approved_text"].replace("Reduced CI time", "CI time")
+
+    output = generate(tmp_path)
+
+    assert "REWRITTEN" not in output
+    assert [name for name, _ in fake.calls] == ["coverage", "judge"]
+
+
+def test_dropped_and_rewritten_lines_are_shown_and_stored(
+    approved_profile: Engine, fake: FakeModel, no_room: None, tmp_path: Path
 ) -> None:
     fake.judge = lambda line: "It says too much." if "carriers" in line["text"] else None
     fake.draft = lambda line: line["approved_text"].replace("Reduced CI time", "CI time")
@@ -137,6 +149,7 @@ def test_dropped_and_rewritten_lines_are_shown_and_stored(
 
     assert "REWRITTEN, compared with the text you approved (1)" in output
     assert "+ CI time from 25 to 8 minutes" in output
+    assert "your text would have made the CV a page longer" in output
     assert "DROPPED, because every draft failed the checks (1)" in output
     assert "meaning: It says too much." in output
     with Session(approved_profile) as session:

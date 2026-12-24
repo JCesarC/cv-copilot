@@ -1,11 +1,13 @@
 """The fictional profile in memory, as if it had been imported and every variant approved."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from uuid import NAMESPACE_URL, UUID, uuid5
 
 from copilot.domain import (
     Contact,
+    DraftLine,
     Fact,
     FactSource,
     FactVariant,
@@ -61,6 +63,14 @@ def load_sample_profile() -> SampleProfile:
         for entry in file.summaries
     )
     return SampleProfile(facts, tuple(variants), tuple(catalog.changes()), summaries)
+
+
+def every_character_counts(lines: Sequence[DraftLine]) -> int:
+    """A page counter for which every cut saves room, so that the drafting model is asked.
+
+    The fictional CVs fit in one page with their approved texts, and then no line is drafted.
+    """
+    return sum(len(line.text) for line in lines)
 
 
 def tailoring_input(

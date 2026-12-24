@@ -71,10 +71,13 @@ there is no approved one, the CV has no summary. The result shows:
 
 - how well the facts cover each requirement,
 - the role, and whether the CV has a summary,
-- the lines that differ from the text you approved,
+- the lines that differ from the text you approved, and why,
 - the lines that were dropped, and why,
 - the facts that have no approved variant in that language,
 - the relevant facts and the projects that were left out, because other lines add more.
+
+The CV uses your approved texts. A model shortens a line only to save a page, or when the text does
+not pass a check.
 
 The PDF and the Markdown go to `private/cvs`, which Git ignores. They contain your contact details,
 so if you choose another folder with `--output`, keep it out of the repository.

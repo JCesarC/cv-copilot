@@ -30,6 +30,7 @@ from evals.sample_set import (
 PROFILE = load_sample_profile()
 RUNS = load_runs()
 BACKEND = next(run for run in RUNS if run.case.posting == "backend-engineer.md")
+TIGHT = next(run for run in RUNS if run.no_room)
 
 
 def input_of(run: Run) -> TailoringInput:
@@ -68,6 +69,15 @@ def test_no_approved_text_says_what_has_to_be_absent(case: TailoringCase) -> Non
     texts = [variant.text for variant in PROFILE.variants] + [s.text for s in PROFILE.summaries]
 
     assert not list(names_without_support(case.absent, "\n".join(texts)))
+
+
+def test_the_drafting_model_is_only_asked_when_there_is_no_room() -> None:
+    fits, tight = perfect_model(BACKEND), perfect_model(TIGHT)
+
+    sample(BACKEND, fits)
+    sample(TIGHT, tight)
+
+    assert (len(fits.prompts("draft")), len(tight.prompts("draft"))) == (0, 1)
 
 
 @pytest.mark.parametrize("run", RUNS, ids=lambda run: run.name)
@@ -140,9 +150,10 @@ def test_a_rewritten_line_is_judged_again_alone() -> None:
 
     fake.judge = judge
 
-    score = sample(BACKEND, fake)
+    score = sample(TIGHT, fake)
 
-    assert len(fake.prompts("judge")) == 2
+    # The drafts, the approved text of the rewritten line, and the rewrite again.
+    assert len(fake.prompts("judge")) == 3
     assert len(fake.prompts("judge")[-1]["lines"]) == 1
     assert [claim.split(": ")[1] for claim in score.unsupported] == ["It says too much."]
     text = "\n".join(describe_run(score))
