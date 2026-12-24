@@ -13,9 +13,10 @@ runs the evals on it. Per million input and output tokens, [Opus 5.6 costs US$4 
 
 ## Decision
 
-- **Posting analysis, drafting and the judge use Claude Haiku 5.5, at medium effort.**
-  **Coverage uses Claude Sonnet 5.6:** with Haiku 5.5 it gave a requirement more support than the
-  facts do, and its accuracy over the sample CVs fell to 0.85.
+- **Posting analysis and drafting use Claude Haiku 5.5, at medium effort.**
+- **Coverage and the judge use Claude Sonnet 5.6,** because Haiku 5.5 did not pass their evals.
+  Coverage gave a requirement more support than the facts do, and its accuracy over the sample CVs
+  fell to 0.85. The judge accepted two shortened lines that changed what the fact says.
 - **A step moves to Claude Sonnet 5.6 only if it does not pass the evals.** The thresholds of the
   evals do not change to let a model pass.
 - **The evals report the tokens and the cost of each run,** so the next choice is made with numbers.
@@ -26,11 +27,11 @@ runs the evals on it. Per million input and output tokens, [Opus 5.6 costs US$4 
 | --- | --- |
 | Keep Opus 5.6 | 40 times the price of Haiku 5.5 per token, without a measurement that says it is needed |
 | Sonnet 5.6 everywhere | Half the price of Opus, still 20 times that of Haiku |
-| Haiku to draft and a bigger model to judge | The judge is the check that matters most, but the labeled cases can tell whether the small one is enough |
+| Haiku 5.5 everywhere | The cheapest, but coverage and the judge did not pass the evals |
 
 ## Consequences
 
-- A CV and a run of the evals cost a fraction of what they did. Coverage is most of what is left.
+- A CV and a run of the evals cost a fraction of what they did. Coverage and the judge are most of what is left.
 - A smaller model can miss more: a requirement in a posting, a fact that shows one, or a change of
   meaning. Code still rejects what the facts do not show, and the maintainer still approves the diff.
 - The labeled cases are few, so passing them does not prove that the models are equal.
