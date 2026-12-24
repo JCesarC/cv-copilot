@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Draft 0.8 |
+| Status | Draft 0.9 |
 | Maintainer | JCesarC |
 | Last updated | 2026-12-24 |
 | Repository | `cv-copilot` |
@@ -80,6 +80,7 @@ Rules the schema has to support:
 - **One vocabulary of technologies.** Every name and alias belongs to a single technology, so rule 3 in section 7 has one answer for each term.
 - **Language.** `facts.language` is the language the fact was recorded in and selects its text search configuration. `fact_variants.title` holds the localized title when it differs from the recorded one. Each language has at most one active base CV.
 - **Coverage.** Each requirement has exactly one `coverage` row. Its supporting facts, if any, are in `coverage_facts`.
+- **Approval and applications.** Approving a CV stores the base CV it was compared with. An application takes its posting from the CV, and turns the CV from approved to sent, so each version is sent once.
 - **Dropped lines** are stored with status `dropped`, no position, and the rule and reason in `rejection`. They are never rendered.
 
 Retrieval is hybrid: PostgreSQL full-text search and pgvector cosine similarity, merged with reciprocal rank fusion (RRF); see [ADR 0003](adr/0003-hybrid-search-with-rrf.md). Embeddings are computed locally; see [ADR 0001](adr/0001-local-embeddings.md).
@@ -114,6 +115,7 @@ flowchart TD
 - **Summary:** the CV opens with the approved summary of the role, word for word. The title of the posting names the role: code looks for full stack, backend, AI and cloud, in that order, and otherwise it is software. The maintainer can choose another. A summary that a check rejects is dropped without a retry, because its text cannot change. Without an approved one for the role and the language, the CV has no summary and the result says why. See [ADR 0007](adr/0007-summaries-are-written-by-the-maintainer.md).
 - **Language:** CVs are in English by default. Spanish is generated only when the maintainer asks for it with `--lang es`. The pipeline never translates: except for the skills, a line can only come from a variant or a summary approved in the language of the CV. Facts without one are left out and listed in the result, so the maintainer can write and approve the missing variant.
 - **Base CV:** the diff uses the active base CV in the same language. If there is none, every line is shown as new.
+- **Diff:** it compares content and not positions, because a tailored CV reorders its lines on purpose. Each line is paired with the most similar one of the base CV and shown as equal, changed or new, and what only the base CV has is listed at the end. A line under another job is a change, even with the same words. Case, a final period and the way to write a range of dates are not. See [ADR 0008](adr/0008-approve-by-content-and-check-again.md).
 - **Analysis:** the title, the company and every requirement are excerpts of the posting, in its language. Code discards whatever the posting does not say, and the maintainer sees what was discarded. A list item is one requirement even if it names several things: coverage can mark it as partial. See [ADR 0004](adr/0004-quote-the-posting.md).
 - **Rendering:** a line carries only its own text. The section heading, job title, organization and dates around it are printed from the facts the line cites, so no model writes them.
   - `cv_lines.section` is one of `summary`, `skills`, `experience`, `projects`, `education`, `credentials` (certifications and courses) and `languages`. They are printed in that order. Projects, education, credentials and languages only take facts of their own kinds, and experience only takes work.
@@ -131,7 +133,7 @@ flowchart TD
 3. Technologies must exist in the referenced facts (alias-aware).
 4. Organizations, titles and dates must match the referenced facts, and dates must not be more precise than the fact. A title may also match the localized title of an approved variant of those facts.
 5. The LLM judge compares each line with its facts and rejects changes in meaning (for example, "led" where the fact says "contributed").
-6. A CV version can only be marked approved after the maintainer reviews its diff against the base CV.
+6. A CV version can only be marked approved after the maintainer reviews its diff against the base CV. Just before the review, rules 1 to 4 and 7 run again with the facts as they are now.
 7. Every line must cite variants of the referenced facts that are approved in the language of the CV, and can only use their words. There are two exceptions, which cite no variant: the skills line can only list technologies of its facts, and the summary has to be the approved one, word for word and with its facts.
 
 Rules 2 to 4 also run when a variant is submitted for approval, and rules 1 to 4 when a summary is, so an unsupported number cannot enter through them.
@@ -150,7 +152,7 @@ How the deterministic rules read a line. When in doubt they reject it: a rejecte
 
 ## 8. Interfaces
 
-- **CLI (M0):** `copilot ingest-facts <file>`, `copilot approve-variant <variant_id>`, `copilot approve-summary <summary_id>`, `copilot analyze <posting>`, `copilot generate <posting> --template backend --lang en`, `copilot approve <cv_id>`, `copilot log-application`.
+- **CLI (M0):** `copilot ingest-facts <file>`, `copilot approve-variant <variant_id>`, `copilot approve-summary <summary_id>`, `copilot analyze <posting>`, `copilot generate <posting> --template backend --lang en`, `copilot approve <cv_id>`, `copilot log-application <cv_id> --channel <where>`.
   - `ingest-facts` reads a hand-written TOML file with the contact details, the paths of the base CVs (Markdown), the facts with their variants, and the summaries, which name their facts by key. `data/sample/profile.toml` documents the format. The maintainer's own file goes in `private/`.
   - It shows what is new or changed and saves it, as verified, only after the maintainer confirms. If the answer is no, nothing is saved.
   - Each fact has a `key` that never changes, and its ID is derived from it. Running the import again therefore updates edited facts and does not duplicate the rest. The same fact under another key is rejected.
@@ -159,7 +161,8 @@ How the deterministic rules read a line. When in doubt they reject it: a rejecte
   - `generate` takes the ID of an analyzed posting or a text file, which it analyzes first if it is new. It shows the coverage, the lines that differ from their approved text, the dropped lines and the facts without an approved variant.
   - It stores the CV as a draft and writes the PDF and the Markdown to `private/cvs`, or to the folder given with `--output`. If no experience line passes the checks, it stores nothing.
   - `--lang` defaults to `en`. `--role` chooses the summary, and by default the title of the posting does.
-  - `log-application` is a basic record: posting, approved CV version, date, channel, status and notes.
+  - `approve` checks the draft again, shows its diff against the base CV and the lines that a model rewrote, and asks. If a fact, a text or a contact detail has changed since the CV was generated, it refuses and asks for a new one. It also makes sure that the PDF in the folder is the one of the approved lines.
+  - `log-application` is a basic record: posting, approved CV version, date, channel, status and notes. It only takes an approved CV that was not sent before. The date is today unless `--date` says otherwise, and never in the future.
 - **MCP server (M1):** tools `search_facts`, `analyze_posting`, `coverage_report`, `generate_cv`, `validate_cv`, `record_application`, `add_credential` and `gap_radar`. The server does not trust the model: every tool validates its inputs and outputs server-side.
   - `add_credential` records a course or certification from any MCP client. It stays unverified until the maintainer runs `copilot verify-fact <fact_id>` (also M1): a model can propose a fact, but only the maintainer can make it usable.
 - **REST API and web UI (M3, optional):** FastAPI endpoints for a Next.js interface with the diff, approvals and an applications dashboard.
@@ -168,7 +171,8 @@ How the deterministic rules read a line. When in doubt they reject it: a rejecte
 
 - **Sample set (M0):** a small set of fictional postings with expected requirements, facts and lines, run by CI as soon as posting analysis exists. It contains no real data.
 - **Posting analysis (M0):** `uv run python -m evals` reports the F1 of the requirements, of their technologies, of must against nice and of the posting details. It fails if the model returns anything that the posting does not say, even though the code discards it.
-- **Tailoring (M0):** the same command checks a few labeled requirements against projects, and fails if a project passes for work experience. It measures the judge against hand-labeled lines, summaries included, and fails if it accepts an unsupported one. It also runs the whole pipeline on one posting and prints the result.
+- **Tailoring (M0):** the same command checks a few labeled requirements against projects, and fails if a project passes for work experience. It measures the judge against hand-labeled lines, summaries included, and fails if it accepts an unsupported one.
+- **Whole CVs (M0):** the same command generates a CV for every posting of the sample set, and one more in Spanish. It fails on any unsupported claim, and on any requirement whose coverage is above its label. The claims are looked for without trusting the pipeline: the deterministic rules run again on the final lines, the judge reads each rewritten line again by itself, and the names that the posting asks for and no fact shows must not be in the CV. It reports the coverage accuracy and the expected facts that a CV does not use.
 - **Golden cases (M1):** real tailoring sessions converted into anonymized cases (posting, expected facts, approved lines). The public repository uses only the fictional profile.
 - **Metrics:** unsupported claims (must be 0), requirement extraction F1, coverage accuracy, fact selection precision@k against the golden cases, judge agreement with human labels, and ATS readability checks (text extractable from the PDF, single column, standard headings).
 - **CI:** evals run on changes to prompts, the pipeline or the validators, and fail on any unsupported claim from M0. From M2 they also fail on a metric drop beyond its threshold. A merge to `main` requires both checks, `checks` and `evals`. The second one runs on every pull request and passes without calling the model when nothing it measures has changed.
@@ -210,6 +214,7 @@ cv-copilot/
     facts/          # profile file, import and approval of variants and summaries
     mcp/            # MCP server and tools
     pipeline/       # posting analysis, LangGraph graph and nodes
+    applications/   # diff against the base CV, approval and application log
     retrieval/      # full-text search, pgvector and RRF
     validation/     # deterministic validators and LLM judge
     render/         # Markdown and PDF, with one Typst template per role

@@ -7,12 +7,10 @@ from fake_model import FakeModel
 
 from copilot.domain import (
     CoverageStatus,
-    Language,
     LineRule,
     Rejection,
     RequirementCoverage,
 )
-from copilot.pipeline.graph import tailor
 from copilot.validation import validate_line
 from evals.coverage import (
     describe_coverage,
@@ -20,12 +18,10 @@ from evals.coverage import (
     run_coverage,
     score_coverage,
 )
-from evals.posting_analysis import load_cases
-from evals.sample import load_sample_profile, tailoring_input
+from evals.sample import load_sample_profile
 from evals.tailoring import (
     LabeledLine,
     describe_judge,
-    describe_result,
     load_labeled_lines,
     score_judge,
 )
@@ -96,15 +92,3 @@ def test_every_coverage_case_reaches_the_model_with_its_facts() -> None:
     shown = [len(item["facts"]) for item in prompt["requirements"]]
     assert shown == [len(case.facts) for case in load_coverage_cases()]
     assert score.overstated == ()
-
-
-@pytest.mark.parametrize("language", list(Language))
-@pytest.mark.parametrize("case", load_cases(), ids=lambda case: case.posting)
-def test_the_sample_runs_through_the_pipeline(case: object, language: Language) -> None:
-    given = tailoring_input(case, PROFILE, language=language)  # type: ignore[arg-type]
-
-    result = tailor(FakeModel().server().client(), given)
-
-    assert result.accepted
-    assert result.dropped == ()
-    assert "0 dropped" in "\n".join(describe_result(given, result, PROFILE))

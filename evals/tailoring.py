@@ -1,8 +1,4 @@
-"""Check the judge against hand-labeled lines, and run the whole pipeline once with the real model.
-
-The pipeline run has no expected result yet: it shows that the prompts work together. The expected
-facts and lines of every posting come with the acceptance of M0 (docs/spec.md, section 9).
-"""
+"""Check the judge against hand-labeled lines (docs/spec.md, section 9)."""
 
 import tomllib
 from collections.abc import Iterator, Sequence
@@ -13,14 +9,11 @@ from anthropic import Anthropic
 from pydantic import model_validator
 
 from copilot.domain import DomainModel, DraftLine, FactKind, Rejection, Section
-from copilot.pipeline.graph import TailoringInput, TailoringResult
 from copilot.validation import judge_lines
 from evals.posting_analysis import ROOT
 from evals.sample import SampleProfile
 
 CASES = ROOT / "evals" / "cases" / "judge.toml"
-POSTING = "backend-engineer.md"
-"""The posting of the whole run."""
 
 
 class LabeledLine(DomainModel):
@@ -95,17 +88,3 @@ def describe_judge(score: JudgeScore) -> Iterator[str]:
         yield f"    accepted, but {item.why}: {item.text}"
     for item, rejection in score.refused:
         yield f"    rejected a supported line: {item.text}\n        {rejection.reason}"
-
-
-def describe_result(
-    given: TailoringInput, result: TailoringResult, profile: SampleProfile
-) -> Iterator[str]:
-    yield f"Pipeline on {POSTING}: {len(result.accepted)} lines, {len(result.dropped)} dropped"
-    for requirement, item in zip(given.requirements, result.coverage, strict=True):
-        facts = ", ".join(profile.key(fact_id) for fact_id in item.fact_ids)
-        yield f"    [{item.status}] {requirement.text}" + (f" <- {facts}" if facts else "")
-    for line in result.lines:
-        yield f"    {line.outcome}, attempt {line.attempts}: {line.text}"
-        for failure in line.failures:
-            reasons = "; ".join(rejection.reason for rejection in failure.rejections)
-            yield f"        rejected: {failure.text}\n            {reasons}"

@@ -43,6 +43,11 @@ def load_coverage_cases() -> tuple[CoverageCase, ...]:
     return CoverageCases.model_validate(tomllib.loads(CASES.read_text(encoding="utf-8"))).cases
 
 
+def level(status: CoverageStatus) -> int:
+    """How much a status says that the candidate can show."""
+    return _ORDER.index(status)
+
+
 @dataclass(frozen=True)
 class CoverageScore:
     total: int
@@ -79,9 +84,6 @@ def score_coverage(
     cases: Sequence[CoverageCase], coverage: Sequence[RequirementCoverage]
 ) -> CoverageScore:
     pairs = list(zip(cases, coverage, strict=True))
-
-    def level(status: CoverageStatus) -> int:
-        return _ORDER.index(status)
 
     return CoverageScore(
         total=len(pairs),

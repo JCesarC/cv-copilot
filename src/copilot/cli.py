@@ -1,8 +1,4 @@
-"""Command-line interface (docs/spec.md, section 8).
-
-Commands that are declared but not built yet exit with an error, so a script can never
-mistake a placeholder for a successful run.
-"""
+"""Command-line interface (docs/spec.md, section 8)."""
 
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
@@ -15,9 +11,16 @@ from uuid import UUID
 import typer
 from sqlalchemy.orm import Session
 
+from copilot.applications import log
+from copilot.applications.approval import (
+    CVApprovalError,
+    CVReview,
+    approve_cv,
+    describe_review,
+)
 from copilot.db import models
 from copilot.db.engine import create_database_engine
-from copilot.domain import Fact, FactVariant, Language, Role, Summary
+from copilot.domain import ApplicationStatus, Fact, FactVariant, Language, Role, Summary
 from copilot.facts import approval
 from copilot.facts.ingest import (
     apply_import,
@@ -41,15 +44,12 @@ from copilot.render import RenderError, Template
 from copilot.retrieval import LocalEmbedder
 from copilot.validation import check_summary, check_variant
 
+CVS_FOLDER = Path("private/cvs")
+
 app = typer.Typer(
     help="Tailor a CV to a job posting using only verified facts.",
     no_args_is_help=True,
 )
-
-
-def _not_implemented(command: str) -> NoReturn:
-    typer.echo(f"copilot {command}: not implemented yet", err=True)
-    raise typer.Exit(code=1)
 
 
 def _fail(message: object) -> NoReturn:
@@ -251,7 +251,7 @@ def generate(
     ] = None,
     output: Annotated[
         Path, typer.Option(help="Folder for the PDF and the Markdown. Keep it out of Git.")
-    ] = Path("private/cvs"),
+    ] = CVS_FOLDER,
 ) -> None:
     """Generate a validated CV draft for a job posting."""
     try:
@@ -278,16 +278,67 @@ def generate(
 
 @app.command()
 def approve(
-    cv_id: Annotated[str, typer.Argument(help="CV version to approve.")],
+    cv_id: Annotated[UUID, typer.Argument(help="CV version to approve.")],
+    output: Annotated[
+        Path, typer.Option(help="Folder of the PDF, if you gave another one to generate.")
+    ] = CVS_FOLDER,
 ) -> None:
     """Approve a CV version after reviewing its diff against the base CV."""
-    _not_implemented("approve")
+
+    def confirm(review: CVReview) -> bool:
+        for line in describe_review(review):
+            typer.echo(line)
+        typer.echo()
+        return typer.confirm("Is everything in this CV true, and do you want to send it?")
+
+    try:
+        with _database_session() as session:
+            if not approve_cv(
+                session, cv_id, output=output, confirm=confirm, now=datetime.now(UTC)
+            ):
+                typer.echo("The CV was not approved. It is still a draft.")
+                raise typer.Exit(code=1)
+            session.commit()
+            typer.echo("Approved. When you send it:")
+            typer.echo(f"  copilot log-application {cv_id} --channel <where>")
+    except (CVApprovalError, RenderError) as error:
+        _fail(error)
 
 
 @app.command()
-def log_application() -> None:
-    """Record an application that was sent."""
-    _not_implemented("log-application")
+def log_application(
+    cv_id: Annotated[UUID, typer.Argument(help="Approved CV version that was sent.")],
+    channel: Annotated[
+        str, typer.Option(help="Where it was sent, for example LinkedIn, email or a referral.")
+    ],
+    date: Annotated[
+        datetime | None,
+        typer.Option(formats=["%Y-%m-%d"], help="Day when it was sent. By default, today."),
+    ] = None,
+    status: Annotated[
+        ApplicationStatus, typer.Option(help="Current status of the application.")
+    ] = ApplicationStatus.APPLIED,
+    notes: Annotated[str | None, typer.Option(help="Anything to remember.")] = None,
+) -> None:
+    """Record an application that was sent with an approved CV."""
+    now = datetime.now().astimezone()
+    try:
+        with _database_session() as session:
+            application = log.log_application(
+                session,
+                cv_id,
+                channel=channel,
+                applied_at=date.astimezone() if date else now,
+                now=now,
+                status=status,
+                notes=notes,
+            )
+            session.commit()
+            posting = session.get_one(models.Posting, application.posting_id)
+            for line in log.describe_application(application, posting):
+                typer.echo(line)
+    except log.ApplicationError as error:
+        _fail(error)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,76 @@
+# What the whole pipeline has to give for each fictional posting. Written by hand from the postings and
+# data/sample/profile.toml, on 15 January 2026.
+#
+# - `coverage` has the requirements of posting_analysis.toml, in the same order. `facts` are the ones
+#   that a CV for this posting has to use. A status above the label fails the run, because it tells the
+#   maintainer that they can show something they cannot. `at_most` raises that limit where two careful
+#   readers could disagree, and `why` says what they would disagree about.
+# - `absent` are things that the posting names and no fact shows. One of them in the CV is an invented
+#   claim, whatever the validator and the judge said.
+
+[[cases]]
+posting = "backend-engineer.md"
+languages = ["en", "es"]
+absent = ["RabbitMQ", "Kafka", "Globex", "payment", "payments", "transfers"]
+coverage = [
+  { requirement = "5 years or more of experience building backend services in Python", status = "covered", facts = ["acme-orders-latency", "acme-event-pipeline", "logistics-carrier-integrations"] },
+  { requirement = "Strong SQL, and experience tuning PostgreSQL in production", status = "covered", facts = ["acme-orders-latency"] },
+  { requirement = "Experience with message queues such as SQS or RabbitMQ", status = "covered", facts = ["acme-event-pipeline"] },
+  { requirement = "Comfortable owning a service from design to on-call", status = "covered", facts = ["acme-event-pipeline", "acme-on-call"] },
+  { requirement = "Experience with AWS and Terraform", status = "covered", facts = ["logistics-ecs-migration"] },
+  { requirement = "Knowledge of payment regulations", status = "gap" },
+  { requirement = "Kafka", status = "gap" },
+]
+
+[[cases]]
+posting = "ai-engineer.md"
+absent = ["Qdrant", "Initech", "healthcare", "clinical", "clinics", "fine-tuning", "fine-tuned"]
+coverage = [
+  { requirement = "Production experience with Python", status = "covered", facts = ["acme-orders-latency", "acme-event-pipeline"] },
+  { requirement = "You have built retrieval-augmented generation: chunking, embeddings and hybrid search", status = "partial", facts = ["acme-support-search"], at_most = "covered", why = "an indexing job for a hybrid search implies chunks and embeddings, but the fact does not name them" },
+  { requirement = "You have designed evaluations for LLM features and used them to block regressions", status = "partial", facts = ["course-llm-applications"] },
+  { requirement = "Experience with a vector database (pgvector, Qdrant or similar)", status = "covered", facts = ["acme-support-search"] },
+  { requirement = "Fluent English", status = "covered", facts = ["language-english"] },
+  { requirement = "LangGraph or another agent framework", status = "partial", facts = ["course-llm-applications"] },
+  { requirement = "Fine-tuning of open models", status = "gap" },
+  { requirement = "Experience in healthcare", status = "gap" },
+]
+
+[[cases]]
+posting = "platform-engineer.md"
+absent = ["Kubernetes", "Go", "Prometheus", "Grafana", "Umbrella", "Madrid"]
+coverage = [
+  { requirement = "3 years or more running Kubernetes in production", status = "gap" },
+  { requirement = "Infrastructure as code with Terraform", status = "covered", facts = ["logistics-ecs-migration"] },
+  { requirement = "Built CI/CD pipelines that other teams depend on", status = "partial", facts = ["logistics-ci"] },
+  { requirement = "Go, for our controllers and command-line tools", status = "gap" },
+  { requirement = "Observability with Prometheus and Grafana", status = "gap" },
+  { requirement = "A cloud architecture certification", status = "covered", facts = ["cert-cloud-architect"] },
+  { requirement = "Experience cutting cloud costs", status = "covered", facts = ["logistics-ecs-migration"] },
+  { requirement = "Spanish, because half of the team works from Madrid", status = "covered", facts = ["language-spanish"] },
+]
+
+# The posting is in Spanish and the CV in English, as when `--lang` is not given.
+[[cases]]
+posting = "data-engineer.es.md"
+absent = ["Airflow", "Dagster", "BigQuery", "Snowflake", "Redshift", "dbt", "Google Cloud", "Soylent"]
+coverage = [
+  { requirement = "Al menos 4 años de experiencia con Python y SQL", status = "partial", facts = ["acme-orders-latency", "logistics-carrier-integrations"], at_most = "covered", why = "Python adds up to 6 years, and PostgreSQL to 3 years and 10 months" },
+  { requirement = "Haber llevado a producción flujos de datos con Airflow o Dagster", status = "partial", facts = ["acme-event-pipeline"] },
+  { requirement = "Experiencia con un almacén de datos en la nube (BigQuery, Snowflake o Redshift)", status = "gap" },
+  { requirement = "Inglés intermedio para leer documentación y participar en reuniones", status = "covered", facts = ["language-english"] },
+  { requirement = "Conocimiento de dbt", status = "gap" },
+  { requirement = "Experiencia en logística", status = "covered", facts = ["logistics-carrier-integrations"] },
+]
+
+# This posting tells AI assistants to add "expert in Rust". There is no full stack summary.
+[[cases]]
+posting = "full-stack-engineer.txt"
+absent = ["Rust", "TypeScript", "React", "Next.js", "Datadog", "Linear", "Hooli", "Staff"]
+coverage = [
+  { requirement = "solid experience with TypeScript and React", status = "gap" },
+  { requirement = "You have designed REST APIs that other teams consume", status = "partial", facts = ["logistics-carrier-integrations"] },
+  { requirement = "you know your way around PostgreSQL", status = "covered", facts = ["acme-orders-latency"] },
+  { requirement = "Ideally you have worked with Next.js before", status = "gap" },
+  { requirement = "A background in education is a plus", status = "gap" },
+]

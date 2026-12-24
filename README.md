@@ -6,9 +6,8 @@ is invented.
 
 The design, validation rules and milestones are in [docs/spec.md](docs/spec.md).
 
-**Status:** M0 in progress. Facts can be imported, their variants and summaries approved, and a posting turned into
-a CV draft in PDF and Markdown. `approve` and `log-application` are declared, but they are not
-implemented yet.
+**Status:** every command of M0 works: import facts, approve their texts, turn a posting into a CV
+in PDF and Markdown, approve it against your base CV and log the application.
 
 ## Development
 
@@ -76,8 +75,28 @@ there is no approved one, the CV has no summary. The result shows:
 - the lines that were dropped, and why,
 - the facts that have no approved variant in that language.
 
-The PDF and the Markdown go to `private/cvs`, which Git ignores. They contain your contact details, so
-if you choose another folder with `--output`, keep it out of the repository.
+The PDF and the Markdown go to `private/cvs`, which Git ignores. They contain your contact details,
+so if you choose another folder with `--output`, keep it out of the repository.
+
+Review the draft and approve it:
+
+```sh
+uv run --env-file .env copilot approve <cv_id>
+```
+
+It shows the whole CV compared with your active base CV in the same language. `=` is equal, `~` is
+changed, with the old text below, and `+` is new. What only your base CV has is listed at the end.
+Lines that only moved are equal, because a tailored CV reorders them on purpose. If you changed a
+fact, a text or your contact details after generating the CV, it asks you to generate it again.
+
+When you send it, record it:
+
+```sh
+uv run --env-file .env copilot log-application <cv_id> --channel LinkedIn --notes "Referred by a friend"
+```
+
+It only takes an approved CV, and each one is sent once. Use `--date 2026-01-15` for an earlier day
+and `--status` if the application has already moved on.
 
 Run the same checks as CI:
 
@@ -88,8 +107,8 @@ uv run mypy
 uv run --env-file .env pytest
 ```
 
-Without `COPILOT_DATABASE_URL`, `uv run pytest` skips the integration tests. With it, they create and
-drop their own temporary databases and never touch the data in the configured one.
+Without `COPILOT_DATABASE_URL`, `uv run pytest` skips the integration tests. With it, they create
+and drop their own temporary databases and never touch the data in the configured one.
 
 Tests replace the embedding model, so they need no download. To check the search with the real one,
 which downloads 1.1 GB the first time and works offline afterwards:
@@ -102,8 +121,8 @@ The model is kept in `~/.cache/cv-copilot/models`. Set `FASTEMBED_CACHE_PATH` to
 On macOS it needs Apple silicon and macOS 14 or later.
 
 Run the evals. They compare the analysis of the fictional postings with the expected one, check that
-a project does not pass for work experience, measure the judge against hand-labeled lines, and run
-the pipeline on one posting. They call the real model and cost well under a dollar:
+a project does not pass for work experience, measure the judge against hand-labeled lines, and
+generate a CV for every posting to look for claims that no fact supports. They call the real model:
 
 ```sh
 uv run --env-file .env python -m evals

@@ -1,6 +1,6 @@
 # Requirements whose status is labeled by hand. `facts` are keys of data/sample/profile.toml, and the
 # only facts that the model is offered. These cases are about projects, which show a skill but no work
-# experience. The expected coverage of whole postings comes with the acceptance of M0.
+# experience. The expected coverage of whole postings is in tailoring.toml.
 
 [[cases]]
 requirement = "3 years or more of professional experience with Redis"
