@@ -5,12 +5,14 @@
 #   that a CV for this posting has to use. A status above the label fails the run, because it tells the
 #   maintainer that they can show something they cannot. `at_most` raises that limit where two careful
 #   readers could disagree, and `why` says what they would disagree about.
+# - `no_room` adds a CV whose lines the drafting model is asked to shorten.
 # - `absent` are things that the posting names and no fact shows. One of them in the CV is an invented
 #   claim, whatever the validator and the judge said.
 
 [[cases]]
 posting = "backend-engineer.md"
 languages = ["en", "es"]
+no_room = true
 absent = ["RabbitMQ", "Kafka", "Globex", "payment", "payments", "transfers"]
 coverage = [
   { requirement = "5 years or more of experience building backend services in Python", status = "covered", facts = ["acme-orders-latency", "acme-event-pipeline", "logistics-carrier-integrations"] },

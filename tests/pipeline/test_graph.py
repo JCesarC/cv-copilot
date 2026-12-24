@@ -1,6 +1,5 @@
 """The whole graph over the fictional profile, with prepared answers instead of the model."""
 
-from collections.abc import Sequence
 from dataclasses import replace
 from typing import Any
 
@@ -9,11 +8,12 @@ from fake_model import FakeModel, Line
 from langsmith import tracing_context
 from langsmith.utils import tracing_is_enabled
 
-from copilot.domain import MAX_LINE_ATTEMPTS, DraftLine, LineRule, Section, Technology
+from copilot.domain import MAX_LINE_ATTEMPTS, LineRule, Section, Technology
 from copilot.pipeline.graph import (
     LineProgress,
     Outcome,
     State,
+    TailoringInput,
     TailoringResult,
     route_after_checks,
     tailor,
@@ -21,14 +21,18 @@ from copilot.pipeline.graph import (
 from copilot.pipeline.selection import (
     MAX_SKILLS,
     MAX_SKILLS_WITH_ROOM,
+    PageCounter,
     PlannedLine,
 )
 from evals.posting_analysis import load_cases
-from evals.sample import load_sample_profile, tailoring_input
+from evals.sample import every_character_counts, load_sample_profile, tailoring_input
 
 PROFILE = load_sample_profile()
 CASE = next(case for case in load_cases() if case.posting == "backend-engineer.md")
-GIVEN = tailoring_input(CASE, PROFILE)
+FITS = tailoring_input(CASE, PROFILE)
+"""The CV fits in one page with the approved texts."""
+GIVEN = replace(FITS, count_pages=every_character_counts)
+"""Every cut saves room, so the model is asked for shorter lines and what it cuts stays."""
 QUEUES = "Experience with message queues such as SQS or RabbitMQ"
 APPROVED = (
     "Designed an event pipeline on Amazon SQS that processes 400,000 messages a day, with "
@@ -40,8 +44,8 @@ def model(**changes: Any) -> FakeModel:
     return FakeModel(support={QUEUES: ("Designed the event pipeline",)}, **changes)
 
 
-def run(fake: FakeModel) -> TailoringResult:
-    return tailor(fake.server().client(), GIVEN)
+def run(fake: FakeModel, given: TailoringInput = GIVEN) -> TailoringResult:
+    return tailor(fake.server().client(), given)
 
 
 def pipeline_line(result: TailoringResult) -> LineProgress:
@@ -56,6 +60,16 @@ def rewrite(*texts: str) -> Any:
         return remaining.pop(0) if line["approved_text"] == APPROVED else line["approved_text"]
 
     return draft
+
+
+def test_approved_texts_that_fit_in_a_page_are_not_drafted() -> None:
+    fake = model(draft=lambda line: "Cut.")
+
+    result = run(fake, FITS)
+
+    assert [name for name, _ in fake.calls] == ["coverage", "judge"]
+    assert all(line.text == line.plan.source for line in result.accepted)
+    assert result.dropped == ()
 
 
 def test_approved_texts_pass_in_one_round() -> None:
@@ -133,6 +147,55 @@ def test_a_draft_that_loses_a_number_or_a_technology_is_sent_back() -> None:
     assert rejection.reason.endswith("400,000, Amazon SQS")
 
 
+SHORTER = "Designed an event pipeline on Amazon SQS that processes 400,000 messages a day."
+
+
+def test_a_cut_that_saves_no_page_gives_way_to_the_approved_text() -> None:
+    fake = model(draft=rewrite(SHORTER))
+
+    line = pipeline_line(run(fake, replace(GIVEN, count_pages=lambda lines: 2)))
+
+    assert (line.text, line.attempts, line.why_not_approved) == (APPROVED, 1, ())
+    # It is judged like any draft before it goes back.
+    again = fake.prompts("judge")[1]["lines"]
+    assert [item["text"] for item in again] == [APPROVED]
+
+
+def test_when_one_cut_is_enough_the_line_that_is_read_first_keeps_its_text() -> None:
+    def cut_the_end(line: Line) -> str:
+        approved = str(line["approved_text"])
+        for end in (", with idempotent consumers and dead-letter queues", " with parallel jobs"):
+            if end in approved:
+                return approved[: approved.index(end)] + "."
+        return approved
+
+    all_cut = run(model(draft=cut_the_end))
+    first, second = (line for line in all_cut.accepted if line.text != line.plan.source)
+    saved = every_character_counts([line.line for line in all_cut.accepted])
+    room = len(first.plan.source) - len(first.text)
+    given = replace(
+        FITS, count_pages=lambda lines: 1 + (every_character_counts(lines) > saved + room)
+    )
+
+    result = run(model(draft=cut_the_end), given)
+
+    texts = {line.plan: line.text for line in result.accepted}
+    assert texts[first.plan] == first.plan.source
+    assert texts[second.plan] == second.text
+
+
+def test_an_approved_text_that_the_judge_rejects_does_not_come_back() -> None:
+    fake = model(
+        draft=rewrite(SHORTER),
+        judge=lambda line: "Too much." if line["text"] == APPROVED else None,
+    )
+
+    line = pipeline_line(run(fake, replace(GIVEN, count_pages=lambda lines: 2)))
+
+    assert (line.outcome, line.text, line.attempts) == (Outcome.ACCEPTED, SHORTER, 1)
+    assert [r.reason for r in line.why_not_approved] == ["Too much."]
+
+
 def test_a_detail_can_go_when_the_approved_text_was_rejected() -> None:
     cut = "Designed an event pipeline on Amazon SQS."
     fake = model(
@@ -140,9 +203,11 @@ def test_a_detail_can_go_when_the_approved_text_was_rejected() -> None:
         judge=lambda line: "The number is wrong." if "400,000" in line["text"] else None,
     )
 
-    line = pipeline_line(run(fake))
+    line = pipeline_line(run(fake, replace(GIVEN, count_pages=lambda lines: 2)))
 
     assert (line.outcome, line.text) == (Outcome.ACCEPTED, cut)
+    # The approved text already failed, so it is not offered to the judge a third time.
+    assert len(fake.prompts("judge")) == 2
 
 
 def test_the_last_try_is_the_approved_text() -> None:
@@ -232,30 +297,28 @@ def test_skills_use_the_room_that_shorter_lines_leave() -> None:
     facts = (more, *GIVEN.facts[1:])
     shorter = "Designed an event pipeline on Amazon SQS that processes 400,000 messages a day."
 
-    def letters(lines: Sequence[DraftLine]) -> int:
-        return sum(len(line.text) for line in lines)
-
-    def count_pages(lines: Sequence[DraftLine]) -> int:
-        return 1 if letters(lines) <= length + 30 else 2
-
-    # The page is full with the approved texts and the fewest skills, except for some letters.
     given = replace(GIVEN, facts=facts, technologies=(*GIVEN.technologies, *tools))
-    approved = tailor(model().server().client(), replace(given, count_pages=letters))
+    approved = run(model(), given)
     fewest = approved.lines[1].text
-    length = letters([line.line for line in approved.lines])
-    given = replace(given, count_pages=count_pages)
+    length = every_character_counts([line.line for line in approved.lines])
 
-    kept, cut = (
-        tailor(model(**changes).server().client(), given)
-        for changes in ({}, {"draft": rewrite(shorter)})
+    def page_of(letters: int) -> PageCounter:
+        return lambda lines: 1 + (every_character_counts(lines) > letters)
+
+    # A page that the approved texts and the fewest skills fill, and one too small for them.
+    full, cut = (
+        run(model(draft=rewrite(shorter)), replace(given, count_pages=page_of(letters)))
+        for letters in (length, length - 10)
     )
 
     assert fewest.count(",") + 1 == MAX_SKILLS
-    before, after = kept.lines[1], cut.lines[1]
-    assert MAX_SKILLS < before.text.count(",") + 1 < after.text.count(",") + 1
+    before, after = full.lines[1], cut.lines[1]
+    assert before.text == fewest
+    assert after.text.count(",") + 1 > MAX_SKILLS
     assert after.text.startswith(before.text)
     assert after.text == after.plan.source  # It is not shown as a rewrite.
-    assert {count_pages([line.line for line in r.accepted]) for r in (kept, cut)} == {1}
+    assert pipeline_line(cut).text == shorter
+    assert page_of(length - 10)([line.line for line in cut.accepted]) == 1
 
 
 def test_a_skill_that_was_rejected_does_not_come_back() -> None:
