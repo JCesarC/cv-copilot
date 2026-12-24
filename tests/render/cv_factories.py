@@ -93,6 +93,14 @@ DEGREE = fact(
     end_date=date(2019, 1, 1),
     date_precision=DatePrecision.YEAR,
 )
+PROJECT = fact(
+    FactKind.PROJECT,
+    id=stable_id("project"),
+    title="Trail Alerts",
+    start_date=date(2016, 1, 1),
+    end_date=date(2019, 1, 1),
+    date_precision=DatePrecision.YEAR,
+)
 CERTIFICATE = fact(
     FactKind.CERTIFICATION,
     id=stable_id("certificate"),
@@ -103,7 +111,7 @@ CERTIFICATE = fact(
     date_precision=DatePrecision.MONTH,
 )
 ENGLISH = fact(FactKind.SPOKEN_LANGUAGE, id=stable_id("english"), title="English")
-FACTS = (LATENCY, PIPELINE, CARRIERS, DEGREE, CERTIFICATE, ENGLISH)
+FACTS = (LATENCY, PIPELINE, CARRIERS, PROJECT, DEGREE, CERTIFICATE, ENGLISH)
 
 # The older job goes first on purpose: the document has to sort the jobs.
 LINES_EN = (
@@ -131,6 +139,7 @@ LINES_EN = (
         "idempotent consumers and dead-letter queues for efficient, offline-safe workflows.",
         PIPELINE,
     ),
+    line(Section.PROJECTS, "Built a web service that sends storm alerts.", PROJECT),
     line(Section.EDUCATION, "BSc in Computer Science, Example State University", DEGREE),
     line(
         Section.CREDENTIALS,
@@ -156,6 +165,7 @@ VARIANTS_ES = (LATENCY_ES, PIPELINE_ES)
 LINES_ES = (
     line(Section.EXPERIENCE, PIPELINE_ES.text, PIPELINE, variants=[PIPELINE_ES]),
     line(Section.EXPERIENCE, LATENCY_ES.text, LATENCY, variants=[LATENCY_ES]),
+    line(Section.PROJECTS, "Construí un servicio web que envía alertas de tormenta.", PROJECT),
     line(
         Section.EDUCATION,
         "Licenciatura en Ciencias de la Computación, Example State University",
