@@ -13,14 +13,15 @@ from pydantic import Field
 from copilot.domain import ApplicationStatus, Language, Role
 from copilot.mcp import results
 from copilot.mcp.tools import Copilot, ToolFailure
+from copilot.pipeline.job_boards import MAX_TEXT
 
 INSTRUCTIONS = """\
 CV Copilot tailors the maintainer's CV to a job posting using only verified facts.
 
-To apply to a posting: analyze_posting with its full text, coverage_report to show what the facts \
-support and what is missing, generate_cv, and show the maintainer the lines, what was rewritten, \
-dropped or left out, and the next step. Only the maintainer approves a CV, in a terminal. After \
-they sent it, record_application.
+To apply to a posting: analyze_posting with its link or its full text, coverage_report to show \
+what the facts support and what is missing, generate_cv, and show the maintainer the lines, what \
+was rewritten, dropped or left out, and the next step. Only the maintainer approves a CV, in a \
+terminal. After they sent it, record_application.
 
 Never present a line, a number or a skill that a tool did not return as part of the CV. Report the \
 gaps as gaps.\
@@ -55,14 +56,16 @@ def build_server(copilot: Copilot) -> MCPServer:
 
     @server.tool(annotations=_PAID)
     def analyze_posting(
-        text: Annotated[str, Field(min_length=1, max_length=40_000)],
+        text: Annotated[str, Field(max_length=MAX_TEXT)] | None = None,
+        url: Annotated[str, Field(max_length=2000)] | None = None,
     ) -> results.AnalyzedPosting:
         """Store a job posting and extract its requirements. Calls a paid model, once per text.
 
-        `text` is the posting word for word, exactly as the maintainer gave it: do not summarize,
-        translate or clean it up.
+        Give one of the two. `url` is the link of a posting on Greenhouse, Lever or Ashby, which the
+        server reads itself. For any other site, `text` is the posting word for word, exactly as the
+        maintainer gave it: do not summarize, translate or clean it up.
         """
-        return _call(lambda: copilot.analyze_posting(text))
+        return _call(lambda: copilot.analyze_posting(text, url))
 
     @server.tool(annotations=_PAID)
     def coverage_report(posting_id: UUID, refresh: bool = False) -> results.CoverageReport:

@@ -20,8 +20,10 @@ from copilot.domain import CVStatus
 from copilot.mcp import tools
 from copilot.mcp.server import build_server
 from copilot.mcp.tools import Copilot
+from copilot.pipeline import job_boards
 from copilot.pipeline.analysis import AnalysisResult
 from copilot.pipeline.generation import generate_cv
+from copilot.pipeline.job_boards import FetchedPosting, PostingLink
 from evals.posting_analysis import POSTINGS, load_cases
 
 pytestmark = pytest.mark.integration
@@ -218,3 +220,25 @@ def test_a_database_that_is_down_is_explained(model: FakeModel, tmp_path: Path) 
 
     assert "docker compose up" in error
     assert "secret" not in error
+
+
+def test_a_posting_can_be_given_by_its_link(
+    copilot: Copilot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    link = "https://job-boards.greenhouse.io/initech/jobs/123"
+
+    def fetch(named: PostingLink) -> FetchedPosting:
+        return FetchedPosting(named.source, named.url, "Engineer", "Initech", None, POSTING.strip())
+
+    monkeypatch.setattr(job_boards, "fetch_posting", fetch)
+    call = Caller(copilot)
+
+    by_link = call("analyze_posting", url=link)
+    by_text = call("analyze_posting", text=POSTING)
+
+    assert by_link["company"] == "Initech"
+    assert by_text["posting_id"] == by_link["posting_id"]
+    assert by_text["already_analyzed"]
+    assert "one of the two" in call.fails("analyze_posting")
+    assert "one of the two" in call.fails("analyze_posting", url=link, text=POSTING)
+    assert "Paste the text" in call.fails("analyze_posting", url="https://initech.example/jobs/1")

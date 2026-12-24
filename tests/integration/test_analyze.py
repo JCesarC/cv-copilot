@@ -9,9 +9,11 @@ from typer.testing import CliRunner
 
 from copilot import cli
 from copilot.db import models
-from copilot.domain import PostingAnalysis
+from copilot.domain import PostingAnalysis, PostingSource
 from copilot.llm import LLMError
+from copilot.pipeline import job_boards
 from copilot.pipeline.analysis import AnalysisResult
+from copilot.pipeline.job_boards import FetchedPosting, PostingLink
 from evals.posting_analysis import POSTINGS, load_cases
 
 pytestmark = pytest.mark.integration
@@ -32,6 +34,24 @@ def calls(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     monkeypatch.setattr(cli, "create_client", lambda: None)
     monkeypatch.setattr(cli, "analyze_posting", analyze)
     return texts
+
+
+LINK = "https://jobs.lever.co/initech/0f8b6c1e-1111-4222-8333-944455556666"
+
+
+@pytest.fixture
+def fetches(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Links that were read from their job board, which answers with the sample posting."""
+    urls: list[str] = []
+
+    def fetch(link: PostingLink) -> FetchedPosting:
+        urls.append(link.url)
+        return FetchedPosting(
+            link.source, link.url, "Title of the board", "Initech", None, CASE.text
+        )
+
+    monkeypatch.setattr(job_boards, "fetch_posting", fetch)
+    return urls
 
 
 def count_postings(engine: Engine) -> int:
@@ -86,6 +106,38 @@ def test_same_text_is_not_sent_again_unless_asked(cli_database: Engine, calls: l
 
     assert runner.invoke(cli.app, ["analyze", "-", "--again"], input=CASE.text).exit_code == 0
     assert len(calls) == count_postings(cli_database) == 2
+
+
+def test_a_link_is_stored_as_pasted_text_is_and_read_once(
+    cli_database: Engine, calls: list[str], fetches: list[str]
+) -> None:
+    first = runner.invoke(cli.app, ["analyze", f"{LINK}/apply?lever-source=x"])
+    second = runner.invoke(cli.app, ["analyze", LINK])
+
+    assert first.exit_code == second.exit_code == 0, first.output + second.output
+    assert f"url: {LINK}" in first.output
+    assert "Already analyzed" in second.output
+    assert fetches == [LINK]
+    assert calls == [CASE.text]
+    with Session(cli_database) as session:
+        posting = session.scalars(select(models.Posting)).one()
+        assert (posting.source, posting.url) == (PostingSource.LEVER, LINK)
+        assert (posting.title, posting.company) == ("Title of the board", "Initech")
+        assert posting.location == CASE.expected.location
+        assert posting.raw_text == CASE.text
+
+    assert runner.invoke(cli.app, ["analyze", LINK, "--again"]).exit_code == 0
+    assert len(fetches) == len(calls) == count_postings(cli_database) == 2
+
+
+def test_a_link_of_another_site_asks_for_the_text(
+    cli_database: Engine, calls: list[str], fetches: list[str]
+) -> None:
+    result = runner.invoke(cli.app, ["analyze", "https://www.linkedin.com/jobs/view/123"])
+
+    assert result.exit_code == 1
+    assert "Paste the text" in result.stderr
+    assert fetches == calls == []
 
 
 def test_nothing_is_stored_when_the_model_fails(

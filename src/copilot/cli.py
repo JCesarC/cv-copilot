@@ -38,9 +38,15 @@ from copilot.facts.review import (
     describe_variant,
 )
 from copilot.llm import LLMError, create_client, current_mode
-from copilot.pipeline.analysis import analyze_posting
+from copilot.pipeline.analysis import AnalysisResult, analyze_posting
 from copilot.pipeline.generation import GenerationError, describe_cv, generate_cv
-from copilot.pipeline.postings import describe_posting, find_posting, store_posting
+from copilot.pipeline.job_boards import JobBoardError, is_url
+from copilot.pipeline.postings import (
+    StoredPosting,
+    analyzed_text,
+    analyzed_url,
+    describe_posting,
+)
 from copilot.render import RenderError, Template
 from copilot.retrieval import LocalEmbedder
 from copilot.validation import check_summary, check_variant
@@ -195,40 +201,55 @@ def _show_discarded(values: Sequence[str]) -> None:
             typer.echo(f"  - {value}")
 
 
+def _analyze_text(text: str) -> AnalysisResult:
+    return analyze_posting(create_client(), text)
+
+
+def _posting_text(source: str, unreadable: str = "is not a readable file") -> str:
+    """The text of a posting file, or of standard input for `-`."""
+    try:
+        if source == "-":
+            text = typer.get_text_stream("stdin", encoding="utf-8").read()
+        else:
+            text = Path(source).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as error:
+        _fail(f"{source} {unreadable}: {error}")
+    return text.strip() or _fail("the posting is empty")
+
+
 @app.command()
 def analyze(
     posting: Annotated[
-        typer.FileText,
-        typer.Argument(encoding="utf-8", help="File with the text of the posting, or - for stdin."),
+        str,
+        typer.Argument(
+            help="Link to a Greenhouse, Lever or Ashby posting, file with its text, or - for stdin."
+        ),
     ],
     again: Annotated[
         bool, typer.Option("--again", help="Analyze a posting that is already stored once more.")
     ] = False,
 ) -> None:
     """Extract the requirements of a job posting and store them."""
-    text = posting.read().strip()
-    if not text:
-        _fail("the posting is empty")
+    text = None if is_url(posting) else _posting_text(posting)
     try:
         with _database_session() as session:
-            row = None if again else find_posting(session, text)
-            if row is not None:
-                typer.echo("Already analyzed. Use --again to repeat it.")
-                discarded: tuple[str, ...] = ()
+            stored: StoredPosting
+            if text is None:
+                stored = analyzed_url(session, posting, _analyze_text, again=again)
             else:
-                result = analyze_posting(create_client(), text)
-                row = store_posting(session, text, result.analysis)
-                session.commit()
-                discarded = result.discarded
-            for line in describe_posting(row):
+                stored = analyzed_text(session, text, _analyze_text, again=again)
+            session.commit()
+            if stored.already_analyzed:
+                typer.echo("Already analyzed. Use --again to repeat it.")
+            for line in describe_posting(stored.row):
                 typer.echo(line)
-            _show_discarded(discarded)
-    except LLMError as error:
+            _show_discarded(stored.discarded)
+    except (LLMError, JobBoardError) as error:
         _fail(error)
 
 
 def _analyzed_posting(session: Session, posting: str) -> models.Posting:
-    """The posting with this ID, or the one in this file, which is analyzed if it is new."""
+    """The posting with this ID, link or file. A link or a file is analyzed if it is new."""
     try:
         row = session.get(models.Posting, UUID(posting))
     except ValueError:
@@ -236,26 +257,25 @@ def _analyzed_posting(session: Session, posting: str) -> models.Posting:
     else:
         return row or _fail(f"there is no posting {posting}")
 
-    try:
-        text = Path(posting).read_text(encoding="utf-8").strip()
-    except (OSError, UnicodeDecodeError) as error:
-        _fail(f"{posting} is neither the ID of a posting nor a readable file: {error}")
-    if not text:
-        _fail("the posting is empty")
-    if row := find_posting(session, text):
-        return row
-    typer.echo("Analyzing the posting...", err=True)
-    result = analyze_posting(create_client(), text)
-    row = store_posting(session, text, result.analysis)
+    def analyze_new(text: str) -> AnalysisResult:
+        typer.echo("Analyzing the posting...", err=True)
+        return _analyze_text(text)
+
+    if is_url(posting):
+        stored = analyzed_url(session, posting, analyze_new)
+    else:
+        text = _posting_text(posting, "is neither the ID of a posting nor a readable file")
+        stored = analyzed_text(session, text, analyze_new)
     session.commit()  # The analysis is paid for, whatever happens next.
-    _show_discarded(result.discarded)
-    return row
+    _show_discarded(stored.discarded)
+    return stored.row
 
 
 @app.command()
 def generate(
     posting: Annotated[
-        str, typer.Argument(help="ID of an analyzed posting, or a file with its text.")
+        str,
+        typer.Argument(help="ID of an analyzed posting, its link, or a file with its text."),
     ],
     template: Annotated[Template, typer.Option(help="Role template.")] = Template.BACKEND,
     lang: Annotated[Language, typer.Option(help="Language of the CV.")] = Language.EN,
@@ -287,7 +307,7 @@ def generate(
             session.commit()
             for line in describe_cv(cv):
                 typer.echo(line)
-    except (LLMError, GenerationError, RenderError) as error:
+    except (LLMError, JobBoardError, GenerationError, RenderError) as error:
         _fail(error)
 
 
