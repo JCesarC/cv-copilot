@@ -9,6 +9,8 @@ from pydantic import BaseModel, ValidationError
 
 MODEL = "claude-haiku-5-5"
 """The cheapest model that passes the evals (docs/adr/0011)."""
+LARGER_MODEL = "claude-sonnet-5-6"
+"""For a step that does not pass the evals with `MODEL`."""
 MAX_TOKENS = 16_000
 
 logger = logging.getLogger(__name__)
@@ -32,7 +34,13 @@ def create_client() -> Anthropic:
 
 
 def generate[T: BaseModel](
-    client: Anthropic, *, system: str, prompt: str, output: type[T], effort: Effort = "medium"
+    client: Anthropic,
+    *,
+    system: str,
+    prompt: str,
+    output: type[T],
+    effort: Effort = "medium",
+    model: str = MODEL,
 ) -> T:
     """Ask for an answer with the shape of `output`.
 
@@ -43,7 +51,7 @@ def generate[T: BaseModel](
         # Not `messages.parse`: it reads the JSON before the stop reason, so a refusal or an answer
         # that was cut short would be reported as invalid JSON.
         message = client.messages.create(
-            model=MODEL,
+            model=model,
             max_tokens=MAX_TOKENS,
             system=system,
             messages=[{"role": "user", "content": prompt}],

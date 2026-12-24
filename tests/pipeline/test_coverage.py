@@ -13,7 +13,7 @@ from copilot.domain import (
     RequirementCoverage,
     RequirementKind,
 )
-from copilot.llm import LLMError
+from copilot.llm import LARGER_MODEL, LLMError
 from copilot.pipeline.coverage import UNSUPPORTED, assess_coverage
 from evals.sample import load_sample_profile
 
@@ -65,6 +65,12 @@ def test_answers_are_matched_to_their_requirements_and_facts() -> None:
     assert queues.fact_ids == (PIPELINE.id,)
     assert (kafka.requirement_id, kafka.status) == (KAFKA.id, CoverageStatus.GAP)
     assert kafka.rationale == "Nothing about Kafka."
+
+
+def test_coverage_uses_the_larger_model() -> None:
+    server, _ = assess(answer("R1", "gap"), answer("R2", "gap"))
+
+    assert server.requests[0]["model"] == LARGER_MODEL
 
 
 def test_only_found_facts_are_shown_with_the_date() -> None:
