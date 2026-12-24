@@ -92,6 +92,15 @@ def test_the_economy_mode_judges_with_the_small_model_and_its_rules(
     assert len(economy["system"]) > len(quality["system"])
 
 
+@pytest.mark.parametrize("mode", Mode)
+def test_the_rules_for_headlines_reach_the_judge_in_every_mode(mode: Mode) -> None:
+    server = StubServer({"verdicts": [verdict("L1", supported=True)]})
+
+    judge_lines(server.client(), LINES[:1], FACTS, mode=mode)
+
+    assert 'A line of the section "headline"' in server.requests[0]["system"]
+
+
 def test_an_unknown_mode_is_an_error_before_any_call(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv(MODE_VARIABLE, "cheap")
     server = StubServer(answer={"verdicts": []})

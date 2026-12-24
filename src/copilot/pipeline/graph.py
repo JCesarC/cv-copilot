@@ -33,8 +33,8 @@ from copilot.domain import (
     Requirement,
     RequirementCoverage,
     Role,
+    RoleText,
     Section,
-    Summary,
     Technology,
 )
 from copilot.pipeline.coverage import Candidates, assess_coverage
@@ -70,7 +70,9 @@ class TailoringInput:
     """How long a CV is. A function, so that the contact details, which take room too, are not part
     of the state."""
     today: date
-    summary: Summary | None = None
+    headline: RoleText | None = None
+    """The approved one for the role of the posting. Without it, the CV has no headline."""
+    summary: RoleText | None = None
     """The approved one for the role of the posting. Without it, the CV has no summary."""
 
 
@@ -108,9 +110,10 @@ class LineProgress:
     def outcome(self) -> Outcome:
         if self.accepted:
             return Outcome.ACCEPTED
-        # A summary has a single try. Its text cannot change, so another one would only be a second
-        # chance to find the judge in a better mood.
-        tries = 1 if self.plan.section is Section.SUMMARY else MAX_LINE_ATTEMPTS
+        # A headline and a summary have a single try. Their text cannot change, so another one would
+        # only be a second chance to find the judge in a better mood.
+        written_by_hand = self.plan.section in (Section.HEADLINE, Section.SUMMARY)
+        tries = 1 if written_by_hand else MAX_LINE_ATTEMPTS
         return Outcome.DROPPED if len(self.failures) >= tries else Outcome.PENDING
 
     @property
@@ -185,6 +188,7 @@ def _select(state: State) -> State:
         coverage=state["coverage"],
         language=given.language,
         role=given.role,
+        headline=given.headline,
         summary=given.summary,
     )
     lines = tuple(map(LineProgress, selection.lines))
@@ -273,7 +277,9 @@ def _broken_rules(
         known_technologies=known,
         variants=given.variants,
         language=given.language,
-        summary=given.summary,
+        role_text={Section.HEADLINE: given.headline, Section.SUMMARY: given.summary}.get(
+            Section(line.section)
+        ),
     )
 
 

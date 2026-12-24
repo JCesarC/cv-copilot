@@ -21,20 +21,28 @@ from copilot.applications.approval import (
 )
 from copilot.db import models
 from copilot.db.engine import create_database_engine
-from copilot.domain import ApplicationStatus, Fact, FactVariant, Language, Role, Summary
+from copilot.domain import (
+    ApplicationStatus,
+    Fact,
+    FactVariant,
+    Language,
+    Role,
+    RoleText,
+    Section,
+)
 from copilot.facts import approval
 from copilot.facts.ingest import (
     apply_import,
-    pending_summaries,
+    pending_role_texts,
     pending_variants,
     plan_import,
 )
 from copilot.facts.profile_file import ProfileFileError, load_profile_file, read_base_cv
 from copilot.facts.review import (
     describe_import,
-    describe_pending_summaries,
+    describe_pending_role_texts,
     describe_pending_variants,
-    describe_summary,
+    describe_role_text,
     describe_variant,
 )
 from copilot.llm import LLMError, create_client, current_mode
@@ -43,7 +51,7 @@ from copilot.pipeline.generation import GenerationError, describe_cv, generate_c
 from copilot.pipeline.postings import describe_posting, find_posting, store_posting
 from copilot.render import RenderError, Template
 from copilot.retrieval import LocalEmbedder
-from copilot.validation import check_summary, check_variant
+from copilot.validation import check_role_text, check_variant
 
 CVS_FOLDER = Path("private/cvs")
 
@@ -126,7 +134,7 @@ def ingest_facts(
                 typer.echo("Saved.")
             for line in describe_pending_variants(pending_variants(session, plan), file):
                 typer.echo(line)
-            for line in describe_pending_summaries(pending_summaries(session, plan)):
+            for line in describe_pending_role_texts(pending_role_texts(session, plan)):
                 typer.echo(line)
     except ProfileFileError as error:
         _fail(error)
@@ -161,29 +169,45 @@ def approve_variant(
 
 
 @app.command()
+def approve_headline(
+    headline_id: Annotated[UUID, typer.Argument(help="Headline to approve.")],
+) -> None:
+    """Approve the headline of a role, so that CVs in its language can show it under your name."""
+    _approve_role_text(headline_id, Section.HEADLINE)
+
+
+@app.command()
 def approve_summary(
     summary_id: Annotated[UUID, typer.Argument(help="Summary to approve.")],
 ) -> None:
     """Approve the summary of a role, so that CVs in its language can open with it."""
+    _approve_role_text(summary_id, Section.SUMMARY)
 
-    def confirm(summary: Summary, facts: Sequence[Fact]) -> bool:
-        for line in describe_summary(summary, facts):
+
+def _approve_role_text(text_id: UUID, section: Section) -> None:
+    def confirm(role_text: RoleText, facts: Sequence[Fact]) -> bool:
+        for line in describe_role_text(role_text, facts):
             typer.echo(line)
         typer.echo()
-        return typer.confirm("Do these facts support everything that the summary says?")
+        return typer.confirm(f"Do these facts support everything that the {section} says?")
 
     try:
         with _database_session() as session:
-            approved = approval.approve_summary(
-                session, summary_id, check=check_summary, confirm=confirm, now=datetime.now(UTC)
+            approved = approval.approve_role_text(
+                session,
+                text_id,
+                section=section,
+                check=check_role_text,
+                confirm=confirm,
+                now=datetime.now(UTC),
             )
             if not approved:
-                typer.echo("The summary was not approved.")
+                typer.echo(f"The {section} was not approved.")
                 raise typer.Exit(code=1)
             session.commit()
             typer.echo("Approved.")
     except approval.TextRejectedError as error:
-        _fail(f"the summary claims something that its facts do not show.\n{error}")
+        _fail(f"the {section} claims something that its facts do not show.\n{error}")
     except approval.ApprovalError as error:
         _fail(error)
 

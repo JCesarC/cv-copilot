@@ -12,7 +12,7 @@ from copilot.domain import FactSource
 from copilot.facts.ingest import (
     ImportPlan,
     apply_import,
-    pending_summaries,
+    pending_role_texts,
     pending_variants,
     plan_import,
 )
@@ -92,7 +92,7 @@ def test_importing_the_sample_twice_changes_nothing(session: Session) -> None:
     assert set(session.scalars(select(models.Fact.verified_at))) == {FIRST}
     assert set(session.scalars(select(models.Fact.source))) == {FactSource.IMPORT}
     assert len(pending_variants(session, again)) == sum(len(f.variants) for f in file.facts)
-    assert len(pending_summaries(session, again)) == len(file.summaries) > 0
+    assert len(pending_role_texts(session, again)) == len(file.role_texts) > 0
 
 
 def test_edited_fact_is_updated_and_its_variants_need_approval_again(
@@ -152,9 +152,9 @@ def test_variant_removed_from_the_file_is_kept_without_approval(
     assert plan(session, tmp_path, without_spanish).is_empty
 
 
-def ingest_summary(session: Session, tmp_path: Path) -> models.Summary:
+def ingest_summary(session: Session, tmp_path: Path) -> models.RoleText:
     ingest(session, tmp_path, FACT + SUMMARY)
-    summary = session.scalars(select(models.Summary)).one()
+    summary = session.scalars(select(models.RoleText)).one()
     summary.approved_at = FIRST
     session.flush()
     return summary
@@ -212,7 +212,24 @@ def test_editing_a_fact_ends_the_approval_of_the_summaries_that_rest_on_it(
 
     assert "summary [backend/en] loses its approval" in review
     assert summary.approved_at is None
-    assert pending_summaries(session, edited) == [summary]
+    assert pending_role_texts(session, edited) == [summary]
+
+
+def test_a_headline_and_a_summary_of_a_role_are_two_texts(session: Session, tmp_path: Path) -> None:
+    headline = SUMMARY.replace("[[summaries]]", "[[headlines]]")
+    ingest(session, tmp_path, FACT + SUMMARY + headline)
+    texts = session.scalars(select(models.RoleText).order_by(models.RoleText.section)).all()
+    for text in texts:
+        text.approved_at = FIRST
+    session.flush()
+
+    # Editing a fact ends the approval of both.
+    edited = plan(session, tmp_path, FACT.replace('"Contributed to', '"Maintained'))
+    review = "\n".join(describe_import(edited))
+
+    assert [text.section for text in texts] == ["headline", "summary"]
+    assert "headline [backend/en] loses its approval" in review
+    assert "summary [backend/en] loses its approval" in review
 
 
 def test_summary_of_an_unknown_fact_is_rejected(session: Session, tmp_path: Path) -> None:
@@ -303,6 +320,7 @@ def test_command_saves_only_after_the_maintainer_confirms(cli_database: Engine) 
     confirmed = runner.invoke(app, args, input="y\n")
     assert confirmed.exit_code == 0
     assert "variants need your approval" in confirmed.output
+    assert "5 headlines need your approval (copilot approve-headline <id>)" in confirmed.output
     assert "5 summaries need your approval (copilot approve-summary <id>)" in confirmed.output
     assert stored() == 13
 

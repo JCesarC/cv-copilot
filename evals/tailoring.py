@@ -21,19 +21,24 @@ class LabeledLine(DomainModel):
     """Key of the fact in the fictional profile."""
     summary_of: tuple[str, ...] = ()
     """Keys of the facts, when the line is a summary."""
+    headline_of: tuple[str, ...] = ()
+    """The same, when it is a headline."""
     text: str
     supported: bool
     why: str | None = None
 
     @model_validator(mode="after")
-    def _about_one_fact_or_a_summary(self) -> Self:
-        if (self.fact is None) != bool(self.summary_of):
-            raise ValueError("a line has either a fact or the facts of a summary")
+    def _about_one_thing(self) -> Self:
+        if sum(map(bool, (self.fact, self.summary_of, self.headline_of))) != 1:
+            raise ValueError("a line has a fact, or the facts of a summary or of a headline")
         return self
 
     def draft(self, profile: SampleProfile) -> DraftLine:
-        facts = [profile.facts[key] for key in self.summary_of or (self.fact or "",)]
-        if self.summary_of:
+        keys = self.headline_of or self.summary_of or (self.fact or "",)
+        facts = [profile.facts[key] for key in keys]
+        if self.headline_of:
+            section = Section.HEADLINE
+        elif self.summary_of:
             section = Section.SUMMARY
         elif facts[0].kind is FactKind.PROJECT:
             section = Section.PROJECTS

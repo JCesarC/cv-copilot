@@ -219,3 +219,10 @@ def test_returning_to_a_company_gives_two_jobs() -> None:
         "January 2023 – January 2024",  # noqa: RUF001
         "June 2019 – February 2022",  # noqa: RUF001
     ]
+
+
+def test_a_cv_has_one_headline() -> None:
+    headline = line(Section.HEADLINE, "Backend Engineer", LATENCY)
+
+    with pytest.raises(RenderError, match="one headline"):
+        build_document([headline, headline], FACTS, language=Language.EN)

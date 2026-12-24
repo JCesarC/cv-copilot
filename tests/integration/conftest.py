@@ -135,6 +135,6 @@ def approved_profile(cli_database: Engine) -> Engine:
     assert CliRunner().invoke(cli.app, ["ingest-facts", str(PROFILE)], input="y\n").exit_code == 0
     with Session(cli_database) as session:
         session.execute(update(models.FactVariant).values(approved_at=datetime.now(UTC)))
-        session.execute(update(models.Summary).values(approved_at=datetime.now(UTC)))
+        session.execute(update(models.RoleText).values(approved_at=datetime.now(UTC)))
         session.commit()
     return cli_database

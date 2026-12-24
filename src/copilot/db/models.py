@@ -47,6 +47,7 @@ from copilot.domain import (
     Rejection,
     RequirementKind,
     Role,
+    Section,
 )
 
 EMBEDDING_DIMENSIONS = 1024
@@ -237,26 +238,32 @@ class FactVariant(Base):
     fact: Mapped[Fact] = relationship(back_populates="variants")
 
 
-summary_facts = Table(
-    "summary_facts",
+role_text_facts = Table(
+    "role_text_facts",
     Base.metadata,
-    Column("summary_id", ForeignKey("summaries.id", ondelete="CASCADE"), primary_key=True),
-    # Without CASCADE: a summary must not lose in silence a fact that supports it.
+    Column("role_text_id", ForeignKey("role_texts.id", ondelete="CASCADE"), primary_key=True),
+    # Without CASCADE: a text must not lose in silence a fact that supports it.
     Column("fact_id", ForeignKey("facts.id"), primary_key=True),
 )
 
 
-class Summary(Base):
-    __tablename__ = "summaries"
-    __table_args__ = (UniqueConstraint("role", "language"),)
+class RoleText(Base):
+    """The headlines and summaries that the maintainer writes, one per role and language."""
+
+    __tablename__ = "role_texts"
+    __table_args__ = (
+        UniqueConstraint("section", "role", "language"),
+        CheckConstraint("section IN ('headline', 'summary')", name="written_by_hand"),
+    )
 
     id: Mapped[UUID] = _uuid_primary_key()
+    section: Mapped[Section] = mapped_column(enum_column(Section, "section"))
     role: Mapped[Role] = mapped_column(enum_column(Role, "role"))
     language: Mapped[Language] = mapped_column(enum_column(Language, "language"))
     text: Mapped[str]
     approved_at: Mapped[datetime | None]
 
-    facts: Mapped[list[Fact]] = relationship(secondary=summary_facts, order_by=Fact.id)
+    facts: Mapped[list[Fact]] = relationship(secondary=role_text_facts, order_by=Fact.id)
 
     @property
     def fact_ids(self) -> tuple[UUID, ...]:

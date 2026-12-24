@@ -5,7 +5,7 @@ from typing import Any
 
 import pytest
 
-from copilot.domain import DatePrecision, Language, Technology
+from copilot.domain import DatePrecision, Language, Section, Technology
 from copilot.facts.profile_file import (
     BaseCVEntry,
     ProfileFile,
@@ -90,8 +90,11 @@ def test_a_summary_keeps_its_id_when_its_text_or_facts_change(tmp_path: Path) ->
     [second] = load(tmp_path, edited).summaries
     [spanish] = load(tmp_path, SUMMARY.replace('"en"', '"es"')).summaries
 
-    assert first.id == second.id != spanish.id
-    assert first.to_summary().fact_ids != second.to_summary().fact_ids
+    assert first.id(Section.SUMMARY) == second.id(Section.SUMMARY) != spanish.id(Section.SUMMARY)
+    assert (
+        first.to_role_text(Section.SUMMARY).fact_ids
+        != second.to_role_text(Section.SUMMARY).fact_ids
+    )
 
 
 @pytest.mark.parametrize(

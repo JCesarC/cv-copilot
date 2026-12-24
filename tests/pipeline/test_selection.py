@@ -19,8 +19,8 @@ from copilot.domain import (
     RequirementCoverage,
     RequirementKind,
     Role,
+    RoleText,
     Section,
-    Summary,
     Technology,
 )
 from copilot.pipeline.selection import (
@@ -240,7 +240,7 @@ def select_proofs(
     facts: Sequence[Fact],
     *proofs: tuple[RequirementKind, tuple[str, ...], Sequence[Fact]],
     lines: Mapping[str, str] | None = None,
-    summary: Summary | None = None,
+    summary: RoleText | None = None,
 ) -> Selection:
     """Each proof is a requirement with the technologies that it names and its facts.
 
@@ -348,7 +348,8 @@ def test_what_the_summary_says_gets_a_line_unless_a_must_needs_it() -> None:
         (NICE, (), [better]),
         (NICE, ("AWS",), [better]),
     ]
-    summary = Summary(
+    summary = RoleText(
+        section=Section.SUMMARY,
         id=uuid4(),
         role=Role.BACKEND,
         language=Language.EN,

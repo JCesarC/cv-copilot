@@ -82,7 +82,7 @@ def test_approved_texts_pass_in_one_round() -> None:
     assert {line.attempts for line in result.lines} == {1}
     assert {line.plan.section for line in result.accepted} == set(Section)
     # The only fact that supports a requirement opens the experience.
-    assert result.accepted[2].text == APPROVED
+    assert result.accepted[3].text == APPROVED
 
 
 def test_only_experience_and_projects_are_adapted_and_the_judge_reads_every_line() -> None:
@@ -239,13 +239,13 @@ def test_the_summary_opens_the_cv_as_it_was_approved() -> None:
     assert GIVEN.summary is not None
 
     fake = model(draft=lambda line: line["approved_text"])
-    opening = run(fake).accepted[0]
+    opening = run(fake).accepted[1]
 
     assert opening.plan.section is Section.SUMMARY
     assert opening.text == GIVEN.summary.text
     assert opening.plan.fact_ids == GIVEN.summary.fact_ids
     assert GIVEN.summary.text not in str(fake.prompts("draft"))
-    assert len(fake.prompts("judge")[0]["lines"][0]["facts"]) == 2
+    assert len(fake.prompts("judge")[0]["lines"][1]["facts"]) == 2
 
 
 def test_a_rejected_summary_is_dropped_at_once_and_never_rewritten() -> None:
@@ -260,9 +260,31 @@ def test_a_rejected_summary_is_dropped_at_once_and_never_rewritten() -> None:
 
 
 def test_without_a_summary_the_cv_starts_with_the_skills() -> None:
-    result = tailor(model().server().client(), replace(GIVEN, summary=None))
+    result = tailor(model().server().client(), replace(GIVEN, headline=None, summary=None))
 
     assert result.lines[0].plan.section is Section.SKILLS
+
+
+def test_the_headline_goes_first_as_it_was_approved() -> None:
+    assert GIVEN.headline is not None
+
+    fake = model()
+    first = run(fake).accepted[0]
+
+    assert first.plan.section is Section.HEADLINE
+    assert first.text == GIVEN.headline.text
+    (drafted,) = fake.prompts("draft")
+    assert GIVEN.headline.text not in [line["approved_text"] for line in drafted["lines"]]
+
+
+def test_a_rejected_headline_is_dropped_at_once_and_never_rewritten() -> None:
+    fake = model(judge=lambda line: "Too much." if line["section"] == "headline" else None)
+
+    result = run(fake)
+
+    (dropped,) = result.dropped
+    assert (dropped.plan.section, dropped.attempts) == (Section.HEADLINE, 1)
+    assert result.accepted[0].plan.section is Section.SUMMARY
 
 
 def test_a_run_ends_even_if_nothing_is_ever_accepted() -> None:
@@ -271,7 +293,7 @@ def test_a_run_ends_even_if_nothing_is_ever_accepted() -> None:
     result = run(fake)
 
     assert result.accepted == ()
-    assert {line.attempts for line in result.lines[1:]} == {MAX_LINE_ATTEMPTS}
+    assert {line.attempts for line in result.lines[2:]} == {MAX_LINE_ATTEMPTS}
     assert len(fake.prompts("judge")) == MAX_LINE_ATTEMPTS
 
 
@@ -299,7 +321,7 @@ def test_skills_use_the_room_that_shorter_lines_leave() -> None:
 
     given = replace(GIVEN, facts=facts, technologies=(*GIVEN.technologies, *tools))
     approved = run(model(), given)
-    fewest = approved.lines[1].text
+    fewest = approved.lines[2].text
     length = every_character_counts([line.line for line in approved.lines])
 
     def page_of(letters: int) -> PageCounter:
@@ -312,7 +334,7 @@ def test_skills_use_the_room_that_shorter_lines_leave() -> None:
     )
 
     assert fewest.count(",") + 1 == MAX_SKILLS
-    before, after = full.lines[1], cut.lines[1]
+    before, after = full.lines[2], cut.lines[2]
     assert before.text == fewest
     assert after.text.count(",") + 1 > MAX_SKILLS
     assert after.text.startswith(before.text)
@@ -328,7 +350,7 @@ def test_a_skill_that_was_rejected_does_not_come_back() -> None:
     def draft(line: Line) -> str:
         return str(line["approved_text"]).replace("Docker, ", "")
 
-    skills = run(model(judge=judge, draft=draft)).lines[1]
+    skills = run(model(judge=judge, draft=draft)).lines[2]
 
     assert (skills.outcome, skills.attempts) == (Outcome.ACCEPTED, 2)
     assert "Docker" not in skills.text

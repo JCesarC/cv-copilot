@@ -31,7 +31,9 @@ def extract_text(pdf: bytes) -> str:
 
 def expected_texts(document: CVDocument, contact: Contact) -> list[str]:
     """Every text of the CV in reading order, without its formatting."""
-    texts = [contact.full_name, contact.email]
+    texts = [contact.full_name]
+    texts += [document.headline] if document.headline else []
+    texts.append(contact.email)
     texts += [text for text in (contact.phone, contact.location) if text]
     texts += [f"{link.label}: {link.url.host}{link.url.path}" for link in contact.links]
     texts += document.spoken_languages
@@ -125,6 +127,15 @@ def test_optional_contact_details_can_be_missing() -> None:
     text = extract_text(render_pdf(ENGLISH, contact))
 
     assert text.startswith("Ada Example ada@example.com English: professional")
+
+
+def test_the_headline_is_read_right_after_the_name() -> None:
+    headline = line(Section.HEADLINE, "Backend Engineer", LATENCY)
+    document = build_document([*LINES_EN, headline], FACTS, language=Language.EN)
+
+    text = extract_text(render_pdf(document, CONTACT))
+
+    assert text.startswith("Ada Example Backend Engineer ada@example.com")
 
 
 @pytest.mark.parametrize("template", Template)

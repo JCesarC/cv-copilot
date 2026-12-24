@@ -38,11 +38,13 @@ first, and only shown to you if its numbers, names and dates are supported:
 uv run --env-file .env copilot approve-variant <variant_id>
 ```
 
-It also ends with the summaries that need your approval. A summary is the opening of the CV for one
-role, in your own words, and it names the facts that support it. Each one is checked against all of
-them:
+It also ends with the headlines and summaries that need your approval. A headline is what you do,
+printed under your name ("Backend Engineer"), and a summary is the opening of the CV. You write one of
+each for every role in your own words, and they name the facts that support them. Each one is checked
+against all of them:
 
 ```sh
+uv run --env-file .env copilot approve-headline <headline_id>
 uv run --env-file .env copilot approve-summary <summary_id>
 ```
 
@@ -66,12 +68,12 @@ uv run --env-file .env copilot generate data/sample/postings/backend-engineer.md
 It needs approved variants in the language of the CV (`--lang`, English by default). The first run
 downloads the embedding model (1.1 GB).
 
-The CV opens with your approved summary for the role that the title of the posting names: `backend`,
+The CV shows your approved headline and summary for the role that the title of the posting names: `backend`,
 `cloud`, `ai`, `full_stack` or, for any other title, `software`. Choose another with `--role`. If
-there is no approved one, the CV has no summary. The result shows:
+there is no approved one, the CV goes without it. The result shows:
 
 - how well the facts cover each requirement,
-- the role, and whether the CV has a summary,
+- the role, and whether the CV has a headline and a summary,
 - the lines that differ from the text you approved, and why,
 - the lines that were dropped, and why,
 - the facts that have no approved variant in that language,

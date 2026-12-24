@@ -28,6 +28,7 @@ from copilot.domain import (
     Language,
     RequirementCoverage,
     Role,
+    Section,
 )
 from copilot.llm import LLMError
 from copilot.mcp import results
@@ -322,17 +323,12 @@ def _generated(session: Session, cv: GeneratedCV, language: Language) -> results
         fact = facts[fact_ids[0]]
         return ", ".join(part for part in (fact.title, fact.organization) if part) or None
 
-    summary_note = cv.unavailable_summary
-    if summary_note is None and not any(
-        line.plan.section == "summary" for line in cv.result.accepted
-    ):
-        summary_note = "the approved summary did not pass the checks, see the dropped lines"
-
     return results.GeneratedResult(
         cv_id=cv.row.id,
         role=cv.role,
         language=language,
-        summary_note=summary_note,
+        headline_note=_note(cv, Section.HEADLINE, cv.unavailable_headline),
+        summary_note=_note(cv, Section.SUMMARY, cv.unavailable_summary),
         coverage=_coverage_report(session, posting, cv.result.coverage),
         lines=[
             results.Line(
@@ -375,6 +371,13 @@ def _generated(session: Session, cv: GeneratedCV, language: Language) -> results
             f" uv run --env-file .env copilot approve {cv.row.id}"
         ),
     )
+
+
+def _note(cv: GeneratedCV, section: Section, unavailable: str | None) -> str | None:
+    """Why the CV lacks a text that the maintainer writes, or None if it has it."""
+    if unavailable is None and not any(line.plan.section is section for line in cv.result.accepted):
+        return f"the approved {section} did not pass the checks, see the dropped lines"
+    return unavailable
 
 
 def _application(application: models.Application, posting: models.Posting) -> results.Application:
