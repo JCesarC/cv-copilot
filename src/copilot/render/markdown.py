@@ -18,6 +18,8 @@ def render_markdown(document: CVDocument, contact: Contact) -> str:
         *(f"[{_escape(link.label)}]({link.url})" for link in contact.links),
     ]
     blocks = [f"# {_escape(contact.full_name)}", " | ".join(details)]
+    if document.spoken_languages:
+        blocks.append(" | ".join(_escape(text) for text in document.spoken_languages))
     for section in document.sections:
         blocks.append(f"## {section.heading}")
         for entry in section.entries:

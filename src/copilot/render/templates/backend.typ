@@ -50,6 +50,10 @@
   contact.links.map(it => [#it.label: #link(it.url, without-scheme(it.url))]).join(" | ")
 }
 
+#if cv.document.spoken_languages.len() > 0 {
+  cv.document.spoken_languages.join(" | ")
+}
+
 #for section in cv.document.sections {
   heading(level: 2, section.heading)
 

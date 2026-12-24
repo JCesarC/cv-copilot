@@ -34,6 +34,7 @@ def expected_texts(document: CVDocument, contact: Contact) -> list[str]:
     texts = [contact.full_name, contact.email]
     texts += [text for text in (contact.phone, contact.location) if text]
     texts += [f"{link.label}: {link.url.host}{link.url.path}" for link in contact.links]
+    texts += document.spoken_languages
     for section in document.sections:
         texts.append(section.heading)
         for entry in section.entries:
@@ -123,7 +124,7 @@ def test_optional_contact_details_can_be_missing() -> None:
 
     text = extract_text(render_pdf(ENGLISH, contact))
 
-    assert text.startswith("Ada Example ada@example.com Summary")
+    assert text.startswith("Ada Example ada@example.com English: professional")
 
 
 @pytest.mark.parametrize("template", Template)

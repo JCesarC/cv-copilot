@@ -17,6 +17,8 @@ def test_english_cv() -> None:
         ada@example.com | +1 555 0100 | Springfield (remote) | \
 [GitHub](https://example.com/ada/code) | [LinkedIn](https://example.com/ada/profile)
 
+        English: professional working proficiency
+
         ## Summary
 
         Backend engineer who builds and operates Python services on PostgreSQL.
@@ -52,10 +54,6 @@ with idempotent consumers and dead-letter queues for efficient, offline-safe wor
 
         - Example Certified Cloud Architect, Example Cloud Institute \
 (May 2024, valid until May 2027)
-
-        ## Languages
-
-        - English: professional working proficiency
         """  # noqa: RUF001
     )
 
@@ -76,7 +74,7 @@ def test_optional_contact_details_can_be_missing() -> None:
     document = build_document(LINES_EN, FACTS, language=Language.EN)
 
     assert render_markdown(document, contact).startswith(
-        "# Ada Example\n\nada@example.com\n\n## Summary"
+        "# Ada Example\n\nada@example.com\n\nEnglish: professional working proficiency\n\n"
     )
 
 

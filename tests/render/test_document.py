@@ -46,8 +46,8 @@ def test_sections_have_a_fixed_order_and_empty_ones_are_left_out() -> None:
         "Projects",
         "Education",
         "Certifications and courses",
-        "Languages",
     ]
+    assert document.spoken_languages == ("English: professional working proficiency",)
     spanish = build_document(LINES_ES, FACTS, language=Language.ES, variants=VARIANTS_ES)
     assert [section.heading for section in spanish.sections] == [
         "Experiencia",
