@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Draft 0.25 |
+| Status | Draft 0.26 |
 | Maintainer | JCesarC |
 | Last updated | 2026-12-25 |
 | Repository | `cv-copilot` |
@@ -194,6 +194,7 @@ How the deterministic rules read a line. When in doubt they reject it: a rejecte
   - `add_credential` (M1) records a course or certification from any MCP client. It stays unverified until the maintainer runs `copilot verify-fact <fact_id>` (also M1): a model can propose a fact, but only the maintainer can make it usable.
     - The line that a CV shows is built from the title and the organization, so no model words it. A course that is not finished says so in it.
     - The same proposal twice is stored once. A proposal that clashes with another one, or with a verified credential of the same dates, is refused. A renewal with other dates is a new fact.
+  - `copilot mcp --http` serves the same tools over HTTP, for the demo. It does not start without a key of at least 32 characters in `COPILOT_MCP_KEY`, and every request needs it as a bearer token. Only the health check is open. `generate_cv` answers `running` after 20 seconds, and with a demo bucket it returns links to the files instead of paths.
   - `gap_radar` comes with the gap radar, in M3.
 - **REST API and web UI (M3, optional):** FastAPI endpoints for a Next.js interface with the diff, approvals and an applications dashboard.
 
@@ -223,7 +224,7 @@ How the deterministic rules read a line. When in doubt they reject it: a rejecte
 ## 11. Infrastructure
 
 - **Local:** Docker Compose with PostgreSQL 16 and pgvector. Typst and the embedding model run inside the Python process.
-- **Demo environment (M1):** AWS with Terraform. A private S3 bucket for PDFs (served through presigned URLs) and the API on ECS Fargate or Lambda; the database option (RDS or Aurora Serverless v2) is decided in an ADR. Seeded with the fictional profile.
+- **Demo environment (M1):** AWS with Terraform, in `infra/`. The same MCP server over HTTPS, on one Fargate task behind API Gateway, with Aurora Serverless v2 and a private S3 bucket for the CVs (served through presigned URLs). It is off unless turned on, and only holds the fictional profile. See [ADR 0020](adr/0020-demo-on-fargate-and-aurora.md).
 - **CI/CD:** GitHub Actions with OIDC to AWS; no long-lived keys.
 - **Spend ledger (M1):** each model call of the CLI, of the MCP server and of the evals is appended to `private/spend.jsonl`, run from the repository folder: date, command, model, tokens and cost at the price of that day. It holds no text of a posting, a fact or a CV. [`docs/costs.md`](costs.md) compares the models with measured numbers.
 - **Observability (M2):** OpenTelemetry traces per posting, with tokens, cost and latency for each LLM call, following the GenAI semantic conventions.
@@ -247,6 +248,7 @@ cv-copilot/
     llm.py          # calls to the Anthropic API with typed answers
     facts/          # profile file, import and approval of variants, headlines and summaries
     mcp/            # MCP server and tools
+    demo/           # what only the demo uses: seed and file links
     pipeline/       # posting analysis, LangGraph graph and nodes
     applications/   # diff against the base CV, approval and application log
     retrieval/      # full-text search, pgvector and RRF

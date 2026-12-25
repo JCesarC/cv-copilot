@@ -1,5 +1,6 @@
 """Command-line interface (docs/spec.md, section 8)."""
 
+import os
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from datetime import UTC, datetime
@@ -579,18 +580,55 @@ def update_application(
 
 
 @app.command()
-def mcp() -> None:
+def mcp(
+    http: Annotated[
+        bool,
+        typer.Option(
+            "--http",
+            help="Serve over HTTP with the key in COPILOT_MCP_KEY, as the demo does.",
+        ),
+    ] = False,
+    host: Annotated[str, typer.Option(help="Address to listen on, with --http.")] = "127.0.0.1",
+    port: Annotated[int, typer.Option(help="Port to listen on, with --http.")] = 8000,
+) -> None:
     """Serve the tools to an MCP client, such as Claude Desktop, over standard input and output."""
     # The SDK takes a moment to import, and no other command needs it.
     from copilot.mcp.server import build_server
-    from copilot.mcp.tools import Copilot
+    from copilot.mcp.tools import WAIT_SECONDS, Copilot
 
     try:
         engine = create_database_engine()
     except RuntimeError as error:
         _fail(error)
-    copilot = Copilot(engine, client=create_client, embedder=LocalEmbedder(), output=CVS_FOLDER)
-    build_server(copilot).run("stdio")
+    publish = None
+    wait_seconds = WAIT_SECONDS
+    if http:
+        import uvicorn
+
+        from copilot.demo.storage import BUCKET_VARIABLE, S3Files
+        from copilot.mcp.http import KEY_VARIABLE, build_app
+        from copilot.mcp.http import WAIT_SECONDS as HTTP_WAIT_SECONDS
+
+        wait_seconds = HTTP_WAIT_SECONDS
+        if bucket := os.environ.get(BUCKET_VARIABLE):
+            publish = S3Files(bucket).publish
+    copilot = Copilot(
+        engine,
+        client=create_client,
+        embedder=LocalEmbedder(),
+        output=CVS_FOLDER,
+        wait_seconds=wait_seconds,
+        publish=publish,
+    )
+    server = build_server(copilot)
+    if not http:
+        server.run("stdio")
+        return
+    try:
+        app = build_app(server, os.environ.get(KEY_VARIABLE, ""))
+    except ValueError as error:
+        _fail(error)
+    uvicorn.run(app, host=host, port=port, ws="none", access_log=False)
 
 
 if __name__ == "__main__":
