@@ -200,6 +200,21 @@ uv run copilot spend
 
 [Model cost and quality](docs/costs.md) compares Opus, Sonnet and Haiku on each step.
 
+Golden cases measure which facts the selection chooses, without calling a model
+([ADR 0018](docs/adr/0018-golden-cases-keep-their-coverage.md)). The public ones:
+
+```sh
+uv run python -m evals.golden
+```
+
+To make your own, generate a CV for a posting, write its case, correct the `expected` list in
+`private/golden/<name>.toml`, and score:
+
+```sh
+uv run --env-file .env copilot golden-export posting.md --name posting
+uv run --env-file .env copilot golden-score
+```
+
 `COPILOT_MODELS` chooses which models review a CV. `quality`, the default, uses Claude Sonnet 5.6 for
 coverage and the judge. `economy` uses Claude Haiku 5.5, which is about six times cheaper per run of
 the evals. Set it in `.env`, or for one command:

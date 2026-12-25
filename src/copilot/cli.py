@@ -47,19 +47,29 @@ from copilot.facts.review import (
 )
 from copilot.llm import LLMError, create_client, current_mode
 from copilot.pipeline.analysis import AnalysisResult, analyze_posting
-from copilot.pipeline.generation import GenerationError, describe_cv, generate_cv
+from copilot.pipeline.generation import (
+    GenerationError,
+    describe_cv,
+    generate_cv,
+    load_facts,
+    load_role_text,
+)
+from copilot.pipeline.golden import GoldenError, export_case, load_case, score_case
 from copilot.pipeline.job_boards import JobBoardError, is_url
 from copilot.pipeline.postings import (
     StoredPosting,
     analyzed_text,
     analyzed_url,
     describe_posting,
+    find_posting,
 )
+from copilot.pipeline.roles import role_from_title
 from copilot.render import RenderError, Template
 from copilot.retrieval import LocalEmbedder
 from copilot.validation import check_role_text, check_variant
 
 CVS_FOLDER = Path("private/cvs")
+GOLDEN_FOLDER = Path("private/golden")
 
 app = typer.Typer(
     help="Tailor a CV to a job posting using only verified facts.",
@@ -362,6 +372,68 @@ def approve(
             typer.echo(f"  copilot log-application {cv_id} --channel <where>")
     except (CVApprovalError, RenderError) as error:
         _fail(error)
+
+
+@app.command()
+def golden_export(
+    posting: Annotated[str, typer.Argument(help="ID or file of a posting that has a CV.")],
+    name: Annotated[str, typer.Option(help="Name of the case file, without extension.")],
+    profile: Annotated[
+        Path, typer.Option(help="Your profile file, to name the facts by their keys.")
+    ] = Path("private/profile.toml"),
+    folder: Annotated[Path, typer.Option(help="Keep it out of Git.")] = GOLDEN_FOLDER,
+) -> None:
+    """Write a golden case to correct by hand: the facts that the CV should have."""
+    path = folder / f"{name}.toml"
+    if path.exists():
+        _fail(f"{path} exists, and it may have your choices. Delete it or take another name")
+    try:
+        keys = {entry.id: entry.key for entry in load_profile_file(profile).facts}
+        with _database_session() as session:
+            try:
+                row = session.get(models.Posting, UUID(posting))
+            except ValueError:
+                row = find_posting(session, Path(posting).read_text(encoding="utf-8").strip())
+            if row is None:
+                _fail(f"there is no analyzed posting for {posting}. Run generate on it first")
+            text = export_case(session, row, keys)
+        folder.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    except (OSError, UnicodeDecodeError, ProfileFileError, GenerationError) as error:
+        _fail(error)
+    typer.echo(f"Written: {path}")
+
+
+@app.command()
+def golden_score(
+    folder: Annotated[Path, typer.Option(help="Folder of the case files.")] = GOLDEN_FOLDER,
+) -> None:
+    """Compare what the selection chooses with your golden cases. It calls no model."""
+    paths = sorted(folder.glob("*.toml"))
+    if not paths:
+        _fail(f"there are no cases in {folder}")
+    scores = []
+    try:
+        with _database_session() as session:
+            for path in paths:
+                case = load_case(path)
+                facts, variants = load_facts(session, case.language)
+                role = case.role or role_from_title(case.title)
+                summary, _ = load_role_text(session, Section.SUMMARY, role, case.language)
+                score = score_case(case, facts=facts, variants=variants, summary=summary)
+                names = {fact.id: fact.summary for fact in facts}
+                typer.echo(
+                    f"{path.stem}: precision {score.precision:.2f}, recall {score.recall:.2f}"
+                )
+                for label, ids in (("missed", score.missed), ("extra", score.extra)):
+                    for id_ in ids:
+                        typer.echo(f"    {label}: {names[id_]}")
+                scores.append(score)
+    except (GoldenError, GenerationError) as error:
+        _fail(error)
+    precision = sum(score.precision for score in scores) / len(scores)
+    recall = sum(score.recall for score in scores) / len(scores)
+    typer.echo(f"TOTAL ({len(scores)} cases): precision {precision:.2f}, recall {recall:.2f}")
 
 
 @app.command()

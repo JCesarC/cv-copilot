@@ -1,0 +1,78 @@
+expected = [
+    "clinic-booking",
+    "clinic-latency",
+    "clinic-lambda",
+    "library-search",
+    "library-migration",
+    "library-servers",
+    "project-docsearch",
+]
+title = "Back-end and Cloud Developer"
+posting = """
+Back-end and Cloud Developer
+
+- Experience with Node.js and TypeScript
+- Experience with Next.js
+- PostgreSQL and SQL
+- Experience with AWS or cloud infrastructure
+- Linux, Nginx and Git
+- Experience migrating information
+- Indexing and search of PDF documents
+- Experience with CI/CD
+"""
+
+[[requirements]]
+kind = "must"
+text = "Experience with Node.js and TypeScript"
+technologies = ["Node.js", "TypeScript"]
+status = "covered"
+facts = ["clinic-latency", "clinic-slack", "clinic-events", "library-search"]
+
+[[requirements]]
+kind = "must"
+text = "Experience with Next.js"
+technologies = ["Next.js"]
+status = "covered"
+facts = ["clinic-booking"]
+
+[[requirements]]
+kind = "must"
+text = "PostgreSQL and SQL"
+technologies = ["PostgreSQL", "SQL"]
+status = "covered"
+facts = ["library-search", "library-migration", "project-docsearch"]
+
+[[requirements]]
+kind = "must"
+text = "Experience with AWS or cloud infrastructure"
+technologies = ["AWS"]
+status = "covered"
+facts = ["clinic-lambda", "project-infra"]
+
+[[requirements]]
+kind = "must"
+text = "Linux, Nginx and Git"
+technologies = ["Linux", "Nginx", "Git"]
+status = "partial"
+facts = ["library-servers"]
+
+[[requirements]]
+kind = "must"
+text = "Experience migrating information"
+technologies = []
+status = "covered"
+facts = ["library-migration"]
+
+[[requirements]]
+kind = "nice"
+text = "Indexing and search of PDF documents"
+technologies = []
+status = "covered"
+facts = ["project-docsearch", "library-search"]
+
+[[requirements]]
+kind = "nice"
+text = "Experience with CI/CD"
+technologies = []
+status = "covered"
+facts = ["clinic-tests"]

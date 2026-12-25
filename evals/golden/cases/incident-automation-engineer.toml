@@ -1,0 +1,62 @@
+expected = [
+    "clinic-oncall",
+    "clinic-slack",
+    "clinic-assistant",
+    "clinic-events",
+    "clinic-tests",
+    "project-mcp",
+    "project-docsearch",
+]
+title = "Software Engineer, Incident Management"
+posting = """
+Software Engineer, Incident Management
+
+- Build AI-powered automations and take them to production
+- Build and maintain an internal portal with user-facing features, APIs and integrations
+- Integrate Slack and ticketing systems through APIs and event-driven workflows
+- Ship tested changes with code review, automated testing and continuous delivery
+- Take part in a 24/7 on-call rotation and lead incident response
+- Validate AI-generated output against authoritative data, with human review
+"""
+
+[[requirements]]
+kind = "must"
+text = "Build AI-powered automations and take them to production"
+technologies = []
+status = "covered"
+facts = ["clinic-assistant", "project-docsearch", "project-mcp"]
+
+[[requirements]]
+kind = "must"
+text = "Build and maintain an internal portal with user-facing features, APIs and integrations"
+technologies = []
+status = "covered"
+facts = ["clinic-slack", "clinic-booking", "library-portal"]
+
+[[requirements]]
+kind = "must"
+text = "Integrate Slack and ticketing systems through APIs and event-driven workflows"
+technologies = ["Slack"]
+status = "covered"
+facts = ["clinic-slack", "clinic-events"]
+
+[[requirements]]
+kind = "must"
+text = "Ship tested changes with code review, automated testing and continuous delivery"
+technologies = []
+status = "covered"
+facts = ["clinic-tests", "clinic-reviews"]
+
+[[requirements]]
+kind = "must"
+text = "Take part in a 24/7 on-call rotation and lead incident response"
+technologies = []
+status = "covered"
+facts = ["clinic-oncall"]
+
+[[requirements]]
+kind = "nice"
+text = "Validate AI-generated output against authoritative data, with human review"
+technologies = []
+status = "covered"
+facts = ["clinic-assistant", "project-docsearch"]

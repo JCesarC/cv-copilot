@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Draft 0.23 |
+| Status | Draft 0.24 |
 | Maintainer | JCesarC |
 | Last updated | 2026-12-25 |
 | Repository | `cv-copilot` |
@@ -179,6 +179,7 @@ How the deterministic rules read a line. When in doubt they reject it: a rejecte
   - `log-application` is a basic record: posting, approved CV version, date, channel, status and notes. It only takes an approved CV that was not sent before. The date is today unless `--date` says otherwise, and never in the future.
 - **CLI (M1):** `copilot list-applications`, `copilot update-application <application_id> --status <status> --notes <text>`.
   - `list-applications` shows every application, the newest first, with its status, notes and ID. `--status` shows only one status, and can be repeated.
+  - `golden-export <posting> --name <name>` writes a golden case (section 9) from a posting that has a CV, and `golden-score` scores the selection against the cases. Neither calls a model.
   - `copilot spend` adds up the model calls of the spend ledger (section 11) by day, command and model.
   - `update-application` changes the status, the notes or both, and shows the old values. New notes replace the stored ones. It never changes the CV, the posting, the date or the channel, because they say what was sent.
 - **MCP server (M1):** `copilot mcp` serves it over standard input and output. Its tools run the same code as the CLI, with the same checks. The server does not trust the model: every tool takes IDs and short texts, loads everything else itself and returns only declared fields. See [ADR 0014](adr/0014-mcp-tools-never-approve.md).
@@ -199,7 +200,7 @@ How the deterministic rules read a line. When in doubt they reject it: a rejecte
 - **Posting analysis (M0):** `uv run python -m evals` reports the F1 of the requirements, of their technologies, of must against nice and of the posting details. It fails if the model returns anything that the posting does not say, even though the code discards it.
 - **Tailoring (M0):** the same command checks a few labeled requirements against projects, and fails if a project passes for work experience. It reports the facts that show a requirement and that the answer did not name. It measures the judge against hand-labeled lines, headlines and summaries included, and fails if it accepts an unsupported one.
 - **Whole CVs (M0):** the same command generates a CV for every posting of the sample set, one more in Spanish, and one as if every character that is cut saved a page. The fictional CVs fit in one page, so that last one is where the drafting model runs. It fails on any unsupported claim, and on any requirement whose coverage is above its label. The claims are looked for without trusting the pipeline: the deterministic rules run again on the final lines, the judge reads each rewritten line again by itself, and the names that the posting asks for and no fact shows must not be in the CV. It reports the coverage accuracy and the expected facts that a CV does not use.
-- **Golden cases (M1):** real tailoring sessions converted into anonymized cases (posting, expected facts, approved lines). The public repository uses only the fictional profile.
+- **Golden cases (M1):** real postings turned into cases: the posting, its requirements with the coverage that the model gave, and the work and project facts that the maintainer wants in the CV. Because the coverage is kept, scoring the selection calls no model. It reports precision (how many chosen facts were wanted) and recall (how many wanted facts were chosen). The real cases stay in `private/golden`. The public ones in `evals/golden`, run with `uv run python -m evals.golden`, are rewritten over a fictional profile. See [ADR 0018](adr/0018-golden-cases-keep-their-coverage.md).
 - **Metrics:** unsupported claims (must be 0), requirement extraction F1, coverage accuracy, fact selection precision@k against the golden cases, judge agreement with human labels, and ATS readability checks (text extractable from the PDF, single column, standard headings).
 - **When they run:** by hand, because they call the real model ([ADR 0012](adr/0012-run-the-evals-by-hand.md)). The maintainer starts the Evals workflow on a branch when a change can alter a decision of the pipeline: prompts, models, selection, retrieval, validators or the judge. They fail on any unsupported claim from M0. From M2 they also fail on a metric drop beyond its threshold.
 - **CI:** a merge to `main` requires both checks, `checks` and `evals`. The second one never calls the model: it warns when a pull request changes something that the evals measure.

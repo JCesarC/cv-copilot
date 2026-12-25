@@ -88,10 +88,10 @@ def generate_cv(
     """
     # Everything that can be checked without paying for a model call goes first.
     contact = _load_contact(session)
-    facts, variants = _load_facts(session, language)
+    facts, variants = load_facts(session, language)
     role = role or role_from_title(posting.title)
-    headline, unavailable_headline = _load_role_text(session, Section.HEADLINE, role, language)
-    summary, unavailable_summary = _load_role_text(session, Section.SUMMARY, role, language)
+    headline, unavailable_headline = load_role_text(session, Section.HEADLINE, role, language)
+    summary, unavailable_summary = load_role_text(session, Section.SUMMARY, role, language)
     requirements = requirements_in_order(posting)
     if not requirements:
         raise GenerationError("the posting has no requirements. Analyze it again")
@@ -185,7 +185,7 @@ def report_coverage(
     requirements = requirements_in_order(posting)
     if not requirements:
         raise GenerationError("the posting has no requirements. Analyze it again")
-    if not refresh and (stored := _stored_coverage(session, requirements)):
+    if not refresh and (stored := stored_coverage(session, requirements)):
         return stored
     facts = _load_verified_facts(session)[0]
     candidates = _find_candidates(session, embedder, requirements)
@@ -195,7 +195,7 @@ def report_coverage(
     return coverage
 
 
-def _stored_coverage(
+def stored_coverage(
     session: Session, requirements: Sequence[models.Requirement]
 ) -> tuple[RequirementCoverage, ...] | None:
     """None unless every requirement has its coverage."""
@@ -246,7 +246,7 @@ def _load_verified_facts(session: Session) -> tuple[tuple[Fact, ...], Sequence[m
     return facts, rows
 
 
-def _load_facts(
+def load_facts(
     session: Session, language: Language
 ) -> tuple[tuple[Fact, ...], tuple[FactVariant, ...]]:
     facts, rows = _load_verified_facts(session)
@@ -263,7 +263,7 @@ def _load_facts(
     return facts, variants
 
 
-def _load_role_text(
+def load_role_text(
     session: Session, section: Section, role: Role, language: Language
 ) -> tuple[RoleText | None, str | None]:
     """The approved headline or summary, or the reason why there is none.

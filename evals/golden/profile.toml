@@ -1,0 +1,310 @@
+technologies = [
+  { name = "Amazon Web Services", aliases = ["AWS"] },
+  { name = "PostgreSQL", aliases = ["Postgres"] },
+]
+
+# Fictional profile for the public golden cases. It is bigger than data/sample/profile.toml, so
+# that the limits of the selection have something to choose from. No person or company here is real.
+
+[[facts]]
+key = "clinic-booking"
+kind = "achievement"
+language = "en"
+organization = "Example Health"
+title = "Software Engineer"
+start_date = "2023-01"
+summary = "Built the booking application that 40 clinics use, with Next.js, React and TypeScript on MySQL"
+metrics = [{ kind = "count", value = 40, unit = "clinics", label = "clinics" }]
+technologies = ["Next.js", "React", "TypeScript", "MySQL"]
+
+  [[facts.variants]]
+  language = "en"
+  angle = "full_stack"
+  text = "Built the booking application that 40 clinics use, with Next.js, React and TypeScript on MySQL."
+
+[[facts]]
+key = "clinic-latency"
+kind = "achievement"
+language = "en"
+organization = "Example Health"
+title = "Software Engineer"
+start_date = "2023-01"
+summary = "Cut the response time of the appointments API from 900 ms to 250 ms by indexing its MySQL queries"
+metrics = [{ kind = "count", value = 900, unit = "ms before", label = "ms before" }, { kind = "count", value = 250, unit = "ms after", label = "ms after" }]
+technologies = ["Node.js", "MySQL"]
+
+  [[facts.variants]]
+  language = "en"
+  angle = "backend"
+  text = "Cut the response time of the appointments API from 900 ms to 250 ms by indexing its MySQL queries."
+
+[[facts]]
+key = "clinic-lambda"
+kind = "achievement"
+language = "en"
+organization = "Example Health"
+title = "Software Engineer"
+start_date = "2023-01"
+summary = "Moved document processing to AWS Lambda and Amazon S3, which handles 8,000 files a day"
+metrics = [{ kind = "count", value = 8000, unit = "files a day", label = "files a day" }]
+technologies = ["TypeScript", "AWS Lambda", "Amazon S3"]
+
+  [[facts.variants]]
+  language = "en"
+  angle = "cloud"
+  text = "Moved document processing to AWS Lambda and Amazon S3, which handles 8,000 files a day."
+
+[[facts]]
+key = "clinic-assistant"
+kind = "achievement"
+language = "en"
+organization = "Example Health"
+title = "Software Engineer"
+start_date = "2023-01"
+summary = "Shipped an assistant that drafts patient messages with an LLM API in Python, reviewed by staff before sending"
+technologies = ["Python", "Claude API"]
+
+  [[facts.variants]]
+  language = "en"
+  angle = "ai"
+  text = "Shipped an assistant that drafts patient messages with an LLM API in Python, reviewed by staff before sending."
+
+[[facts]]
+key = "clinic-events"
+kind = "achievement"
+language = "en"
+organization = "Example Health"
+title = "Software Engineer"
+start_date = "2023-01"
+summary = "Connected billing and scheduling with event-driven workflows on Amazon SQS"
+technologies = ["TypeScript", "Amazon SQS"]
+
+  [[facts.variants]]
+  language = "en"
+  angle = "backend"
+  text = "Connected billing and scheduling with event-driven workflows on Amazon SQS."
+
+[[facts]]
+key = "clinic-tests"
+kind = "achievement"
+language = "en"
+organization = "Example Health"
+title = "Software Engineer"
+start_date = "2023-01"
+summary = "Added unit and end-to-end tests with Jest and Cypress to the release pipeline in GitHub Actions"
+technologies = ["Jest", "Cypress", "GitHub Actions"]
+
+  [[facts.variants]]
+  language = "en"
+  angle = "any"
+  text = "Added unit and end-to-end tests with Jest and Cypress to the release pipeline in GitHub Actions."
+
+[[facts]]
+key = "clinic-oncall"
+kind = "responsibility"
+language = "en"
+organization = "Example Health"
+title = "Software Engineer"
+start_date = "2023-01"
+summary = "Take part in the on-call rotation, restore service and write incident reviews"
+
+  [[facts.variants]]
+  language = "en"
+  angle = "any"
+  text = "Take part in the on-call rotation, restore service and write incident reviews."
+
+[[facts]]
+key = "clinic-slack"
+kind = "achievement"
+language = "en"
+organization = "Example Health"
+title = "Software Engineer"
+start_date = "2023-01"
+summary = "Built an internal tool that turns Slack requests into tracked tickets through the Slack and Jira APIs"
+technologies = ["Node.js", "Slack API", "Jira"]
+
+  [[facts.variants]]
+  language = "en"
+  angle = "backend"
+  text = "Built an internal tool that turns Slack requests into tracked tickets through the Slack and Jira APIs."
+
+[[facts]]
+key = "clinic-reviews"
+kind = "responsibility"
+language = "en"
+organization = "Example Health"
+title = "Software Engineer"
+start_date = "2023-01"
+summary = "Review the code of 3 engineers and write the design documents of the team"
+metrics = [{ kind = "count", value = 3, unit = "engineers", label = "engineers" }]
+
+  [[facts.variants]]
+  language = "en"
+  angle = "any"
+  text = "Review the code of 3 engineers and write the design documents of the team."
+
+[[facts]]
+key = "clinic-customers"
+kind = "responsibility"
+language = "en"
+organization = "Example Health"
+title = "Software Engineer"
+start_date = "2023-01"
+summary = "Meet with clinic staff to turn their processes into scoped features"
+
+  [[facts.variants]]
+  language = "en"
+  angle = "any"
+  text = "Meet with clinic staff to turn their processes into scoped features."
+
+[[facts]]
+key = "library-search"
+kind = "achievement"
+language = "en"
+organization = "Sample Library Systems"
+title = "Web Developer"
+start_date = "2020-03"
+end_date = "2022-12"
+summary = "Built full-text search over 60,000 catalog records in PostgreSQL"
+metrics = [{ kind = "count", value = 60000, unit = "records", label = "records" }]
+technologies = ["PostgreSQL", "Node.js"]
+
+  [[facts.variants]]
+  language = "en"
+  angle = "backend"
+  text = "Built full-text search over 60,000 catalog records in PostgreSQL."
+
+[[facts]]
+key = "library-migration"
+kind = "achievement"
+language = "en"
+organization = "Sample Library Systems"
+title = "Web Developer"
+start_date = "2020-03"
+end_date = "2022-12"
+summary = "Migrated 200,000 records and their scanned documents to a new system"
+metrics = [{ kind = "count", value = 200000, unit = "records", label = "records" }]
+technologies = ["Python", "PostgreSQL"]
+
+  [[facts.variants]]
+  language = "en"
+  angle = "backend"
+  text = "Migrated 200,000 records and their scanned documents to a new system."
+
+[[facts]]
+key = "library-portal"
+kind = "achievement"
+language = "en"
+organization = "Sample Library Systems"
+title = "Web Developer"
+start_date = "2020-03"
+end_date = "2022-12"
+summary = "Built the member portal in React and TypeScript"
+technologies = ["React", "TypeScript"]
+
+  [[facts.variants]]
+  language = "en"
+  angle = "full_stack"
+  text = "Built the member portal in React and TypeScript."
+
+[[facts]]
+key = "library-servers"
+kind = "responsibility"
+language = "en"
+organization = "Sample Library Systems"
+title = "Web Developer"
+start_date = "2020-03"
+end_date = "2022-12"
+summary = "Ran the Linux servers behind Nginx and their backups"
+technologies = ["Linux", "Nginx"]
+
+  [[facts.variants]]
+  language = "en"
+  angle = "cloud"
+  text = "Ran the Linux servers behind Nginx and their backups."
+
+[[facts]]
+key = "project-docsearch"
+kind = "project"
+language = "en"
+title = "Doc Search"
+start_date = "2026-02"
+summary = "Built a retrieval-augmented assistant over PDF manuals with Python, LangGraph and pgvector, with evals that block regressions"
+technologies = ["Python", "LangGraph", "pgvector", "PostgreSQL"]
+
+  [[facts.variants]]
+  language = "en"
+  angle = "ai"
+  text = "Built a retrieval-augmented assistant over PDF manuals with Python, LangGraph and pgvector, with evals that block regressions."
+
+[[facts]]
+key = "project-mcp"
+kind = "project"
+language = "en"
+title = "Calendar MCP"
+start_date = "2025-06"
+end_date = "2025-12"
+summary = "Built an MCP server in Python that lets an AI assistant manage a calendar, packaged with Docker"
+technologies = ["Python", "MCP", "Docker"]
+
+  [[facts.variants]]
+  language = "en"
+  angle = "ai"
+  text = "Built an MCP server in Python that lets an AI assistant manage a calendar, packaged with Docker."
+
+[[facts]]
+key = "project-mobile"
+kind = "project"
+language = "en"
+title = "Trail Log"
+start_date = "2021"
+end_date = "2022"
+summary = "Published a hiking log app written in Flutter and Dart"
+technologies = ["Flutter", "Dart"]
+
+  [[facts.variants]]
+  language = "en"
+  angle = "any"
+  text = "Published a hiking log app written in Flutter and Dart."
+
+[[facts]]
+key = "project-infra"
+kind = "project"
+language = "en"
+title = "Home Cloud"
+start_date = "2024"
+end_date = "2025"
+summary = "Defined a small container platform on Amazon ECS with AWS CDK"
+technologies = ["Amazon ECS", "AWS CDK", "Docker"]
+
+  [[facts.variants]]
+  language = "en"
+  angle = "cloud"
+  text = "Defined a small container platform on Amazon ECS with AWS CDK."
+
+[[facts]]
+key = "degree"
+kind = "education"
+language = "en"
+organization = "Example University"
+title = "BSc in Computer Science"
+start_date = "2015"
+end_date = "2019"
+summary = "BSc in Computer Science"
+
+  [[facts.variants]]
+  language = "en"
+  angle = "any"
+  text = "BSc in Computer Science, Example University"
+
+[[facts]]
+key = "english"
+kind = "spoken_language"
+language = "en"
+title = "English"
+summary = "Professional working proficiency"
+
+  [[facts.variants]]
+  language = "en"
+  angle = "any"
+  text = "English: professional working proficiency"
