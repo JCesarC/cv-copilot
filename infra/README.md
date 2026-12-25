@@ -77,6 +77,7 @@ What differs from the local server:
 - `generate_cv` answers `running` after 20 seconds, and the same call picks the CV up.
 - The PDF and the Markdown come as links that work for one hour.
 - Nothing can approve a CV, so `record_application` has nothing to record.
+- `add_credential` stores a proposal that nothing can verify, so no CV ever uses it.
 - A call that takes more than 30 seconds gets an error from API Gateway while the server finishes
   it. Repeating the call returns what was stored.
 

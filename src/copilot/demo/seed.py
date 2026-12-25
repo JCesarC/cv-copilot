@@ -1,8 +1,8 @@
 """Load the fictional profile into the database of the demo: `python -m copilot.demo.seed`.
 
 It approves the texts of the fictional profile without asking, which nothing else may do: only the
-maintainer approves. So it takes no file, and refuses a database that holds anything that is not in
-the sample, before it writes.
+maintainer approves. So it takes no file, and refuses a database with contact details or a verified
+fact that are not in the sample, before it writes.
 """
 
 from collections.abc import Sequence
@@ -68,7 +68,10 @@ def seed(session: Session, *, now: datetime) -> None:
 def _require_only_sample(session: Session, file: ProfileFile) -> None:
     sample = file.profile.email if file.profile else None
     emails = session.scalars(select(models.Profile.email)).all()
-    facts = set(session.scalars(select(models.Fact.id)))
+    # A credential proposed to the demo stays unverified, and no CV can use it. Counting it would
+    # stop the server from starting again.
+    verified = select(models.Fact.id).where(models.Fact.verified_at.is_not(None))
+    facts = set(session.scalars(verified))
     if any(email != sample for email in emails) or facts - {entry.id for entry in file.facts}:
         raise SeedRefused(
             "this database holds data that is not the fictional profile. The seed approves texts"

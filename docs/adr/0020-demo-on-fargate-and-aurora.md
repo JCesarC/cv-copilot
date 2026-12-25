@@ -69,8 +69,9 @@ API Gateway, logs and traffic add cents at demo volume. The model calls are apar
 - RDS changes the database password every seven days. A task that runs longer has to be restarted.
 - One task, so an update stops the server for a few minutes and loses a CV that is being generated.
 - The demo cannot approve a CV (ADR 0014), so it shows the flow up to the draft.
-- The seed approves the texts of the fictional profile without asking. It reads no other file and
-  refuses a database with anything else in it.
+- The seed approves the texts of the fictional profile without asking. It reads no other file, and
+  refuses a database with other contact details or another verified fact. Credentials proposed
+  with `add_credential` stay unverified, which nothing in the demo can change.
 - The key is shared and has no user. Rotate it by changing the parameter and restarting the task.
 - The budget only warns. The limit on spending is the one of the Anthropic key, and turning the
   server off.

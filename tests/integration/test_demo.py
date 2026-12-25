@@ -45,6 +45,34 @@ def test_the_seed_leaves_every_text_approved_and_can_run_again(cli_database: Eng
         assert _waiting(session) == 0
 
 
+def test_the_demo_starts_again_after_a_credential_is_proposed(
+    cli_database: Engine, tmp_path: Path
+) -> None:
+    with Session(cli_database) as session:
+        seed(session, now=NOW)
+        session.commit()
+    client = FakeModel(support={}).server().client()
+    copilot = Copilot(cli_database, client=lambda: client, embedder=SameEmbedder(), output=tmp_path)
+    proposal = copilot.add_credential(
+        FactKind.COURSE,
+        title="Distributed Systems",
+        organization="Example School",
+        language=Language.EN,
+        completed_on="2025",
+        expires_on=None,
+        in_progress=False,
+        summary=None,
+        technologies=[],
+        evidence=None,
+    )
+
+    with Session(cli_database) as session:
+        seed(session, now=NOW)
+        session.commit()
+
+        assert session.get_one(models.Fact, proposal.fact_id).verified_at is None
+
+
 def test_the_seed_refuses_a_database_with_other_facts(cli_database: Engine) -> None:
     with Session(cli_database) as session:
         session.add(
@@ -55,6 +83,7 @@ def test_the_seed_refuses_a_database_with_other_facts(cli_database: Engine) -> N
                 title="Portuguese",
                 summary="Speaks Portuguese",
                 source=FactSource.IMPORT,
+                verified_at=NOW,
             )
         )
         session.commit()
