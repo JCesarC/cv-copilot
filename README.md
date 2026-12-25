@@ -125,7 +125,7 @@ the date and the channel never change, because they say what was sent.
 
 `copilot mcp` is an MCP server over standard input and output. From a client such as Claude you can
 give a posting by its link or its text, see what your facts cover, generate the CV, try a different wording against the
-rules and record the application. Approving a CV stays in your terminal.
+rules, record the application and propose new courses or certifications. Approving a CV stays in your terminal.
 
 For Claude Desktop, open Settings > Developer > Edit Config and add the server with absolute paths
 (`which uv` prints the one of `uv`), then restart the app:
@@ -150,6 +150,17 @@ claude mcp add cv-copilot -- uv run --directory "$PWD" --env-file .env copilot m
 The database has to be running (`docker compose up --detach --wait db`), and `.env` needs
 `ANTHROPIC_API_KEY` unless you signed in with `ant auth login`. Analyzing, coverage and generating
 call the paid API, as their commands do, and are recorded by `copilot spend` under `mcp`.
+
+You can also tell it that you finished a course or got a certification. It proposes the fact, and no
+CV can show it until you confirm it:
+
+```sh
+uv run --env-file .env copilot verify-fact            # lists what is waiting
+uv run --env-file .env copilot verify-fact <fact_id>  # shows it and asks
+```
+
+After you confirm, the command prints the entry for your profile file. Paste it there so that the
+file stays complete. To throw a proposal away, add `--discard`.
 
 What the tools return enters the conversation: facts, requirements, coverage, CV lines and
 applications. They never return your contact details or your evidence.
