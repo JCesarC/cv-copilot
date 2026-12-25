@@ -105,7 +105,14 @@ def tailoring_input(
         language=language,
         role=role,
         count_pages=lambda lines: count_pages(
-            build_document(lines, facts, language=language, variants=profile.variants), CONTACT
+            build_document(
+                lines,
+                facts,
+                language=language,
+                variants=profile.variants,
+                technologies=profile.technologies,
+            ),
+            CONTACT,
         ),
         today=date(2026, 1, 15),
         headline=profile.role_text(Section.HEADLINE, role, language),

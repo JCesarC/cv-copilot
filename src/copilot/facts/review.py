@@ -73,7 +73,7 @@ def _describe_fact(plan: FactPlan) -> Iterator[str]:
     yield f"{status} {fact.kind} [{fact.language}] {plan.entry.key}"
     yield from _fact_header(fact)
     if plan.row is None:
-        yield from _fields(fact, ("context", "metrics", "technologies", "evidence"))
+        yield from _fields(fact, ("context", "metrics", "technologies", "evidence", "highlight"))
     else:
         yield from _describe_changes(plan.changes)
     for variant in plan.variants:
@@ -198,8 +198,9 @@ def _text(value: object) -> str:
             return f"{number}{suffix} ({label})"
         case Evidence(reference=reference, note=note):
             return f"{reference}{f' ({note})' if note else ''}"
-        case Technology(name=name, aliases=aliases):
-            return f"{name}{f' (also {", ".join(aliases)})' if aliases else ''}"
+        case Technology(name=name, aliases=aliases, category=category):
+            also = f" (also {', '.join(aliases)})" if aliases else ""
+            return f"{name}{also}{f' [{category}]' if category else ''}"
         case ProfileLink(label=label, url=url):
             return f"{label} {url}"
         case _:

@@ -27,7 +27,7 @@ class LLMError(RuntimeError):
 
 
 class Mode(StrEnum):
-    """Which models review a CV: the coverage and the judge (docs/adr/0014)."""
+    """Which models review a CV: the coverage and the judge (docs/adr/0015)."""
 
     QUALITY = "quality"
     ECONOMY = "economy"

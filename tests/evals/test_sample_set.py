@@ -9,7 +9,7 @@ import pytest
 from fake_model import FakeModel
 
 from copilot.applications.diff import Change, compare
-from copilot.domain import CoverageStatus, Language, Section
+from copilot.domain import SKILL_SEPARATOR, CoverageStatus, Language, Section
 from copilot.pipeline.graph import TailoringInput, TailoringResult, tailor
 from evals.posting_analysis import ROOT, load_cases
 from evals.sample import load_sample_profile, tailoring_input
@@ -97,7 +97,15 @@ def test_the_diff_accounts_for_every_line(run: Run) -> None:
 
     shown = {item.passage.text for item in diff.passages}
     sections = {item.passage.section for item in diff.passages}
-    assert all(any(line.text in text for text in shown) for line in result.accepted)
+    # The skills line is printed in groups, so its names are looked for one by one.
+    printed = [
+        part
+        for line in result.accepted
+        for part in (
+            line.text.split(SKILL_SEPARATOR) if line.plan.section is Section.SKILLS else [line.text]
+        )
+    ]
+    assert all(any(part in text for text in shown) for part in printed)
     assert {"Projects", "Proyectos"} & sections
     assert bool({"Summary", "Resumen"} & sections) == (given.summary is not None)
     if run.language is Language.EN:

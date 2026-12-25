@@ -109,6 +109,21 @@ MAX_LINE_ATTEMPTS = 3
 """The first draft plus two retries (docs/spec.md, section 6)."""
 
 
+class SkillCategory(StrEnum):
+    """The groups of the skills section, in the order they are printed."""
+
+    LANGUAGES = "languages"
+    BACKEND = "backend"
+    FRONTEND = "frontend"
+    DATABASES = "databases"
+    CLOUD_DEVOPS = "cloud_devops"
+    AI = "ai"
+
+
+SKILL_SEPARATOR = ", "
+"""Between the names of the skills line."""
+
+
 class LineStatus(StrEnum):
     ACCEPTED = "accepted"
     DROPPED = "dropped"
@@ -232,6 +247,9 @@ class Contact(DomainModel):
 class Technology(DomainModel):
     name: NonEmptyStr
     aliases: tuple[NonEmptyStr, ...] = ()
+    category: SkillCategory | None = None
+    """The group of the skills section, when the maintainer chose one. Without it, the usual one
+    for the name is used (copilot.skill_categories)."""
 
 
 class FactInput(DomainModel):
@@ -253,6 +271,8 @@ class FactInput(DomainModel):
     metrics: tuple[Metric, ...] = ()
     evidence: tuple[Evidence, ...] = ()
     technologies: tuple[Technology, ...] = ()
+    highlight: bool = False
+    """One of the strengths that the maintainer wants to show first. It claims nothing."""
 
     @model_validator(mode="after")
     def _dates_and_names_match_kind(self) -> Self:
@@ -282,6 +302,8 @@ class FactInput(DomainModel):
             raise ValueError("only a certification can have expires_on")
         if self.kind is FactKind.SPOKEN_LANGUAGE and (dates or self.organization is not None):
             raise ValueError("a spoken language has no dates and no organization")
+        if self.highlight and self.kind not in PRACTICE_KINDS:
+            raise ValueError("only work and projects can be highlighted")
         return self
 
 

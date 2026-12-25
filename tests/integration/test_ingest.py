@@ -138,6 +138,21 @@ def test_new_evidence_keeps_the_approvals(session: Session, tmp_path: Path) -> N
     assert [variant.approved_at for variant in updated.variants] == [FIRST, FIRST]
 
 
+def test_a_highlight_is_saved_without_ending_an_approval(session: Session, tmp_path: Path) -> None:
+    [fact] = ingest(session, tmp_path, FACT)
+    approve_all(session, fact)
+    marked = FACT.replace("[[facts.variants]]", "highlight = true\n\n[[facts.variants]]", 1)
+
+    [updated] = ingest(session, tmp_path, marked, LATER)
+
+    assert updated.highlight
+    assert updated.verified_at == FIRST
+    assert [variant.approved_at for variant in updated.variants] == [FIRST, FIRST]
+    assert plan(session, tmp_path, marked).is_empty
+    [removed] = ingest(session, tmp_path, FACT, LATER)
+    assert not removed.highlight
+
+
 def test_variant_removed_from_the_file_is_kept_without_approval(
     session: Session, tmp_path: Path
 ) -> None:
@@ -335,3 +350,21 @@ def test_command_reports_a_bad_file(cli_database: Engine, tmp_path: Path) -> Non
 
     assert result.exit_code == 1
     assert "Error: cannot read" in result.stderr
+
+
+def test_the_group_of_a_technology_is_stored_and_can_change(
+    session: Session, tmp_path: Path
+) -> None:
+    catalog = 'technologies = [{ name = "PostgreSQL", aliases = ["Postgres"] }]\n'
+    [fact] = ingest(session, tmp_path, catalog + FACT)
+    chosen = catalog.replace("] }]", '], category = "databases" }]')
+
+    changed = plan(session, tmp_path, chosen + FACT)
+    review = "\n".join(describe_import(changed))
+    apply_import(session, changed, now=LATER)
+    session.expire_all()
+
+    assert "CHANGED technology PostgreSQL (also Postgres) [databases]" in review
+    assert session.scalars(select(models.Technology.category)).all() == ["databases"]
+    # Only the group changed: the fact says the same as when it was confirmed.
+    assert fact.verified_at == FIRST

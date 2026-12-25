@@ -5,12 +5,13 @@ read from the facts that the line cites, so no model writes a heading and none c
 The document has no contact details: they are a separate argument of the renderers.
 """
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from datetime import date
 from typing import NamedTuple
 from uuid import UUID
 
 from copilot.domain import (
+    SKILL_SEPARATOR,
     WORK_KINDS,
     DomainModel,
     DraftLine,
@@ -19,8 +20,11 @@ from copilot.domain import (
     FactVariant,
     Language,
     Section,
+    SkillCategory,
+    Technology,
 )
 from copilot.render.periods import format_period
+from copilot.skill_categories import category_lookup
 
 _HEADINGS = {
     Language.EN: {
@@ -38,6 +42,27 @@ _HEADINGS = {
         Section.PROJECTS: "Proyectos",
         Section.EDUCATION: "Educación",
         Section.CREDENTIALS: "Certificaciones y cursos",
+    },
+}
+
+_SKILL_LABELS = {
+    Language.EN: {
+        SkillCategory.LANGUAGES: "Languages",
+        SkillCategory.BACKEND: "Backend",
+        SkillCategory.FRONTEND: "Frontend",
+        SkillCategory.DATABASES: "Databases",
+        SkillCategory.CLOUD_DEVOPS: "Cloud & DevOps",
+        SkillCategory.AI: "AI",
+        None: "Other",
+    },
+    Language.ES: {
+        SkillCategory.LANGUAGES: "Lenguajes",
+        SkillCategory.BACKEND: "Backend",
+        SkillCategory.FRONTEND: "Frontend",
+        SkillCategory.DATABASES: "Bases de datos",
+        SkillCategory.CLOUD_DEVOPS: "Cloud y DevOps",
+        SkillCategory.AI: "IA",
+        None: "Otras",
     },
 }
 
@@ -62,6 +87,8 @@ class RenderError(Exception):
 class CVItem(DomainModel):
     text: str
     period: str | None = None
+    label: str | None = None
+    """What the text is a list of, for a group of skills."""
 
 
 class CVEntry(DomainModel):
@@ -100,6 +127,7 @@ def build_document(
     *,
     language: Language,
     variants: Iterable[FactVariant] = (),
+    technologies: Iterable[Technology] = (),
 ) -> CVDocument:
     """Group the lines by section and by job or project.
 
@@ -107,6 +135,9 @@ def build_document(
 
     `variants` are used for their localized titles, and only if they are approved, written in
     the language of the CV and cited by a line together with their fact.
+
+    `technologies` carry the groups that the maintainer chose for the skills. The others go in the
+    usual group of their name.
     """
     facts_by_id = {fact.id: fact for fact in facts}
     placed: dict[Section, list[_CitedLine]] = {}
@@ -122,6 +153,14 @@ def build_document(
     headlines = [_single_line(line.text) for line, _ in placed.pop(Section.HEADLINE, [])]
     if len(headlines) > 1:
         raise RenderError(f"a CV has one headline, not {len(headlines)}: {' / '.join(headlines)}")
+    category_of = category_lookup(technologies)
+
+    def items(section: Section) -> tuple[CVItem, ...]:
+        built = tuple(_item(line, cited, section, language) for line, cited in placed[section])
+        if section is not Section.SKILLS:
+            return built
+        return _skill_groups(built, category_of, language)
+
     return CVDocument(
         language=language,
         headline=headlines[0] if headlines else None,
@@ -138,9 +177,7 @@ def build_document(
             else CVSection(
                 kind=section,
                 heading=_HEADINGS[language][section],
-                items=tuple(
-                    _item(line, cited, section, language) for line, cited in placed[section]
-                ),
+                items=items(section),
             )
             for section in Section
             if section in placed
@@ -180,6 +217,30 @@ def _item(line: DraftLine, cited: Sequence[Fact], section: Section, language: La
     if len(periods) > 1:
         raise RenderError(f"the line cites facts with different dates: {line.text}")
     return CVItem(text=_single_line(line.text), period=periods.pop())
+
+
+def _skill_groups(
+    listed: tuple[CVItem, ...],
+    category_of: Callable[[str], SkillCategory | None],
+    language: Language,
+) -> tuple[CVItem, ...]:
+    """One item for each group, with the names in the order of the list.
+
+    Grouping happens here, after every check: the line stays one list of names, and only how it is
+    printed changes. A name without a group is printed too, at the end. When no name has one, the
+    list is left as it is, because "Other" alone would say nothing.
+    """
+    names = [name for item in listed for name in _single_line(item.text).split(SKILL_SEPARATOR)]
+    groups: dict[SkillCategory | None, list[str]] = {}
+    for name in names:
+        groups.setdefault(category_of(name), []).append(name)
+    if set(groups) <= {None}:
+        return listed
+    return tuple(
+        CVItem(text=SKILL_SEPARATOR.join(groups[group]), label=_SKILL_LABELS[language][group])
+        for group in (*SkillCategory, None)
+        if group in groups
+    )
 
 
 class _Heading(NamedTuple):

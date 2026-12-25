@@ -24,6 +24,7 @@ from langsmith import tracing_context
 
 from copilot.domain import (
     MAX_LINE_ATTEMPTS,
+    SKILL_SEPARATOR,
     DraftLine,
     Fact,
     FactVariant,
@@ -40,7 +41,6 @@ from copilot.domain import (
 from copilot.pipeline.coverage import Candidates, assess_coverage
 from copilot.pipeline.drafting import DraftRequest, draft_texts
 from copilot.pipeline.selection import (
-    SKILL_SEPARATOR,
     PageCounter,
     PlannedLine,
     Selection,

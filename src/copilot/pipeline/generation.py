@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from copilot.db import models
 from copilot.domain import (
+    SKILL_SEPARATOR,
     Contact,
     CoverageStatus,
     CVStatus,
@@ -41,6 +42,7 @@ from copilot.render import (
     render_pdf,
 )
 from copilot.retrieval import Embedder, retrieve_facts
+from copilot.skill_categories import category_lookup
 
 CANDIDATES_PER_REQUIREMENT = 8
 
@@ -60,6 +62,8 @@ class GeneratedCV:
     """Why there was no headline to use, or None if there was one."""
     unavailable_summary: str | None
     """The same for the summary."""
+    uncategorized_skills: tuple[str, ...]
+    """Skills of the CV that are printed under "Other", for lack of a group."""
     pdf_path: Path
     markdown_path: Path
 
@@ -96,17 +100,21 @@ def generate_cv(
     except OSError as error:
         raise GenerationError(f"cannot write to {output}: {error}") from error
 
+    technologies = tuple(
+        Technology.model_validate(row) for row in session.scalars(select(models.Technology))
+    )
+
     def lay_out(lines: Sequence[DraftLine]) -> CVDocument:
-        return build_document(lines, facts, language=language, variants=variants)
+        return build_document(
+            lines, facts, language=language, variants=variants, technologies=technologies
+        )
 
     given = TailoringInput(
         requirements=tuple(PostingRequirement.model_validate(row) for row in requirements),
         candidates=_find_candidates(session, embedder, requirements),
         facts=facts,
         variants=variants,
-        technologies=tuple(
-            Technology.model_validate(row) for row in session.scalars(select(models.Technology))
-        ),
+        technologies=technologies,
         language=language,
         role=role,
         count_pages=lambda lines: count_pages(lay_out(lines), contact, template),
@@ -141,8 +149,22 @@ def generate_cv(
         role=role,
         unavailable_headline=unavailable_headline,
         unavailable_summary=unavailable_summary,
+        uncategorized_skills=_uncategorized_skills(result, technologies),
         pdf_path=pdf_path,
         markdown_path=markdown_path,
+    )
+
+
+def _uncategorized_skills(
+    result: TailoringResult, technologies: Sequence[Technology]
+) -> tuple[str, ...]:
+    category_of = category_lookup(technologies)
+    return tuple(
+        name
+        for line in result.accepted
+        if line.plan.section is Section.SKILLS
+        for name in line.text.split(SKILL_SEPARATOR)
+        if category_of(name) is None
     )
 
 
@@ -393,6 +415,9 @@ def describe_cv(cv: GeneratedCV) -> Iterator[str]:
             yield f"  The CV has no {section}: the approved one was dropped, as shown below"
         else:
             yield f"  {shown}"
+    if cv.uncategorized_skills:
+        yield f"  Skills without a group, printed under Other: {', '.join(cv.uncategorized_skills)}"
+        yield '    Give each one a group in [[technologies]], with "category", and import again'
 
     rewritten = [line for line in cv.result.accepted if line.text != line.plan.source]
     if rewritten:

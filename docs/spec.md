@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Draft 0.21 |
+| Status | Draft 0.24 |
 | Maintainer | JCesarC |
-| Last updated | 2026-12-24 |
+| Last updated | 2026-12-25 |
 | Repository | `cv-copilot` |
 
 ## 1. Summary
@@ -41,7 +41,7 @@ Positioning: **fact-grounded tailoring with evaluation**, not a CV generator and
 | Headline | What the maintainer does, printed under the name: one for each role and language, with the facts it rests on. It names the work, not a job that was held. The maintainer writes and approves it, and no model changes it. |
 | Summary | The opening of a CV for one role (software, backend, cloud, AI or full stack) in one language, with the facts it rests on. The maintainer writes and approves it, and no model changes it. |
 | Base CV | The maintainer's own CV in one language. It is the source of the contact details, education and certifications, and the reference for the approval diff. |
-| Posting | A job description (pasted text; URLs from M1) with company, title, seniority and location. |
+| Posting | A job description (pasted text, or the link of a supported job board) with company, title, seniority and location. |
 | Requirement | A must-have or nice-to-have skill or experience extracted from a posting. |
 | Coverage | The status of a requirement (covered, partial or gap) and the facts that support it. A gap has no facts. |
 | CV version | A rendered CV in one language, tied to a posting; each line is linked to the fact IDs it came from. |
@@ -53,13 +53,13 @@ Positioning: **fact-grounded tailoring with evaluation**, not a CV generator and
 | --- | --- |
 | `profile` | id, full_name, email, phone, location, links (jsonb); a single row |
 | `base_cvs` | id, language (en, es), markdown, source_sha256, is_active, imported_at |
-| `facts` | id, kind (achievement, responsibility, project, education, certification, course, spoken_language), language (en, es), organization, title, start_date, end_date, expires_on, date_precision (year, month, day), summary, context, metrics (jsonb), evidence (jsonb), source (import, cli, mcp), verified_at, tsv (tsvector), embedding (vector(1024)) |
+| `facts` | id, kind (achievement, responsibility, project, education, certification, course, spoken_language), language (en, es), organization, title, start_date, end_date, expires_on, date_precision (year, month, day), summary, context, metrics (jsonb), evidence (jsonb), highlight, source (import, cli, mcp), verified_at, tsv (tsvector), embedding (vector(1024)) |
 | `fact_variants` | id, fact_id, language (en, es), angle, title, text, approved_at, embedding (vector(1024)) |
 | `role_texts` | id, section (headline, summary), role, language (en, es), text, approved_at; one for each section, role and language |
 | `role_text_facts` | role_text_id, fact_id |
-| `technologies` | id, name, aliases (text[]) |
+| `technologies` | id, name, aliases (text[]), category (languages, backend, frontend, databases, cloud_devops, ai; null for the usual one) |
 | `fact_technologies` | fact_id, technology_id |
-| `postings` | id, source (pasted, greenhouse, lever, ashby), url, company, title, seniority, location, raw_text, fetched_at |
+| `postings` | id, source (pasted, greenhouse, lever, ashby), url (null if pasted), company, title, seniority, location, raw_text, fetched_at |
 | `requirements` | id, posting_id, kind (must, nice), text, technologies (text[]), embedding (vector(1024)) |
 | `coverage` | requirement_id, status (covered, partial, gap), rationale |
 | `coverage_facts` | requirement_id, fact_id, score |
@@ -77,7 +77,7 @@ Rules the schema has to support:
 - **Evidence** entries have a kind (link, repository, document) and a reference, which is a URL unless the kind is document.
 - **`profile` is not a source of claims.** The template prints it as the CV header. It produces no `cv_lines`, so rule 1 in section 7 does not apply to it.
 - **Verification.** `verified_at` is null until the maintainer confirms the fact, whatever its `source`. Retrieval ignores unverified facts.
-- **Editing ends an approval.** A variant is approved as one text for one fact. When the text or the fact changes, `approved_at` goes back to null. The same happens to a headline or a summary when its text, its list of facts or any of those facts changes. New evidence is the exception, because it says nothing new. Embeddings of edited text are cleared.
+- **Editing ends an approval.** A variant is approved as one text for one fact. When the text or the fact changes, `approved_at` goes back to null. The same happens to a headline or a summary when its text, its list of facts or any of those facts changes. New evidence and the `highlight` mark are the exceptions, because they say nothing new. Embeddings of edited text are cleared.
 - **One vocabulary of technologies.** Every name and alias belongs to a single technology, so rule 3 in section 7 has one answer for each term.
 - **Language.** `facts.language` is the language the fact was recorded in and selects its text search configuration. `fact_variants.title` holds the localized title when it differs from the recorded one. Each language has at most one active base CV.
 - **Coverage.** Each requirement has exactly one `coverage` row. Its supporting facts, if any, are in `coverage_facts`.
@@ -112,11 +112,12 @@ flowchart TD
 
 - The pipeline is a LangGraph state machine with at most two retries per line. Lines that still fail are dropped and listed in the result. Accepted lines are not drafted or judged again.
 - **Coverage:** a model reads the facts that the search found for each requirement and decides between covered, partial and gap. Code discards any fact that the search had not found, and a requirement left without facts is a gap. The model names every fact that shows the requirement, not only the best one, because the selection works with that list. Generating again replaces the coverage of the posting. A project never adds years of experience: the model does not see its dates. By itself, it covers a requirement of professional experience partially at most.
-- **Selection** is done by code, so the same coverage gives the same CV. A fact gets points for each requirement it supports, and must-have requirements count more. Each job shows at most five lines, chosen one at a time: each time that a requirement was already shown, one more proof of it is worth half, so that different strengths go before repeated ones. In a requirement that names technologies, each one is shown apart, and a line that names none of them is worth half, because its proof is not visible in the CV. Each fact that the summary cites counts as one more nice-to-have, so that the lines prove what the summary says. A job that has little to do with the posting keeps up to three lines, so that no job disappears. Projects are different, because one that is missing leaves no hole: two appear, the ones that add the most to what the jobs show, with up to three lines each. The ones that name a technology of a must-have that no line names yet go first. The only evidence of a must-have requirement appears whatever the limits say, and a project does not count as such if a job shows the same. Education and languages always appear. The result lists the relevant facts and the projects that were left out. See [ADR 0009](adr/0009-show-each-strength-once.md).
+- **Selection** is done by code, so the same coverage gives the same CV. A fact gets points for each requirement it supports, and must-have requirements count more. Each job shows at most five lines, chosen one at a time: each time that a requirement was already shown, one more proof of it is worth half, so that different strengths go before repeated ones. In a requirement that names technologies, each one is shown apart, and a line that names none of them is worth half, because its proof is not visible in the CV. Each fact that the summary cites counts as one more nice-to-have, so that the lines prove what the summary says. The maintainer can mark work or a project with `highlight`, which counts like one more covered must-have, because coverage cannot tell how strong an achievement is. See [ADR 0019](adr/0019-the-maintainer-marks-the-strengths.md). A job that has little to do with the posting keeps up to three lines, so that no job disappears. Projects are different, because one that is missing leaves no hole: two appear, the ones that add the most to what the jobs show, with up to three lines each. The ones that name a technology of a must-have that no line names yet go first. The only evidence of a must-have requirement appears whatever the limits say, and a project does not count as such if a job shows the same. Education and languages always appear. The result lists the relevant facts and the projects that were left out. See [ADR 0009](adr/0009-show-each-strength-once.md).
 - **Phrasing:** when a fact has several approved variants, the CV uses the one that names more of the technologies of the posting, and then the one written for the role.
 - **Drafting** keeps the approved text of a line. A model is asked for another one only when that text fails a check, or when the CV takes more than a page with the approved texts and a shorter line can save room. Constrained rewrites can only shorten or reorder; they never add information. Only experience and project lines are shortened for room, and the last try is the approved text itself. A shorter line keeps every number and technology (rule 8). See [ADR 0005](adr/0005-draft-only-with-approved-words.md).
 - **Restoring:** when every line is decided, a rewritten line gets its approved text back if the CV does not get a page longer with it. The lines are tried in the order of the CV, so if there is not room for all of them, the ones that are read first win. The approved text passes the rules and the judge before it goes back, and one that failed them is not tried again. The result lists the rewritten lines that are left, each with its reason. See [ADR 0010](adr/0010-keep-the-approved-text-when-it-fits.md).
 - **Skills** are one line written by code: the technologies of verified work facts and projects, the ones that the posting names first and spelled as it spells them. The rest are ordered by how many facts use them and by the best requirement that those facts support, because a posting that asks for automated tests may name no tool. The line holds 25 names, and always the ones that the posting names. The checks read up to 40, and code prints the ones that fit in the page once the other lines are final. A technology that was used in both cites the job. The technologies of a course stay with the course. They are names, so they need no variant and no translation.
+- **Skill groups:** the section is printed as one row for each group: Languages, Backend, Frontend, Databases, Cloud & DevOps and AI, in that order. Each technology is in one group. Code has the usual group of common names, the maintainer can choose another in the profile file, and a name without a group is printed under Other and listed in the result. Inside a group, the names keep the order of the skills line. Grouping happens at rendering: the line that the rules check and the database stores is still one list. See [ADR 0017](adr/0017-group-skills-when-printing.md).
 - **Role:** it decides the headline, the summary and which phrasing of a fact goes first. The title of the posting names it: code looks for full stack, backend, AI and cloud, in that order, and otherwise it is software. The maintainer can choose another.
 - **Headline:** the approved headline of the role goes under the name, word for word, with the same checks, the same single try and the same warning as the summary. Its facts do not change the selection of lines. See [ADR 0013](adr/0013-a-headline-names-the-work.md).
 - **Summary:** the CV opens with the approved summary of the role, word for word. A summary that a check rejects is dropped without a retry, because its text cannot change. Without an approved one for the role and the language, the CV has no summary and the result says why. See [ADR 0007](adr/0007-summaries-are-written-by-the-maintainer.md).
@@ -131,7 +132,10 @@ flowchart TD
   - The Markdown uses the layout of the base CV, so that the diff compares content.
   - A PDF is only produced if a parser can recover its text: a character that the font cannot draw is an error.
   - Contact details are a separate input of the renderer. The rendered Markdown and PDF contain them, so neither is ever part of a prompt.
-- **Posting ingestion:** pasted text only in M0. M1 adds URLs from Greenhouse, Lever and Ashby through their public job board APIs. No LinkedIn scraping.
+- **Posting ingestion:** pasted text, or since M1 a link to one posting on Greenhouse, Lever or Ashby, read through their public job board APIs. The given address is only parsed: the request goes to the API of the board, and follows no redirect. See [ADR 0016](adr/0016-read-postings-from-job-board-apis.md). No LinkedIn scraping.
+  - A link is analyzed and stored like pasted text: the title, then the company and the location when the board states them, then the description without its HTML. The title, company and location of the board replace the ones that the model read.
+  - A stored link is not read again, so it still works after the company closes the posting. `analyze --again` reads it again.
+  - A link of another site, or a posting that the board no longer has, is an error that asks for the text.
 
 ## 7. Validation rules (non-negotiable)
 
@@ -167,8 +171,8 @@ How the deterministic rules read a line. When in doubt they reject it: a rejecte
   - It shows what is new or changed and saves it, as verified, only after the maintainer confirms. If the answer is no, nothing is saved.
   - Each fact has a `key` that never changes, and its ID is derived from it. Running the import again therefore updates edited facts and does not duplicate the rest. The same fact under another key is rejected.
   - Facts that are not in the file are left alone, so a small file is the way to add a course or certificate in M0. A variant that is removed from its fact stays stored, because CV lines may cite it, but loses its approval. A headline or summary that is not in the file is left alone, like a fact.
-  - `analyze` reads the posting from a text file, or from standard input with `-`, stores it with its requirements and shows its ID. The same text is not sent to the model twice unless the maintainer asks with `--again`, which stores a new analysis.
-  - `generate` takes the ID of an analyzed posting or a text file, which it analyzes first if it is new. It shows the coverage, the lines that differ from their approved text, the dropped lines, the facts without an approved variant and what was left out.
+  - `analyze` reads the posting from a link, from a text file, or from standard input with `-`, stores it with its requirements and shows its ID. The same text is not sent to the model twice unless the maintainer asks with `--again`, which stores a new analysis.
+  - `generate` takes the ID of an analyzed posting, its link or a text file, and analyzes a link or a file first if it is new. It shows the coverage, the lines that differ from their approved text, the dropped lines, the facts without an approved variant and what was left out.
   - It stores the CV as a draft and writes the PDF and the Markdown to `private/cvs`, or to the folder given with `--output`. If no experience line passes the checks, it stores nothing.
   - `--lang` defaults to `en`. `--role` chooses the headline, the summary and the phrasing of the facts, and by default the title of the posting does.
   - `approve` checks the draft again, shows its diff against the base CV and the lines that a model rewrote, and asks. If a fact, a text or a contact detail has changed since the CV was generated, it refuses and asks for a new one. It also makes sure that the PDF in the folder is the one of the approved lines.
@@ -180,6 +184,7 @@ How the deterministic rules read a line. When in doubt they reject it: a rejecte
   - `update-application` changes the status, the notes or both, and shows the old values. New notes replace the stored ones. It never changes the CV, the posting, the date or the channel, because they say what was sent.
 - **MCP server (M1):** `copilot mcp` serves it over standard input and output. Its tools run the same code as the CLI, with the same checks. The server does not trust the model: every tool takes IDs and short texts, loads everything else itself and returns only declared fields. See [ADR 0014](adr/0014-mcp-tools-never-approve.md).
   - `search_facts`, `analyze_posting`, `coverage_report`, `generate_cv` and `validate_cv`, plus `record_application`, `list_applications` and `update_application`.
+  - `analyze_posting` takes the text of a posting or its link, one of the two.
   - There is no tool that approves. Only the maintainer approves a CV, in a terminal (rule 6).
   - `coverage_report` returns the stored coverage of a posting, and asks the model only when there is none or when the client asks to refresh it.
   - `generate_cv` can take longer than a client waits for a call. After 40 seconds it answers that the CV is still running, and the same call again picks it up without starting another one.
@@ -223,7 +228,7 @@ How the deterministic rules read a line. When in doubt they reject it: a rejecte
 ## 12. Tech stack
 
 - Python 3.12+, uv, FastAPI, the official MCP Python SDK, LangGraph, Anthropic API (Claude), Pydantic v2, Typer.
-- Models: Claude Haiku 5.5, and Claude Sonnet 5.6 for coverage and the judge. A step moves to the larger one only if it does not pass the evals ([ADR 0011](adr/0011-use-the-smallest-model-that-passes.md)). `COPILOT_MODELS=economy` runs coverage and the judge on Haiku too, with more effort and rules of its own; `quality` is the default ([ADR 0014](adr/0014-an-economy-mode-for-the-review-steps.md)).
+- Models: Claude Haiku 5.5, and Claude Sonnet 5.6 for coverage and the judge. A step moves to the larger one only if it does not pass the evals ([ADR 0011](adr/0011-use-the-smallest-model-that-passes.md)). `COPILOT_MODELS=economy` runs coverage and the judge on Haiku too, with more effort and rules of its own; `quality` is the default ([ADR 0015](adr/0015-an-economy-mode-for-the-review-steps.md)).
 - SQLAlchemy 2 with Alembic migrations, psycopg 3, pgvector; FastEmbed for local embeddings ([ADR 0001](adr/0001-local-embeddings.md)).
 - Typst for PDF rendering, through the `typst` Python package pinned in `uv.lock`.
 - pytest, ruff, mypy; Terraform; GitHub Actions.

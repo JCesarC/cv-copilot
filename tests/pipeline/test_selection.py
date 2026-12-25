@@ -610,3 +610,22 @@ def test_the_order_of_the_facts_does_not_change_the_result() -> None:
     variants = [phrase(fact) for fact in facts]
 
     assert select(facts, variants=variants) == select(facts[::-1], variants=variants[::-1])
+
+
+def test_a_highlighted_fact_takes_the_place_of_one_with_less_to_add() -> None:
+    proven = [make_fact(f"proven {number}") for number in range(MAX_LINES_PER_JOB)]
+    support = [(MUST, COVERED, fact) for fact in proven[:-1]] + [(NICE, COVERED, proven[-1])]
+    strength = make_fact("strength")
+
+    assert "strength" not in texts(select([*proven, strength], *support))
+
+    marked = strength.model_copy(update={"highlight": True})
+    selection = select([*proven, marked], *support)
+
+    assert "strength" in texts(selection)
+    assert "proven 4" not in texts(selection)
+
+
+def test_only_work_and_projects_can_be_highlighted() -> None:
+    with pytest.raises(ValueError, match="only work and projects"):
+        make_fact("degree", FactKind.EDUCATION, highlight=True)
