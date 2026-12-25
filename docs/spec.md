@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Draft 0.24 |
+| Status | Draft 0.25 |
 | Maintainer | JCesarC |
 | Last updated | 2026-12-25 |
 | Repository | `cv-copilot` |
@@ -78,7 +78,7 @@ Rules the schema has to support:
 - **`profile` is not a source of claims.** The template prints it as the CV header. It produces no `cv_lines`, so rule 1 in section 7 does not apply to it.
 - **Verification.** `verified_at` is null until the maintainer confirms the fact, whatever its `source`. Retrieval ignores unverified facts.
 - **Editing ends an approval.** A variant is approved as one text for one fact. When the text or the fact changes, `approved_at` goes back to null. The same happens to a headline or a summary when its text, its list of facts or any of those facts changes. New evidence and the `highlight` mark are the exceptions, because they say nothing new. Embeddings of edited text are cleared.
-- **One vocabulary of technologies.** Every name and alias belongs to a single technology, so rule 3 in section 7 has one answer for each term.
+- **One vocabulary of technologies.** Every name and alias belongs to a single technology, so rule 3 in section 7 has one answer for each term. A name that only unverified facts use is not part of it for the checks, so that a proposal cannot change what they say about a CV.
 - **Language.** `facts.language` is the language the fact was recorded in and selects its text search configuration. `fact_variants.title` holds the localized title when it differs from the recorded one. Each language has at most one active base CV.
 - **Coverage.** Each requirement has exactly one `coverage` row. Its supporting facts, if any, are in `coverage_facts`.
 - **Approval and applications.** Approving a CV stores the base CV it was compared with. An application takes its posting from the CV, and turns the CV from approved to sent, so each version is sent once. Its status and notes can change later, in any order, and only the current values are stored.
@@ -181,6 +181,7 @@ How the deterministic rules read a line. When in doubt they reject it: a rejecte
   - `list-applications` shows every application, the newest first, with its status, notes and ID. `--status` shows only one status, and can be repeated.
   - `golden-export <posting> --name <name>` writes a golden case (section 9) from a posting that has a CV, and `golden-score` scores the selection against the cases. Neither calls a model.
   - `copilot spend` adds up the model calls of the spend ledger (section 11) by day, command and model.
+  - `verify-fact <fact_id>` shows a proposed fact, its evidence and the line that a CV would show, and asks. If the answer is yes, the rules run on the line, the fact is verified and the line approved, and the command prints the entry to paste into the profile file. `--discard` deletes a proposal instead; a verified fact cannot be deleted this way. Without an ID, it lists the proposals. See [ADR 0021](adr/0021-proposed-credentials-wait-for-the-maintainer.md).
   - `update-application` changes the status, the notes or both, and shows the old values. New notes replace the stored ones. It never changes the CV, the posting, the date or the channel, because they say what was sent.
 - **MCP server (M1):** `copilot mcp` serves it over standard input and output. Its tools run the same code as the CLI, with the same checks. The server does not trust the model: every tool takes IDs and short texts, loads everything else itself and returns only declared fields. See [ADR 0014](adr/0014-mcp-tools-never-approve.md).
   - `search_facts`, `analyze_posting`, `coverage_report`, `generate_cv` and `validate_cv`, plus `record_application`, `list_applications` and `update_application`.
@@ -191,6 +192,8 @@ How the deterministic rules read a line. When in doubt they reject it: a rejecte
   - `validate_cv` runs rules 1 to 4 and 7 on a stored CV, as `approve` does, and can try another text for some of its lines. It stores nothing and does not call the judge.
   - No tool returns contact details or evidence, including a copy of one written inside a fact, a posting or a note.
   - `add_credential` (M1) records a course or certification from any MCP client. It stays unverified until the maintainer runs `copilot verify-fact <fact_id>` (also M1): a model can propose a fact, but only the maintainer can make it usable.
+    - The line that a CV shows is built from the title and the organization, so no model words it. A course that is not finished says so in it.
+    - The same proposal twice is stored once. A proposal that clashes with another one, or with a verified credential of the same dates, is refused. A renewal with other dates is a new fact.
   - `gap_radar` comes with the gap radar, in M3.
 - **REST API and web UI (M3, optional):** FastAPI endpoints for a Next.js interface with the diff, approvals and an applications dashboard.
 

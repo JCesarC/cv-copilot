@@ -36,6 +36,26 @@ class FactSearch(BaseModel):
     note: str = "Ordered by relevance. Being listed does not mean that a fact supports the query."
 
 
+class CredentialProposal(BaseModel):
+    """A course or certification that waits for the maintainer. Its evidence is left out."""
+
+    fact_id: UUID
+    kind: FactKind
+    title: str
+    organization: str
+    language: Language
+    completed_on: str | None
+    """With no more precision than it was given. None for a course that is in progress."""
+    expires_on: str | None
+    summary: str
+    technologies: list[str]
+    cv_line: str
+    """What a CV will show, with its dates, once it is verified."""
+    already_proposed: bool
+    status: str = "unverified"
+    next_step: str
+
+
 class PostingRequirementResult(BaseModel):
     kind: RequirementKind
     text: str

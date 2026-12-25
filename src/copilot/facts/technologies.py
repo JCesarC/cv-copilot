@@ -5,9 +5,35 @@ a single technology.
 """
 
 from collections.abc import Iterable
+from uuid import UUID
 
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from copilot.db import models
 from copilot.domain import Technology
 from copilot.facts.profile_file import ProfileFileError
+
+
+def load_known_technologies(session: Session) -> list[Technology]:
+    """The vocabulary that rule 3 recognizes and the skills section groups.
+
+    A name that only unverified facts use is left out, so that a proposal that nobody confirmed
+    cannot change what the checks say about a CV.
+    """
+    rows = session.scalars(select(models.Technology))
+    unverified = _technologies_of_facts(session, verified=False)
+    verified = _technologies_of_facts(session, verified=True)
+    return [Technology.model_validate(row) for row in rows if row.id not in unverified - verified]
+
+
+def _technologies_of_facts(session: Session, *, verified: bool) -> set[UUID]:
+    link = models.fact_technologies
+    condition = (
+        models.Fact.verified_at.is_not(None) if verified else models.Fact.verified_at.is_(None)
+    )
+    query = select(link.c.technology_id).join(models.Fact, models.Fact.id == link.c.fact_id)
+    return set(session.scalars(query.where(condition)))
 
 
 class TechnologyCatalog:

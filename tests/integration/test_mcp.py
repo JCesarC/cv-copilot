@@ -92,6 +92,7 @@ def test_there_is_no_tool_that_approves(copilot: Copilot) -> None:
             return [tool.name for tool in (await client.list_tools()).tools]
 
     assert sorted(anyio.run(names)) == [
+        "add_credential",
         "analyze_posting",
         "coverage_report",
         "generate_cv",
