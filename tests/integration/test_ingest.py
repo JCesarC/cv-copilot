@@ -138,6 +138,21 @@ def test_new_evidence_keeps_the_approvals(session: Session, tmp_path: Path) -> N
     assert [variant.approved_at for variant in updated.variants] == [FIRST, FIRST]
 
 
+def test_a_highlight_is_saved_without_ending_an_approval(session: Session, tmp_path: Path) -> None:
+    [fact] = ingest(session, tmp_path, FACT)
+    approve_all(session, fact)
+    marked = FACT.replace("[[facts.variants]]", "highlight = true\n\n[[facts.variants]]", 1)
+
+    [updated] = ingest(session, tmp_path, marked, LATER)
+
+    assert updated.highlight
+    assert updated.verified_at == FIRST
+    assert [variant.approved_at for variant in updated.variants] == [FIRST, FIRST]
+    assert plan(session, tmp_path, marked).is_empty
+    [removed] = ingest(session, tmp_path, FACT, LATER)
+    assert not removed.highlight
+
+
 def test_variant_removed_from_the_file_is_kept_without_approval(
     session: Session, tmp_path: Path
 ) -> None:
