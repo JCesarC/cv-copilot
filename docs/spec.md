@@ -4,7 +4,7 @@
 | --- | --- |
 | Status | Draft 0.21 |
 | Maintainer | JCesarC |
-| Last updated | 2026-12-24 |
+| Last updated | 2026-12-25 |
 | Repository | `cv-copilot` |
 
 ## 1. Summary
