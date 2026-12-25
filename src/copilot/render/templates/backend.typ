@@ -75,6 +75,15 @@
 
   if section.kind == "summary" {
     for item in section.items { par(item.text) }
+  } else if section.items.any(it => it.label != none) {
+    // One paragraph for each group of skills.
+    for item in section.items {
+      par({
+        strong(item.label + ":")
+        " "
+        item.text
+      })
+    }
   } else if section.items.len() > 0 {
     list(..section.items.map(it => dated(it.text, it.period)))
   }

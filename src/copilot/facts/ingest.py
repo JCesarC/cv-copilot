@@ -346,6 +346,7 @@ def _write_technologies(
         row = rows.setdefault(technology.name.lower(), models.Technology())
         row.name = technology.name
         row.aliases = list(technology.aliases)
+        row.category = technology.category
         session.add(row)
     session.flush()
     for name, canonical in catalog.absorbed.items():

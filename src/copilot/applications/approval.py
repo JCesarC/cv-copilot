@@ -72,10 +72,17 @@ def approve_cv(
         raise _outdated(row, problems)
 
     contact = Contact.model_validate(session.scalars(select(models.Profile)).one())
-    document = build_document(lines, facts, language=row.language, variants=variants)
+    document = build_document(
+        lines,
+        facts,
+        language=row.language,
+        variants=variants,
+        technologies=_stored_technologies(session),
+    )
     if render_markdown(document, contact) != row.markdown:
         # The rules read the lines. The titles, dates and contact details are printed around them.
-        raise _outdated(row, ["a title, a date or a contact detail has changed since then"])
+        changed = "a title, a date, a skill group or a contact detail"
+        raise _outdated(row, [f"{changed} has changed since then"])
     pdf_path, pdf_written = _write_pdf(
         output, row, render_pdf(document, contact, Template(row.template))
     )
@@ -123,6 +130,10 @@ def check_cv(
     return _check_again(session, row, posting, drafts, facts, variants)
 
 
+def _stored_technologies(session: Session) -> list[Technology]:
+    return [Technology.model_validate(row) for row in session.scalars(select(models.Technology))]
+
+
 def _accepted_lines(session: Session, cv_id: UUID) -> list[tuple[int, DraftLine]]:
     rows = session.scalars(
         select(models.CVLine)
@@ -165,7 +176,7 @@ def _check_again(
     that is older than the CV means that nothing has changed since the judge accepted the line.
     """
     known = known_technologies(
-        [Technology.model_validate(item) for item in session.scalars(select(models.Technology))],
+        _stored_technologies(session),
         [PostingRequirement.model_validate(item) for item in posting.requirements],
     )
     role_texts = [

@@ -12,6 +12,7 @@ from uuid import UUID
 
 from copilot.domain import (
     PRACTICE_KINDS,
+    SKILL_SEPARATOR,
     WORK_KINDS,
     Angle,
     CoverageStatus,
@@ -41,7 +42,6 @@ MAX_CREDENTIALS = 6
 MAX_SKILLS = 25
 MAX_SKILLS_WITH_ROOM = 40
 """The technologies that the posting names always appear, even if they are more."""
-SKILL_SEPARATOR = ", "
 
 _POINTS = {
     (RequirementKind.MUST, CoverageStatus.COVERED): 4,

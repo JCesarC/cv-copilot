@@ -137,7 +137,7 @@ def test_a_rewritten_line_is_shown_with_its_approved_text(
             update(models.Fact)
             .where(models.Fact.organization == "Acme Robotics")
             .values(organization="Acme Robots"),
-            "a title, a date or a contact detail has changed",
+            "contact detail has changed",
         ),
         (
             update(models.FactVariant).values(approved_at=func.now()),
@@ -147,7 +147,7 @@ def test_a_rewritten_line_is_shown_with_its_approved_text(
             update(models.RoleText).values(approved_at=func.now()),
             "its text or its facts were edited after that",
         ),
-        (update(models.Profile).values(phone="+1 555 0199"), "a contact detail has changed"),
+        (update(models.Profile).values(phone="+1 555 0199"), "contact detail has changed"),
     ],
     ids=[
         "project variant",
