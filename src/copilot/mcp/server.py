@@ -2,7 +2,7 @@
 
 from collections.abc import Callable
 from datetime import date
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from mcp.server.mcpserver import MCPServer
@@ -10,7 +10,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
-from copilot.domain import ApplicationStatus, Language, Role
+from copilot.domain import ApplicationStatus, FactKind, Language, Role
 from copilot.mcp import results
 from copilot.mcp.tools import Copilot, ToolFailure
 from copilot.pipeline.job_boards import MAX_TEXT
@@ -23,6 +23,9 @@ what the facts support and what is missing, generate_cv, and show the maintainer
 was rewritten, dropped or left out, and the next step. Only the maintainer approves a CV, in a \
 terminal. After they sent it, record_application.
 
+When the maintainer says that they finished a course or got a certification, add_credential \
+proposes it. It is not part of any CV until they verify it in a terminal.
+
 Never present a line, a number or a skill that a tool did not return as part of the CV. Report the \
 gaps as gaps.\
 """
@@ -31,6 +34,8 @@ _READ = ToolAnnotations(read_only_hint=True, open_world_hint=False)
 _WRITE = ToolAnnotations(read_only_hint=False, destructive_hint=False, open_world_hint=False)
 _PAID = ToolAnnotations(read_only_hint=False, destructive_hint=False, open_world_hint=True)
 
+ShortText = Annotated[str, Field(min_length=1, max_length=200)]
+PartialDateText = Annotated[str, Field(pattern=r"^\d{4}(-\d{2}(-\d{2})?)?$")]
 Channel = Annotated[str, Field(min_length=1, max_length=200)]
 Notes = Annotated[str, Field(max_length=2000)]
 LineText = Annotated[str, Field(min_length=1, max_length=1000)]
@@ -53,6 +58,46 @@ def build_server(copilot: Copilot) -> MCPServer:
     ) -> results.FactSearch:
         """Search the maintainer's verified facts by words and meaning. Free."""
         return _call(lambda: copilot.search_facts(query, limit))
+
+    @server.tool(annotations=_WRITE)
+    def add_credential(
+        kind: Literal["course", "certification"],
+        title: ShortText,
+        organization: ShortText,
+        completed_on: PartialDateText | None = None,
+        expires_on: PartialDateText | None = None,
+        in_progress: bool = False,
+        language: Language = Language.EN,
+        summary: Annotated[str, Field(min_length=1, max_length=500)] | None = None,
+        technologies: Annotated[list[ShortText], Field(max_length=20)] | None = None,
+        evidence: Annotated[str, Field(min_length=1, max_length=2000)] | None = None,
+    ) -> results.CredentialProposal:
+        """Propose a course or certification for the fact base. Free.
+
+        Pass only what the maintainer told you: do not guess a date, an issuer or a technology.
+        `title` and `organization` are written as on the certificate. `completed_on` (the issue date
+        of a certification) and `expires_on` are written as 2025, 2025-06 or 2025-06-15, as
+        precisely as known. `in_progress` is for a course that is not finished. `summary` says what
+        it covered. `technologies` must include every technology that the title names. `evidence`
+        is a link to the certificate, or the name of the document. `language` is the language of
+        the CVs that will show it: use `es` only if the maintainer asks.
+
+        It stays unverified, and no CV uses it, until the maintainer confirms it in a terminal.
+        """
+        return _call(
+            lambda: copilot.add_credential(
+                FactKind(kind),
+                title=title,
+                organization=organization,
+                language=language,
+                completed_on=completed_on,
+                expires_on=expires_on,
+                in_progress=in_progress,
+                summary=summary,
+                technologies=technologies or [],
+                evidence=evidence,
+            )
+        )
 
     @server.tool(annotations=_PAID)
     def analyze_posting(

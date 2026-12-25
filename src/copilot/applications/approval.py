@@ -20,8 +20,8 @@ from copilot.domain import (
     LineStatus,
     PostingRequirement,
     RoleText,
-    Technology,
 )
+from copilot.facts.technologies import load_known_technologies
 from copilot.pipeline.graph import known_technologies
 from copilot.render import Template, build_document, render_markdown, render_pdf
 from copilot.validation import validate_cv_line
@@ -77,7 +77,7 @@ def approve_cv(
         facts,
         language=row.language,
         variants=variants,
-        technologies=_stored_technologies(session),
+        technologies=load_known_technologies(session),
     )
     if render_markdown(document, contact) != row.markdown:
         # The rules read the lines. The titles, dates and contact details are printed around them.
@@ -130,10 +130,6 @@ def check_cv(
     return _check_again(session, row, posting, drafts, facts, variants)
 
 
-def _stored_technologies(session: Session) -> list[Technology]:
-    return [Technology.model_validate(row) for row in session.scalars(select(models.Technology))]
-
-
 def _accepted_lines(session: Session, cv_id: UUID) -> list[tuple[int, DraftLine]]:
     rows = session.scalars(
         select(models.CVLine)
@@ -176,7 +172,7 @@ def _check_again(
     that is older than the CV means that nothing has changed since the judge accepted the line.
     """
     known = known_technologies(
-        _stored_technologies(session),
+        load_known_technologies(session),
         [PostingRequirement.model_validate(item) for item in posting.requirements],
     )
     role_texts = [

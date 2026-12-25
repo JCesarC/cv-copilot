@@ -9,8 +9,10 @@ from copilot.domain import (
     PRACTICE_KINDS,
     DatePrecision,
     Evidence,
+    Fact,
     FactInput,
     FactKind,
+    FactVariant,
     FactVariantInput,
     Metric,
     MetricKind,
@@ -101,6 +103,15 @@ def _fact_header(fact: FactInput) -> Iterator[str]:
     header = ", ".join(part for part in (fact.title, fact.organization) if part)
     yield "  " + " | ".join(part for part in (header, format_dates(fact)) if part)
     yield f"  {fact.summary}"
+
+
+def describe_proposal(fact: Fact, variants: Sequence[FactVariant]) -> Iterator[str]:
+    """Everything that `verify-fact` stores as true, and the lines that it approves."""
+    yield f"PROPOSED {fact.kind} [{fact.language}] by {fact.source}"
+    yield from _fact_header(fact)
+    yield from _fields(fact, ("context", "metrics", "technologies", "evidence"))
+    for variant in variants:
+        yield f"  CV line [{_slot(variant)}] {variant.text}"
 
 
 def describe_variant(variant: FactVariantInput, fact: FactInput) -> Iterator[str]:

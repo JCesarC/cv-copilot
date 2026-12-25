@@ -5,7 +5,6 @@ from datetime import datetime
 from typing import Protocol
 from uuid import UUID
 
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from copilot.db import models
@@ -20,6 +19,7 @@ from copilot.domain import (
     Section,
     Technology,
 )
+from copilot.facts.technologies import load_known_technologies
 
 
 class VariantCheck(Protocol):
@@ -89,7 +89,7 @@ def approve_variant(
         raise ApprovalError(f"the fact of variant {variant_id} is not verified")
 
     variant, fact = FactVariant.model_validate(row), Fact.model_validate(row.fact)
-    if rejections := check(variant, fact, known_technologies=_known_technologies(session)):
+    if rejections := check(variant, fact, known_technologies=load_known_technologies(session)):
         raise TextRejectedError(rejections)
     if not confirm(variant, fact):
         return False
@@ -122,14 +122,10 @@ def approve_role_text(
         FactVariant.model_validate(variant) for fact in row.facts for variant in fact.variants
     ]
     if rejections := check(
-        role_text, facts, known_technologies=_known_technologies(session), variants=variants
+        role_text, facts, known_technologies=load_known_technologies(session), variants=variants
     ):
         raise TextRejectedError(rejections)
     if not confirm(role_text, facts):
         return False
     row.approved_at = now
     return True
-
-
-def _known_technologies(session: Session) -> list[Technology]:
-    return [Technology.model_validate(row) for row in session.scalars(select(models.Technology))]
