@@ -15,3 +15,10 @@ dist/
 
 # macOS
 .DS_Store
+
+# Terraform: the state and the variables can hold account details.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfplan
