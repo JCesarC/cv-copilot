@@ -154,6 +154,11 @@ call the paid API, as their commands do, and are recorded by `copilot spend` und
 What the tools return enters the conversation: facts, requirements, coverage, CV lines and
 applications. They never return your contact details or your evidence.
 
+## Demo environment
+
+The same server runs on AWS over HTTPS, with a key and the fictional profile, and only when it is
+turned on. See [infra/README.md](infra/README.md).
+
 ## Checks
 
 Run the same checks as CI:
