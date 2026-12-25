@@ -1,0 +1,9 @@
+# Nothing enters the image unless it is listed, so that private/ and .env never can.
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!src
+!data/sample
+!infra/entrypoint.sh
+**/__pycache__
