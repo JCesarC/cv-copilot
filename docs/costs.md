@@ -3,7 +3,7 @@
 What each Claude model cost and how well it did on each step of the pipeline, as of 2026-12-24.
 Every number is either **measured** (printed by a run) or marked as an **estimate**. The decision
 that follow from them are [ADR 0011](adr/0011-use-the-smallest-model-that-passes.md) and
-[ADR 0014](adr/0014-an-economy-mode-for-the-review-steps.md).
+[ADR 0015](adr/0015-an-economy-mode-for-the-review-steps.md).
 
 ## The short version
 

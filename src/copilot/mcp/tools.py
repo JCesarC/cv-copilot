@@ -33,14 +33,15 @@ from copilot.domain import (
 from copilot.llm import LLMError
 from copilot.mcp import results
 from copilot.mcp.privacy import Redactor
-from copilot.pipeline.analysis import analyze_posting
+from copilot.pipeline.analysis import AnalysisResult, analyze_posting
 from copilot.pipeline.generation import (
     GeneratedCV,
     GenerationError,
     generate_cv,
     report_coverage,
 )
-from copilot.pipeline.postings import find_posting, requirements_in_order, store_posting
+from copilot.pipeline.job_boards import JobBoardError
+from copilot.pipeline.postings import analyzed_text, analyzed_url, requirements_in_order
 from copilot.render import RenderError, Template
 from copilot.retrieval import Embedder, search_facts
 from copilot.retrieval.index import embed_pending
@@ -58,6 +59,7 @@ _EXPECTED = (
     log.ApplicationError,
     CVApprovalError,
     GenerationError,
+    JobBoardError,
     LLMError,
     RenderError,
 )
@@ -95,19 +97,23 @@ class Copilot:
                 results.FactSearch(facts=[_found_fact(item.fact) for item in found]),
             )
 
-    def analyze_posting(self, text: str) -> results.AnalyzedPosting:
-        text = text.strip()
-        if not text:
-            raise ToolFailure("the posting is empty")
+    def analyze_posting(
+        self, text: str | None = None, url: str | None = None
+    ) -> results.AnalyzedPosting:
+        text, url = (text or "").strip(), (url or "").strip()
+        if bool(text) == bool(url):
+            raise ToolFailure("give the text of the posting or its link, one of the two")
+
+        def analyze(posting: str) -> AnalysisResult:
+            return analyze_posting(self._client(), posting)
+
         with self._session() as session:
-            row = find_posting(session, text)
-            already = row is not None
-            discarded: tuple[str, ...] = ()
-            if row is None:
-                analysis = analyze_posting(self._client(), text)
-                row = store_posting(session, text, analysis.analysis)
-                session.commit()
-                discarded = analysis.discarded
+            if url:
+                stored = analyzed_url(session, url, analyze)
+            else:
+                stored = analyzed_text(session, text, analyze)
+            session.commit()
+            row = stored.row
             return self._clean(
                 session,
                 results.AnalyzedPosting(
@@ -122,8 +128,8 @@ class Copilot:
                         )
                         for item in requirements_in_order(row)
                     ],
-                    already_analyzed=already,
-                    discarded=list(discarded),
+                    already_analyzed=stored.already_analyzed,
+                    discarded=list(stored.discarded),
                 ),
             )
 

@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Draft 0.22 |
+| Status | Draft 0.23 |
 | Maintainer | JCesarC |
-| Last updated | 2026-12-24 |
+| Last updated | 2026-12-25 |
 | Repository | `cv-copilot` |
 
 ## 1. Summary
@@ -41,7 +41,7 @@ Positioning: **fact-grounded tailoring with evaluation**, not a CV generator and
 | Headline | What the maintainer does, printed under the name: one for each role and language, with the facts it rests on. It names the work, not a job that was held. The maintainer writes and approves it, and no model changes it. |
 | Summary | The opening of a CV for one role (software, backend, cloud, AI or full stack) in one language, with the facts it rests on. The maintainer writes and approves it, and no model changes it. |
 | Base CV | The maintainer's own CV in one language. It is the source of the contact details, education and certifications, and the reference for the approval diff. |
-| Posting | A job description (pasted text; URLs from M1) with company, title, seniority and location. |
+| Posting | A job description (pasted text, or the link of a supported job board) with company, title, seniority and location. |
 | Requirement | A must-have or nice-to-have skill or experience extracted from a posting. |
 | Coverage | The status of a requirement (covered, partial or gap) and the facts that support it. A gap has no facts. |
 | CV version | A rendered CV in one language, tied to a posting; each line is linked to the fact IDs it came from. |
@@ -59,7 +59,7 @@ Positioning: **fact-grounded tailoring with evaluation**, not a CV generator and
 | `role_text_facts` | role_text_id, fact_id |
 | `technologies` | id, name, aliases (text[]), category (languages, backend, frontend, databases, cloud_devops, ai; null for the usual one) |
 | `fact_technologies` | fact_id, technology_id |
-| `postings` | id, source (pasted, greenhouse, lever, ashby), url, company, title, seniority, location, raw_text, fetched_at |
+| `postings` | id, source (pasted, greenhouse, lever, ashby), url (null if pasted), company, title, seniority, location, raw_text, fetched_at |
 | `requirements` | id, posting_id, kind (must, nice), text, technologies (text[]), embedding (vector(1024)) |
 | `coverage` | requirement_id, status (covered, partial, gap), rationale |
 | `coverage_facts` | requirement_id, fact_id, score |
@@ -132,7 +132,10 @@ flowchart TD
   - The Markdown uses the layout of the base CV, so that the diff compares content.
   - A PDF is only produced if a parser can recover its text: a character that the font cannot draw is an error.
   - Contact details are a separate input of the renderer. The rendered Markdown and PDF contain them, so neither is ever part of a prompt.
-- **Posting ingestion:** pasted text only in M0. M1 adds URLs from Greenhouse, Lever and Ashby through their public job board APIs. No LinkedIn scraping.
+- **Posting ingestion:** pasted text, or since M1 a link to one posting on Greenhouse, Lever or Ashby, read through their public job board APIs. The given address is only parsed: the request goes to the API of the board, and follows no redirect. See [ADR 0016](adr/0016-read-postings-from-job-board-apis.md). No LinkedIn scraping.
+  - A link is analyzed and stored like pasted text: the title, then the company and the location when the board states them, then the description without its HTML. The title, company and location of the board replace the ones that the model read.
+  - A stored link is not read again, so it still works after the company closes the posting. `analyze --again` reads it again.
+  - A link of another site, or a posting that the board no longer has, is an error that asks for the text.
 
 ## 7. Validation rules (non-negotiable)
 
@@ -168,8 +171,8 @@ How the deterministic rules read a line. When in doubt they reject it: a rejecte
   - It shows what is new or changed and saves it, as verified, only after the maintainer confirms. If the answer is no, nothing is saved.
   - Each fact has a `key` that never changes, and its ID is derived from it. Running the import again therefore updates edited facts and does not duplicate the rest. The same fact under another key is rejected.
   - Facts that are not in the file are left alone, so a small file is the way to add a course or certificate in M0. A variant that is removed from its fact stays stored, because CV lines may cite it, but loses its approval. A headline or summary that is not in the file is left alone, like a fact.
-  - `analyze` reads the posting from a text file, or from standard input with `-`, stores it with its requirements and shows its ID. The same text is not sent to the model twice unless the maintainer asks with `--again`, which stores a new analysis.
-  - `generate` takes the ID of an analyzed posting or a text file, which it analyzes first if it is new. It shows the coverage, the lines that differ from their approved text, the dropped lines, the facts without an approved variant and what was left out.
+  - `analyze` reads the posting from a link, from a text file, or from standard input with `-`, stores it with its requirements and shows its ID. The same text is not sent to the model twice unless the maintainer asks with `--again`, which stores a new analysis.
+  - `generate` takes the ID of an analyzed posting, its link or a text file, and analyzes a link or a file first if it is new. It shows the coverage, the lines that differ from their approved text, the dropped lines, the facts without an approved variant and what was left out.
   - It stores the CV as a draft and writes the PDF and the Markdown to `private/cvs`, or to the folder given with `--output`. If no experience line passes the checks, it stores nothing.
   - `--lang` defaults to `en`. `--role` chooses the headline, the summary and the phrasing of the facts, and by default the title of the posting does.
   - `approve` checks the draft again, shows its diff against the base CV and the lines that a model rewrote, and asks. If a fact, a text or a contact detail has changed since the CV was generated, it refuses and asks for a new one. It also makes sure that the PDF in the folder is the one of the approved lines.
@@ -180,6 +183,7 @@ How the deterministic rules read a line. When in doubt they reject it: a rejecte
   - `update-application` changes the status, the notes or both, and shows the old values. New notes replace the stored ones. It never changes the CV, the posting, the date or the channel, because they say what was sent.
 - **MCP server (M1):** `copilot mcp` serves it over standard input and output. Its tools run the same code as the CLI, with the same checks. The server does not trust the model: every tool takes IDs and short texts, loads everything else itself and returns only declared fields. See [ADR 0014](adr/0014-mcp-tools-never-approve.md).
   - `search_facts`, `analyze_posting`, `coverage_report`, `generate_cv` and `validate_cv`, plus `record_application`, `list_applications` and `update_application`.
+  - `analyze_posting` takes the text of a posting or its link, one of the two.
   - There is no tool that approves. Only the maintainer approves a CV, in a terminal (rule 6).
   - `coverage_report` returns the stored coverage of a posting, and asks the model only when there is none or when the client asks to refresh it.
   - `generate_cv` can take longer than a client waits for a call. After 40 seconds it answers that the CV is still running, and the same call again picks it up without starting another one.
@@ -223,7 +227,7 @@ How the deterministic rules read a line. When in doubt they reject it: a rejecte
 ## 12. Tech stack
 
 - Python 3.12+, uv, FastAPI, the official MCP Python SDK, LangGraph, Anthropic API (Claude), Pydantic v2, Typer.
-- Models: Claude Haiku 5.5, and Claude Sonnet 5.6 for coverage and the judge. A step moves to the larger one only if it does not pass the evals ([ADR 0011](adr/0011-use-the-smallest-model-that-passes.md)). `COPILOT_MODELS=economy` runs coverage and the judge on Haiku too, with more effort and rules of its own; `quality` is the default ([ADR 0014](adr/0014-an-economy-mode-for-the-review-steps.md)).
+- Models: Claude Haiku 5.5, and Claude Sonnet 5.6 for coverage and the judge. A step moves to the larger one only if it does not pass the evals ([ADR 0011](adr/0011-use-the-smallest-model-that-passes.md)). `COPILOT_MODELS=economy` runs coverage and the judge on Haiku too, with more effort and rules of its own; `quality` is the default ([ADR 0015](adr/0015-an-economy-mode-for-the-review-steps.md)).
 - SQLAlchemy 2 with Alembic migrations, psycopg 3, pgvector; FastEmbed for local embeddings ([ADR 0001](adr/0001-local-embeddings.md)).
 - Typst for PDF rendering, through the `typst` Python package pinned in `uv.lock`.
 - pytest, ruff, mypy; Terraform; GitHub Actions.

@@ -1,4 +1,4 @@
-# ADR 0014: An economy mode that reviews with the small model
+# ADR 0015: An economy mode that reviews with the small model
 
 - **Status:** Accepted when the pull request that adds it is merged
 - **Date:** 2026-12-24

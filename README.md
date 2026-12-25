@@ -54,12 +54,17 @@ Extract the requirements of a posting. This calls the Anthropic API, so it needs
 ant auth login   # or set ANTHROPIC_API_KEY in .env, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
 uv run --env-file .env copilot analyze data/sample/postings/backend-engineer.md
 pbpaste | uv run --env-file .env copilot analyze -
+uv run --env-file .env copilot analyze "<link of the posting>"
 ```
+
+A link works for Greenhouse (`job-boards.greenhouse.io`), Lever (`jobs.lever.co`) and Ashby
+(`jobs.ashbyhq.com`), which publish their postings through a public API. For any other site, paste
+the text. A link that was analyzed is not read again unless you add `--again`.
 
 It stores the posting with its requirements and shows its ID. Every requirement is an excerpt of the
 posting; anything the posting does not say is discarded and listed.
 
-Generate a CV for that posting, from its ID or from the file:
+Generate a CV for that posting, from its ID, its link or the file:
 
 ```sh
 uv run --env-file .env copilot generate data/sample/postings/backend-engineer.md
@@ -119,7 +124,7 @@ the date and the channel never change, because they say what was sent.
 ## Use it from Claude
 
 `copilot mcp` is an MCP server over standard input and output. From a client such as Claude you can
-paste a posting, see what your facts cover, generate the CV, try a different wording against the
+give a posting by its link or its text, see what your facts cover, generate the CV, try a different wording against the
 rules and record the application. Approving a CV stays in your terminal.
 
 For Claude Desktop, open Settings > Developer > Edit Config and add the server with absolute paths
