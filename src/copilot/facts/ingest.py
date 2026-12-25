@@ -314,7 +314,7 @@ def apply_import(session: Session, plan: ImportPlan, *, now: datetime) -> None:
         if cv.is_pending:
             _activate(session, cv)
 
-    technologies = _write_technologies(session, plan.technologies)
+    technologies = write_technologies(session, plan.technologies)
     for fact_plan in plan.facts:
         _write_fact(session, fact_plan, technologies, now)
     session.flush()
@@ -344,7 +344,7 @@ def _activate(session: Session, cv: BaseCVPlan) -> None:
         )
 
 
-def _write_technologies(
+def write_technologies(
     session: Session, catalog: TechnologyCatalog
 ) -> dict[str, models.Technology]:
     rows = {row.name.lower(): row for row in session.scalars(select(models.Technology))}

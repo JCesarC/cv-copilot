@@ -30,7 +30,7 @@ from copilot.domain import (
     RoleText,
     Section,
 )
-from copilot.facts import approval
+from copilot.facts import approval, credentials
 from copilot.facts.ingest import (
     apply_import,
     pending_role_texts,
@@ -42,6 +42,7 @@ from copilot.facts.review import (
     describe_import,
     describe_pending_role_texts,
     describe_pending_variants,
+    describe_proposal,
     describe_role_text,
     describe_variant,
 )
@@ -182,6 +183,66 @@ def approve_variant(
         _fail(f"the variant claims something that its fact does not show.\n{error}")
     except approval.ApprovalError as error:
         _fail(error)
+
+
+@app.command()
+def verify_fact(
+    fact_id: Annotated[
+        UUID | None, typer.Argument(help="Proposed fact. Without it, the proposals are listed.")
+    ] = None,
+    discard: Annotated[
+        bool, typer.Option("--discard", help="Delete the proposal instead of verifying it.")
+    ] = False,
+) -> None:
+    """Verify a course or certification that was proposed, so that CVs can show it."""
+
+    def confirm(fact: Fact, variants: Sequence[FactVariant]) -> bool:
+        for line in describe_proposal(fact, variants):
+            typer.echo(line)
+        typer.echo()
+        if discard:
+            return typer.confirm("Delete this proposal?")
+        return typer.confirm("Is all of this true, and can a CV show that line?")
+
+    try:
+        with _database_session() as session:
+            if fact_id is None:
+                _list_proposals(session)
+            elif discard:
+                if not credentials.discard_fact(session, fact_id, confirm=confirm):
+                    typer.echo("The proposal was kept.")
+                    raise typer.Exit(code=1)
+                session.commit()
+                typer.echo("Deleted.")
+            else:
+                row = credentials.verify_fact(
+                    session, fact_id, check=check_variant, confirm=confirm, now=datetime.now(UTC)
+                )
+                if row is None:
+                    typer.echo("The fact was not verified. No CV can use it.")
+                    raise typer.Exit(code=1)
+                entry = credentials.profile_entry(row)
+                session.commit()
+                typer.echo("Verified.")
+                if entry:
+                    typer.echo("\nTo keep it in your profile file too, add:\n")
+                    for line in entry:
+                        typer.echo(line)
+    except approval.TextRejectedError as error:
+        _fail(f"the line claims something that the fact does not show.\n{error}")
+    except approval.ApprovalError as error:
+        _fail(error)
+
+
+def _list_proposals(session: Session) -> None:
+    rows = credentials.pending_facts(session)
+    if not rows:
+        typer.echo("No fact is waiting to be verified.")
+        return
+    typer.echo("Waiting to be verified (copilot verify-fact <id>):")
+    for row in rows:
+        header = ", ".join(part for part in (row.title, row.organization) if part)
+        typer.echo(f"  {row.id}  {row.kind}: {header}")
 
 
 @app.command()

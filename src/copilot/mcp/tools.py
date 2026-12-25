@@ -25,10 +25,17 @@ from copilot.domain import (
     ApplicationStatus,
     CoverageStatus,
     Fact,
+    FactKind,
     Language,
     RequirementCoverage,
     Role,
     Section,
+)
+from copilot.facts.credentials import (
+    CredentialError,
+    Proposal,
+    format_date,
+    propose_credential,
 )
 from copilot.llm import LLMError
 from copilot.mcp import results
@@ -45,6 +52,7 @@ from copilot.pipeline.postings import analyzed_text, analyzed_url, requirements_
 from copilot.render import RenderError, Template
 from copilot.retrieval import Embedder, search_facts
 from copilot.retrieval.index import embed_pending
+from copilot.validation import check_variant
 
 WAIT_SECONDS = 40.0
 """Some clients give up on a call after 60 seconds, and generating a CV can take longer."""
@@ -58,6 +66,7 @@ _EXPECTED = (
     ToolFailure,
     log.ApplicationError,
     CVApprovalError,
+    CredentialError,
     GenerationError,
     JobBoardError,
     LLMError,
@@ -96,6 +105,39 @@ class Copilot:
                 session,
                 results.FactSearch(facts=[_found_fact(item.fact) for item in found]),
             )
+
+    def add_credential(
+        self,
+        kind: FactKind,
+        *,
+        title: str,
+        organization: str,
+        language: Language,
+        completed_on: str | None,
+        expires_on: str | None,
+        in_progress: bool,
+        summary: str | None,
+        technologies: list[str],
+        evidence: str | None,
+    ) -> results.CredentialProposal:
+        with self._session() as session:
+            proposal = propose_credential(
+                session,
+                kind=kind,
+                title=title,
+                organization=organization,
+                language=language,
+                completed_on=completed_on,
+                expires_on=expires_on,
+                in_progress=in_progress,
+                summary=summary,
+                technologies=technologies,
+                evidence=evidence,
+                check=check_variant,
+                today=datetime.now().astimezone().date(),
+            )
+            session.commit()
+            return self._clean(session, _proposal(proposal))
 
     def analyze_posting(
         self, text: str | None = None, url: str | None = None
@@ -273,6 +315,32 @@ def _posting(session: Session, posting_id: UUID) -> models.Posting:
     if row is None:
         raise ToolFailure(f"there is no posting {posting_id}. Call analyze_posting first")
     return row
+
+
+def _proposal(proposal: Proposal) -> results.CredentialProposal:
+    fact = Fact.model_validate(proposal.fact)
+    [variant] = proposal.fact.variants
+
+    def written(day: date | None) -> str | None:
+        return format_date(day, fact.date_precision) if day and fact.date_precision else None
+
+    return results.CredentialProposal(
+        fact_id=fact.id,
+        kind=fact.kind,
+        title=fact.title or "",
+        organization=fact.organization or "",
+        language=fact.language,
+        completed_on=written(fact.end_date),
+        expires_on=written(fact.expires_on),
+        summary=fact.summary,
+        technologies=[technology.name for technology in fact.technologies],
+        cv_line=variant.text,
+        already_proposed=proposal.already_proposed,
+        next_step=(
+            "Only the maintainer verifies a fact. In the repository folder, run:"
+            f" uv run --env-file .env copilot verify-fact {fact.id}"
+        ),
+    )
 
 
 def _found_fact(fact: Fact) -> results.FoundFact:
