@@ -226,3 +226,32 @@ def test_a_cv_has_one_headline() -> None:
 
     with pytest.raises(RenderError, match="one headline"):
         build_document([headline, headline], FACTS, language=Language.EN)
+
+
+def test_skills_are_grouped_and_keep_their_order_inside_each_group() -> None:
+    skills = line(Section.SKILLS, "React, Python, Foo, PostgreSQL, TypeScript", LATENCY)
+
+    (section,) = build_document([skills], FACTS, language=Language.EN).sections
+
+    assert [(item.label, item.text) for item in section.items] == [
+        ("Languages", "Python, TypeScript"),
+        ("Frontend", "React"),
+        ("Databases", "PostgreSQL"),
+        ("Other", "Foo"),
+    ]
+
+
+def test_skills_without_any_group_stay_in_one_list() -> None:
+    skills = line(Section.SKILLS, "Foo, Bar", LATENCY)
+
+    (section,) = build_document([skills], FACTS, language=Language.EN).sections
+
+    assert [(item.label, item.text) for item in section.items] == [(None, "Foo, Bar")]
+
+
+def test_skill_groups_are_named_in_the_language_of_the_cv() -> None:
+    skills = line(Section.SKILLS, "PostgreSQL, LangGraph", LATENCY)
+
+    (section,) = build_document([skills], FACTS, language=Language.ES).sections
+
+    assert [item.label for item in section.items] == ["Bases de datos", "IA"]

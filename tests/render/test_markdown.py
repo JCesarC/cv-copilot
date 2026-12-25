@@ -25,7 +25,13 @@ def test_english_cv() -> None:
 
         ## Skills
 
-        - Python, FastAPI, Django, PostgreSQL, Amazon SQS
+        **Languages:** Python
+
+        **Backend:** FastAPI, Django
+
+        **Databases:** PostgreSQL
+
+        **Cloud & DevOps:** Amazon SQS
 
         ## Experience
 

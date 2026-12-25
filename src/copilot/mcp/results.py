@@ -99,6 +99,8 @@ class GeneratedResult(BaseModel):
     """Why the CV has no headline, or null if it has one."""
     summary_note: str | None
     """Why the CV has no summary, or null if it has one."""
+    uncategorized_skills: list[str]
+    """Skills printed under "Other" until the maintainer gives them a group in the profile file."""
     coverage: CoverageReport
     lines: list[Line]
     rewritten: list[Rewrite]

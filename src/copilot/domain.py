@@ -109,6 +109,21 @@ MAX_LINE_ATTEMPTS = 3
 """The first draft plus two retries (docs/spec.md, section 6)."""
 
 
+class SkillCategory(StrEnum):
+    """The groups of the skills section, in the order they are printed."""
+
+    LANGUAGES = "languages"
+    BACKEND = "backend"
+    FRONTEND = "frontend"
+    DATABASES = "databases"
+    CLOUD_DEVOPS = "cloud_devops"
+    AI = "ai"
+
+
+SKILL_SEPARATOR = ", "
+"""Between the names of the skills line."""
+
+
 class LineStatus(StrEnum):
     ACCEPTED = "accepted"
     DROPPED = "dropped"
@@ -232,6 +247,9 @@ class Contact(DomainModel):
 class Technology(DomainModel):
     name: NonEmptyStr
     aliases: tuple[NonEmptyStr, ...] = ()
+    category: SkillCategory | None = None
+    """The group of the skills section, when the maintainer chose one. Without it, the usual one
+    for the name is used (copilot.skill_categories)."""
 
 
 class FactInput(DomainModel):

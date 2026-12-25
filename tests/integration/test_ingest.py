@@ -335,3 +335,21 @@ def test_command_reports_a_bad_file(cli_database: Engine, tmp_path: Path) -> Non
 
     assert result.exit_code == 1
     assert "Error: cannot read" in result.stderr
+
+
+def test_the_group_of_a_technology_is_stored_and_can_change(
+    session: Session, tmp_path: Path
+) -> None:
+    catalog = 'technologies = [{ name = "PostgreSQL", aliases = ["Postgres"] }]\n'
+    [fact] = ingest(session, tmp_path, catalog + FACT)
+    chosen = catalog.replace("] }]", '], category = "databases" }]')
+
+    changed = plan(session, tmp_path, chosen + FACT)
+    review = "\n".join(describe_import(changed))
+    apply_import(session, changed, now=LATER)
+    session.expire_all()
+
+    assert "CHANGED technology PostgreSQL (also Postgres) [databases]" in review
+    assert session.scalars(select(models.Technology.category)).all() == ["databases"]
+    # Only the group changed: the fact says the same as when it was confirmed.
+    assert fact.verified_at == FIRST

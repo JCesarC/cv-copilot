@@ -329,6 +329,7 @@ def _generated(session: Session, cv: GeneratedCV, language: Language) -> results
         language=language,
         headline_note=_note(cv, Section.HEADLINE, cv.unavailable_headline),
         summary_note=_note(cv, Section.SUMMARY, cv.unavailable_summary),
+        uncategorized_skills=list(cv.uncategorized_skills),
         coverage=_coverage_report(session, posting, cv.result.coverage),
         lines=[
             results.Line(

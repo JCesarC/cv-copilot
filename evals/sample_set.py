@@ -221,6 +221,7 @@ def cv_text(given: TailoringInput, result: TailoringResult) -> str:
         given.facts,
         language=given.language,
         variants=given.variants,
+        technologies=given.technologies,
     )
     return render_markdown(document, CONTACT)
 

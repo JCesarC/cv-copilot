@@ -64,7 +64,11 @@ def test_a_posting_becomes_a_stored_cv(
         text = " ".join(" ".join(page.extract_text() for page in pdf.pages).split())
         assert "Ada Example" in text
         for line in lines:
-            assert line.text in cv.markdown
+            if line.section != "skills":
+                assert line.text in cv.markdown
+        # The stored line is one list, and the CV prints it in groups.
+        assert "**Languages:** Python\n" in cv.markdown
+        assert "**AI:** pgvector\n" in cv.markdown
         assert "400,000 messages a day" in text
     assert str(cv.id) in output
     assert "NOT USED" not in output

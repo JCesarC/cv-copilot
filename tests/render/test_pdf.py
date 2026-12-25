@@ -43,7 +43,8 @@ def expected_texts(document: CVDocument, contact: Contact) -> list[str]:
             texts += [text for text in (entry.title, entry.organization, entry.period) if text]
             texts += [item.text for item in entry.items]
         for item in section.items:
-            texts += [item.text, item.period] if item.period else [item.text]
+            texts += [f"{item.label}: {item.text}"] if item.label else [item.text]
+            texts += [item.period] if item.period else []
     return texts
 
 
@@ -150,3 +151,14 @@ def test_the_page_count_is_the_one_of_the_pdf(template: Template, length: int) -
     pdf = PdfReader(BytesIO(render_pdf(document, CONTACT, template)))
 
     assert count_pages(document, CONTACT, template) == len(pdf.pages)
+
+
+@pytest.mark.parametrize("template", Template)
+def test_a_parser_recovers_the_skill_groups_on_one_page(template: Template) -> None:
+    pdf = render_pdf(ENGLISH, CONTACT, template)
+
+    assert (
+        "Skills Languages: Python Backend: FastAPI, Django Databases: PostgreSQL "
+        "Cloud & DevOps: Amazon SQS Experience"
+    ) in extract_text(pdf)
+    assert count_pages(ENGLISH, CONTACT, template) == 1
