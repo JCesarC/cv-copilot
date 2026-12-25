@@ -8,6 +8,8 @@
 #   work and projects are current, and education and courses are in progress.
 # - Every number that a CV may show has to be in `metrics`, and every technology in `technologies`.
 # - Each variant, headline and summary needs your approval before a CV can use it.
+# - `highlight = true` on work or a project marks one of your strengths, so that it is chosen more
+#   often. It claims nothing, so changing it ends no approval. Keep it to two or three facts.
 # - The skills section is printed in groups. Common technologies already have one. To choose it, or
 #   for a name under "Other", set `category` in `technologies`: languages, backend, frontend,
 #   databases, cloud_devops or ai.

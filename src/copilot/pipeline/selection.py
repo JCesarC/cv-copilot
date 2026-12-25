@@ -8,7 +8,7 @@ from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Mapping, Sequence, Set
 from dataclasses import dataclass
 from datetime import date
-from uuid import UUID
+from uuid import UUID, uuid5
 
 from copilot.domain import (
     PRACTICE_KINDS,
@@ -42,6 +42,8 @@ MAX_CREDENTIALS = 6
 MAX_SKILLS = 25
 MAX_SKILLS_WITH_ROOM = 40
 """The technologies that the posting names always appear, even if they are more."""
+HIGHLIGHT_POINTS = 4
+"""What the mark of the maintainer adds, as much as a must-have that is covered."""
 
 _POINTS = {
     (RequirementKind.MUST, CoverageStatus.COVERED): 4,
@@ -116,7 +118,7 @@ class _Proof:
     """That a fact supports something that the CV has to show."""
 
     claim_id: UUID
-    """A requirement, or a fact that the summary cites."""
+    """A requirement, a fact that the summary cites or the highlight of a fact."""
     points: int
     must: bool
     names_technologies: bool
@@ -352,6 +354,18 @@ def _support(
                     must=requirement.kind is RequirementKind.MUST,
                     names_technologies=bool(requested),
                     technologies=_named(known[fact_id], text, requested),
+                )
+            )
+    # A claim of its own, so that it counts even when a requirement or the summary names the fact.
+    for fact in known.values():
+        if fact.highlight:
+            support[fact.id].append(
+                _Proof(
+                    claim_id=uuid5(fact.id, "highlight"),
+                    points=HIGHLIGHT_POINTS,
+                    must=False,
+                    names_technologies=False,
+                    technologies=frozenset(),
                 )
             )
     for fact_id in summary.fact_ids if summary else ():
