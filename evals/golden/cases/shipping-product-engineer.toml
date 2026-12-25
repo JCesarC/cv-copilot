@@ -1,0 +1,62 @@
+expected = [
+    "clinic-booking",
+    "clinic-latency",
+    "clinic-lambda",
+    "clinic-slack",
+    "clinic-assistant",
+    "project-mcp",
+    "project-docsearch",
+]
+title = "Senior Software Engineer"
+posting = """
+Senior Software Engineer
+
+- Strong experience with Next.js, React, TypeScript and MySQL
+- Hands-on experience with AWS
+- Use AI coding tools every day and know when they are wrong
+- Own a ticket from the problem to production
+- Experience building internal tools or CRMs
+- Experience with Slack and Jira workflows
+"""
+
+[[requirements]]
+kind = "must"
+text = "Strong experience with Next.js, React, TypeScript and MySQL"
+technologies = ["Next.js", "React", "TypeScript", "MySQL"]
+status = "covered"
+facts = ["clinic-booking", "clinic-latency", "library-portal"]
+
+[[requirements]]
+kind = "must"
+text = "Hands-on experience with AWS"
+technologies = ["AWS"]
+status = "covered"
+facts = ["clinic-lambda", "clinic-events", "project-infra"]
+
+[[requirements]]
+kind = "must"
+text = "Use AI coding tools every day and know when they are wrong"
+technologies = []
+status = "partial"
+facts = ["clinic-assistant", "project-mcp"]
+
+[[requirements]]
+kind = "must"
+text = "Own a ticket from the problem to production"
+technologies = []
+status = "covered"
+facts = ["clinic-booking", "clinic-oncall", "clinic-customers"]
+
+[[requirements]]
+kind = "nice"
+text = "Experience building internal tools or CRMs"
+technologies = []
+status = "covered"
+facts = ["clinic-slack"]
+
+[[requirements]]
+kind = "nice"
+text = "Experience with Slack and Jira workflows"
+technologies = ["Slack", "Jira"]
+status = "covered"
+facts = ["clinic-slack"]

@@ -1,0 +1,53 @@
+expected = [
+    "clinic-latency",
+    "clinic-events",
+    "clinic-lambda",
+    "clinic-reviews",
+    "clinic-customers",
+    "project-docsearch",
+]
+title = "Senior Backend Engineer"
+posting = """
+Senior Backend Engineer
+
+- Senior experience building scalable, high-performance backend systems
+- Work independently and own projects from planning to deployment
+- Work directly with product and customer teams
+- Guide other engineers with code reviews and architecture feedback
+- Experience in startups or small teams
+"""
+
+[[requirements]]
+kind = "must"
+text = "Senior experience building scalable, high-performance backend systems"
+technologies = []
+status = "covered"
+facts = ["clinic-latency", "clinic-events", "clinic-lambda", "library-search"]
+
+[[requirements]]
+kind = "must"
+text = "Work independently and own projects from planning to deployment"
+technologies = []
+status = "covered"
+facts = ["clinic-booking", "clinic-oncall"]
+
+[[requirements]]
+kind = "must"
+text = "Work directly with product and customer teams"
+technologies = []
+status = "covered"
+facts = ["clinic-customers"]
+
+[[requirements]]
+kind = "must"
+text = "Guide other engineers with code reviews and architecture feedback"
+technologies = []
+status = "covered"
+facts = ["clinic-reviews"]
+
+[[requirements]]
+kind = "nice"
+text = "Experience in startups or small teams"
+technologies = []
+status = "gap"
+facts = []

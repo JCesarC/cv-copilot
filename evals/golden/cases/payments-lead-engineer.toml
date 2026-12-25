@@ -1,0 +1,78 @@
+expected = [
+    "clinic-booking",
+    "clinic-lambda",
+    "clinic-events",
+    "clinic-oncall",
+    "clinic-reviews",
+    "project-mobile",
+    "project-infra",
+]
+title = "Lead Engineer, Fullstack"
+posting = """
+Lead Engineer, Fullstack
+
+- Strong backend skills with Java and Spring
+- Build production mobile applications with Flutter and Dart
+- Experience with PostgreSQL and MongoDB
+- Cloud infrastructure on AWS with ECS and Lambda
+- Familiarity with microservices and event-driven architectures
+- Lead design decisions and mentor engineers through code review
+- Web development with React and TypeScript
+- On-call experience and production ownership
+"""
+
+[[requirements]]
+kind = "must"
+text = "Strong backend skills with Java and Spring"
+technologies = ["Java", "Spring"]
+status = "gap"
+facts = []
+
+[[requirements]]
+kind = "must"
+text = "Build production mobile applications with Flutter and Dart"
+technologies = ["Flutter", "Dart"]
+status = "partial"
+facts = ["project-mobile"]
+
+[[requirements]]
+kind = "must"
+text = "Experience with PostgreSQL and MongoDB"
+technologies = ["PostgreSQL", "MongoDB"]
+status = "partial"
+facts = ["library-search", "library-migration"]
+
+[[requirements]]
+kind = "must"
+text = "Cloud infrastructure on AWS with ECS and Lambda"
+technologies = ["AWS", "ECS", "Lambda"]
+status = "covered"
+facts = ["clinic-lambda", "project-infra"]
+
+[[requirements]]
+kind = "must"
+text = "Familiarity with microservices and event-driven architectures"
+technologies = []
+status = "covered"
+facts = ["clinic-events"]
+
+[[requirements]]
+kind = "must"
+text = "Lead design decisions and mentor engineers through code review"
+technologies = []
+status = "covered"
+facts = ["clinic-reviews"]
+
+[[requirements]]
+kind = "nice"
+text = "Web development with React and TypeScript"
+technologies = ["React", "TypeScript"]
+status = "covered"
+facts = ["clinic-booking", "library-portal"]
+
+[[requirements]]
+kind = "nice"
+text = "On-call experience and production ownership"
+technologies = []
+status = "covered"
+facts = ["clinic-oncall"]

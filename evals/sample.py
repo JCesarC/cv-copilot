@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
+from pathlib import Path
 from uuid import NAMESPACE_URL, UUID, uuid5
 
 from copilot.domain import (
@@ -47,8 +48,8 @@ class SampleProfile:
         return next(key for key, fact in self.facts.items() if fact.id == fact_id)
 
 
-def load_sample_profile() -> SampleProfile:
-    file = load_profile_file(PROFILE)
+def load_sample_profile(path: Path = PROFILE) -> SampleProfile:
+    file = load_profile_file(path)
     catalog = TechnologyCatalog([], file.technologies)
     facts, variants = {}, []
     for entry in file.facts:

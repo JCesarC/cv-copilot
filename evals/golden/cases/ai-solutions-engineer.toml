@@ -1,0 +1,62 @@
+expected = [
+    "clinic-assistant",
+    "clinic-slack",
+    "clinic-customers",
+    "clinic-events",
+    "clinic-reviews",
+    "project-docsearch",
+    "project-mcp",
+]
+title = "AI Solutions Engineer"
+posting = """
+AI Solutions Engineer
+
+- At least 5 years of software development experience
+- Have built and deployed AI agents and LLM solutions in production
+- Backend, APIs, databases, cloud, containers and MCP
+- Understand business processes and talk with clients
+- Experience with RAG systems and agent evaluation
+- Experience leading developers or technical projects
+"""
+
+[[requirements]]
+kind = "must"
+text = "At least 5 years of software development experience"
+technologies = []
+status = "covered"
+facts = ["clinic-booking", "library-search"]
+
+[[requirements]]
+kind = "must"
+text = "Have built and deployed AI agents and LLM solutions in production"
+technologies = []
+status = "partial"
+facts = ["clinic-assistant", "project-docsearch", "project-mcp"]
+
+[[requirements]]
+kind = "must"
+text = "Backend, APIs, databases, cloud, containers and MCP"
+technologies = ["MCP"]
+status = "covered"
+facts = ["clinic-latency", "clinic-lambda", "project-mcp", "project-infra"]
+
+[[requirements]]
+kind = "must"
+text = "Understand business processes and talk with clients"
+technologies = []
+status = "covered"
+facts = ["clinic-customers"]
+
+[[requirements]]
+kind = "nice"
+text = "Experience with RAG systems and agent evaluation"
+technologies = []
+status = "covered"
+facts = ["project-docsearch"]
+
+[[requirements]]
+kind = "nice"
+text = "Experience leading developers or technical projects"
+technologies = []
+status = "partial"
+facts = ["clinic-reviews"]
