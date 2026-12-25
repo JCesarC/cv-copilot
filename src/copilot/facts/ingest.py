@@ -82,12 +82,18 @@ class FactPlan:
 
     @property
     def is_confirmation_pending(self) -> bool:
-        return self.row is None or bool(self.changes) or self.row.verified_at is None
+        # A highlight says nothing about the fact, so it is not verified again for it.
+        return (
+            self.row is None
+            or bool(self.changes.keys() - {"highlight"})
+            or self.row.verified_at is None
+        )
 
     @property
     def is_pending(self) -> bool:
         return (
             self.is_confirmation_pending
+            or "highlight" in self.changes
             or any(variant.is_pending for variant in self.variants)
             or bool(self.withdrawn_approvals)
         )
@@ -96,9 +102,9 @@ class FactPlan:
     def ends_approvals(self) -> bool:
         """Whether the fact says something else than when the texts about it were approved.
 
-        Evidence is the exception: it supports the fact and says nothing new.
+        Evidence and the highlight are the exceptions: they say nothing new about the fact.
         """
-        return bool(self.changes.keys() - {"evidence"})
+        return bool(self.changes.keys() - {"evidence", "highlight"})
 
     @property
     def withdrawn_approvals(self) -> list[models.FactVariant]:
@@ -380,6 +386,8 @@ def _write_fact(
         fact.technologies = [technologies[t.name.lower()] for t in plan.fact.technologies]
         fact.embedding = None  # It described the old text.
         fact.verified_at = now
+    else:
+        fact.highlight = plan.fact.highlight
 
     for variant_plan in plan.variants:
         if variant_plan.is_pending:

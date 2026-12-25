@@ -73,7 +73,7 @@ def _describe_fact(plan: FactPlan) -> Iterator[str]:
     yield f"{status} {fact.kind} [{fact.language}] {plan.entry.key}"
     yield from _fact_header(fact)
     if plan.row is None:
-        yield from _fields(fact, ("context", "metrics", "technologies", "evidence"))
+        yield from _fields(fact, ("context", "metrics", "technologies", "evidence", "highlight"))
     else:
         yield from _describe_changes(plan.changes)
     for variant in plan.variants:

@@ -93,6 +93,7 @@ class FactEntry(DomainModel):
     evidence: tuple[Evidence, ...] = ()
     technologies: tuple[NonEmptyStr, ...] = ()
     """Names or aliases. The import resolves them against the known technologies."""
+    highlight: bool = False
     variants: tuple[VariantEntry, ...] = ()
 
     @property
@@ -122,6 +123,7 @@ class FactEntry(DomainModel):
             metrics=self.metrics,
             evidence=self.evidence,
             technologies=tuple(technologies),
+            highlight=self.highlight,
             **{name: _truncate(d.value, precision) for name, d in dates.items()},
         )
 
