@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 from copilot.applications import log
 from copilot.applications.approval import CVApprovalError, check_cv
 from copilot.db import models
+from copilot.demo.storage import PublishError
 from copilot.domain import (
     ApplicationStatus,
     CoverageStatus,
@@ -61,6 +62,7 @@ _EXPECTED = (
     GenerationError,
     JobBoardError,
     LLMError,
+    PublishError,
     RenderError,
 )
 
@@ -74,12 +76,15 @@ class Copilot:
         embedder: Embedder,
         output: Path,
         wait_seconds: float = WAIT_SECONDS,
+        publish: Callable[[Path], str] | None = None,
     ) -> None:
         self._engine = engine
         self._client = client
         self._embedder = embedder
         self._output = output
         self._wait_seconds = wait_seconds
+        # Where the client gets the files, if it is not on this machine: only in the demo.
+        self._publish = publish
         # One at a time: two CVs for the same posting would replace each other's coverage.
         self._worker = ThreadPoolExecutor(max_workers=1)
         self._jobs: dict[tuple[UUID, Language, Role | None], Future[results.GeneratedResult]] = {}
@@ -186,7 +191,16 @@ class Copilot:
                 role=role,
             )
             session.commit()
-            return self._clean(session, _generated(session, cv, language))
+            result = self._clean(session, _generated(session, cv, language))
+            if self._publish is None:
+                return result
+            # After the redaction, which must not touch the signature of a link.
+            return result.model_copy(
+                update={
+                    "pdf": self._publish(cv.pdf_path),
+                    "markdown": self._publish(cv.markdown_path),
+                }
+            )
 
     def validate_cv(self, cv_id: UUID, changes: Mapping[int, str]) -> results.Validation:
         with self._session() as session:

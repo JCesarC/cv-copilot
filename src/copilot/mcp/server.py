@@ -84,7 +84,7 @@ def build_server(copilot: Copilot) -> MCPServer:
 
         It can take more than one call: while the status is `running`, call it again with the same
         arguments. Use `es` only if the maintainer asks for Spanish. Without `role`, the title of
-        the posting chooses it. The PDF stays on the maintainer's machine.
+        the posting chooses it. `pdf` and `markdown` say where the files are.
         """
         return _call(lambda: copilot.generate_cv(posting_id, language, role))
 
