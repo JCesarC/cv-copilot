@@ -29,6 +29,7 @@ from copilot.domain import (
     Section,
     Technology,
 )
+from copilot.facts.technologies import load_known_technologies
 from copilot.pipeline.coverage import Candidates, assess_coverage
 from copilot.pipeline.graph import LineProgress, TailoringInput, TailoringResult, tailor
 from copilot.pipeline.postings import requirements_in_order
@@ -100,9 +101,7 @@ def generate_cv(
     except OSError as error:
         raise GenerationError(f"cannot write to {output}: {error}") from error
 
-    technologies = tuple(
-        Technology.model_validate(row) for row in session.scalars(select(models.Technology))
-    )
+    technologies = tuple(load_known_technologies(session))
 
     def lay_out(lines: Sequence[DraftLine]) -> CVDocument:
         return build_document(
