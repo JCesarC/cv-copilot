@@ -22,6 +22,13 @@ uv run --env-file .env alembic upgrade head
 uv run copilot --help
 ```
 
+After that first time, one command is enough, for example after a restart or a `git pull`. It starts
+Docker on macOS if it is closed, starts the database and applies pending migrations:
+
+```sh
+make up
+```
+
 Import the fictional profile. The command shows every record and saves nothing until you confirm:
 
 ```sh
@@ -147,7 +154,7 @@ For Claude Code, run this in the repository folder:
 claude mcp add cv-copilot -- uv run --directory "$PWD" --env-file .env copilot mcp
 ```
 
-The database has to be running (`docker compose up --detach --wait db`), and `.env` needs
+The database has to be running (`make up`), and `.env` needs
 `ANTHROPIC_API_KEY` unless you signed in with `ant auth login`. Analyzing, coverage and generating
 call the paid API, as their commands do, and are recorded by `copilot spend` under `mcp`.
 
