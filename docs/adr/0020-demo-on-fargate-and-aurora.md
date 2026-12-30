@@ -1,6 +1,8 @@
 # ADR 0020: The demo runs on one Fargate task and Aurora Serverless v2, behind API Gateway
 
-- **Status:** Accepted when the pull request that adds it is merged
+- **Status:** Accepted when the pull request that adds it is merged.
+  Since [ADR 0023](0023-public-demo-on-vercel-and-neon.md) this is not the public demo: it is applied
+  once, as evidence
 - **Date:** 2026-12-25
 - **Decider:** JCesarC
 
