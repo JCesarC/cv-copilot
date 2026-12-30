@@ -6,30 +6,36 @@
 
 ## Context
 
-The public demo offers up to five fictional profiles, and the visitor pastes a posting. The data
-model holds one: `profile` is a single row, and facts, base CVs, headlines and summaries have no
-owner. The maintainer's own installation has one person, and will keep having one.
+The public demo offers up to five fictional profiles. From M4 a visitor signs in, picks one and
+pastes a posting. The data model holds one person: `profile` is a single row, and facts, base CVs,
+headlines and summaries have no owner. The maintainer's own installation has one person, and will
+keep having one.
 
 ## Decision
 
 - **One PostgreSQL database for each demo profile**, all with the same schema and migrations, seeded
   from one profile file each. The request names the profile, and the server connects to its
   database. The names come from a fixed list, never from the request text.
-- **The data model does not change.** The local installation stays one database.
-- **A visitor only sends a posting.** The demo never stores a profile or a CV of a visitor.
+- **One more database for accounts** and the counters of the limits.
+- **A posting has an owner.** `postings` gets one column, `account_id`, which is null in the local
+  installation. Requirements, coverage and CVs hang from the posting, so they inherit it. The same
+  text pasted by two accounts is two postings, because generating again replaces the coverage.
+- **The demo never stores a profile or a CV of a visitor.**
 
 ## Options considered
 
 | Option | Why not |
 | --- | --- |
-| An owner column on every table | Every query, check and unique constraint has to filter by it, and one that forgets mixes two people. It is a multi-user application, which the spec leaves out |
+| An owner column on every table now | Every query, check and unique constraint has to filter by it, for a feature ("try it with your own CV") that is not designed |
+| One database for each account | The free plan is not made for that, and every sign-up would run the migrations |
 | One database seeded again for each request | Two visitors at once would see each other's profile |
-| Only pregenerated examples | Costs nothing, but the visitor cannot try a posting of their own |
 
 ## Consequences
 
 - One profile cannot read the facts of another, without any code that has to remember it.
+- Between accounts, code does have to remember it: every request that takes an ID checks its owner,
+  and tests try to read another account's data.
 - Migrations and the seed run once for each database.
-- Limits and counters are global, so they need a place of their own outside the five databases.
-- This does not prepare "try it with your own CV". Temporary data of visitors needs its own design,
-  and may bring the owner column then.
+- Deleting an account deletes its postings in every profile database, then the account.
+- "Try it with your own CV" reuses the accounts, and still needs its own data design: facts, base
+  CVs, headlines and summaries would need an owner too.

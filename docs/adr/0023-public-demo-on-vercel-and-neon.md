@@ -19,16 +19,18 @@ application took about 330 MB and about 220 MB of memory when idle (measured onc
 
 ## Decision
 
+- **The site ships first (M3), with finished examples** and no server behind it. The API, the
+  databases and the accounts come in M4.
 - **Vercel Hobby** serves the Next.js site and the FastAPI application. It allows
   [500 MB for a Python function, 2 GB of memory and 300 seconds](https://vercel.com/docs/functions/limitations).
 - **Neon free** holds the databases: [1 GB and 100 compute hours a month for a project, and it
   sleeps after five minutes](https://neon.com/faqs/free-plan-limits-and-quotas).
 - **Embeddings come from a hosted API** when deployed ([ADR 0024](0024-hosted-embeddings-when-deployed.md)).
 - **A CV is generated inside one request**, which streams its progress, and its state is in the
-  database. The first task of M3 measures how long it takes.
+  database. The first task of M4 measures how long it takes.
 - **Cloud Run is the second option**, if a CV does not fit in 300 seconds or the application does
   not run as a function. It takes the existing Dockerfile.
-- **AWS is applied once**, at the end of M3, for a few hours. The evidence is kept and the
+- **AWS is applied once**, at the end of M4, for a few hours. The evidence is kept and the
   environment destroyed.
 
 ## Options considered
@@ -46,7 +48,8 @@ application took about 330 MB and about 220 MB of memory when idle (measured onc
 - US$0 a month while the demo stays inside the free plans. The model calls are apart and capped.
 - One application and one set of checks, with two ways to package them: the Dockerfile for AWS and
   Cloud Run, and Vercel's own Python build.
-- A function has no disk to keep files on, so the PDF is returned by the request that makes it.
+- A function has no disk to keep files on, so the PDF is returned by the request that makes it, and
+  an earlier one is rendered again from the stored lines.
 - The first request after a while is slower, while the function and the database wake up.
 - Vercel pauses a Hobby account that goes over its
   [included usage](https://vercel.com/docs/plans/hobby).

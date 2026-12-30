@@ -22,14 +22,14 @@ Positioning: **fact-grounded tailoring with evaluation**, not a CV generator and
 - **G3 — Coverage report:** each requirement of a posting is marked covered, partial or gap, with the facts behind it.
 - **G4 — Versioned applications:** the exact CV sent to each company is stored and reproducible.
 - **G5 — Two interfaces:** a CLI, and an MCP server usable from any MCP client (for example, Claude Desktop or Claude Code).
-- **G6 — Public demo (M3):** anyone can see on the web what the project does, and try it on a fictional profile with a real posting.
+- **G6 — Public site (M3 and M4):** anyone can see on the web what the project does, and with an account try it on a fictional profile with a real posting.
 
 ## 3. Non-goals
 
 - Automatic applications or bulk generation.
 - Writing new achievements, inflating metrics or adding skills that are not in the fact base.
 - Scraping LinkedIn.
-- A multi-user SaaS in this version.
+- A multi-user SaaS in this version. The accounts of M4 only let a visitor try the fictional profiles.
 
 ## 4. Core concepts
 
@@ -196,15 +196,16 @@ How the deterministic rules read a line. When in doubt they reject it: a rejecte
     - The line that a CV shows is built from the title and the organization, so no model words it. A course that is not finished says so in it.
     - The same proposal twice is stored once. A proposal that clashes with another one, or with a verified credential of the same dates, is refused. A renewal with other dates is a new fact.
   - `copilot mcp --http` serves the same tools over HTTP, for the demo. It does not start without a key of at least 32 characters in `COPILOT_MCP_KEY`, and every request needs it as a bearer token. Only the health check is open. `generate_cv` answers `running` after 20 seconds, and with a demo bucket it returns links to the files instead of paths.
-  - `gap_radar` comes with the gap radar, in M4.
-- **Web (M3):** FastAPI endpoints and a Next.js site with two parts: a landing page that explains the project, and the public demo.
-  - The visitor picks one of up to five fictional profiles, pastes the text of a posting and gets the coverage report, the CV with the facts behind each line, the lines that were rejected and why, and the PDF.
-  - The demo starts with three profiles: senior backend engineer, junior full stack developer, and data or AI engineer. Product manager and human resources follow once the roles, headlines, skill groups and evals cover work that is not engineering.
+  - `gap_radar` comes with the gap radar, in M5.
+- **Web:** a Next.js site with two ways in, plus the FastAPI endpoints behind the second.
+  - **Open demo (M3), no account.** The landing page explains the project and shows finished examples: for each profile and a few sample postings, the coverage report, the CV with the facts behind each line, the lines that were rejected and why, and the PDF. They are made beforehand by the real pipeline and are not edited by hand. The visitor picks one; nothing is typed, no model is called and nothing is stored.
+  - **With an account (M4).** The visitor signs in with Google or GitHub, picks a profile, pastes the text of a posting and gets the same result, made for that posting. They see their own earlier results and can delete them, and delete their account.
+  - Up to five fictional profiles. It starts with three: senior backend engineer, junior full stack developer, and data or AI engineer. Product manager and human resources follow once the roles, headlines, skill groups and evals cover work that is not engineering.
   - A posting that has little to do with the profile shows many gaps. The page says so and does not hide it.
-  - The demo does not approve a CV, log an application or read a link: only pasted text. No CV or profile of the visitor is accepted.
+  - Neither way approves a CV, logs an application or reads a link: only pasted text. No CV or profile of a visitor is accepted.
   - A CV is generated inside one request of at most 5 minutes, and its state is stored in the database, not in the memory of the server.
-- **Local web UI (M4, optional):** the diff, approvals and an applications dashboard for the maintainer's own use, on their machine.
-- **Trying it with one's own CV (M4, optional):** not designed. Before any code it needs its own ADR and a privacy notice reviewed by somebody who knows the law that applies. At least: temporary sessions deleted within a day, contact details removed before any model call, facts that the visitor confirms one by one, one visitor never reading another's data, and limits per visitor.
+- **Trying it with one's own CV (M5, optional):** not designed. It adds to the accounts of M4, and before any code it needs its own ADR and a new review of the privacy notice. At least: facts that belong to one account and that no other can read, contact details removed before any model call, facts that the person confirms one by one, temporary data deleted within a day unless they ask to keep it, and limits per account.
+- **Local web UI (M5, optional):** the diff, approvals and an applications dashboard for the maintainer's own use, on their machine.
 
 ## 9. Evaluation
 
@@ -229,20 +230,23 @@ How the deterministic rules read a line. When in doubt they reject it: a rejecte
 - The repository ships a fictional profile and fictional postings for demos, tests and evals.
 - PDFs with real data are never committed. The demo environments use only fictional profiles.
 
-The public demo (M3) is the one place where text from other people arrives:
+The open demo (M3) takes no input and stores nothing. The demo with accounts (M4) is the one place where data of other people arrives:
 
-- The only input is the text of a posting. A short notice next to the field says not to paste personal data, and that the text is sent to Anthropic and Cloudflare. A page gives the detail: what is stored, for how long, who receives it and how to ask for its deletion.
-- A posting and everything made from it are deleted no later than 48 hours after it arrives. Logs hold no text of a posting.
-- To count requests, the demo stores a salted hash of the visitor's address for one day, and nothing else about them.
+- **Account:** the name, the email and the picture address that Google or GitHub return, and the sessions. There are no passwords. They are kept in the database of the demo and are never part of a prompt.
+- **Input:** the text of a posting. A short notice next to the field says not to paste personal data, and that the text is sent to Anthropic and Cloudflare.
+- **Privacy notice:** published before the first account can be created, and accepted when signing up. It names who is responsible and their address, the data, the purposes, who receives it (Neon, Vercel, Anthropic, Cloudflare, Google or GitHub), for how long it is kept, how to exercise the rights of access, correction, cancellation and objection (ARCO), and how changes are announced. Mexico's data protection law (LFPDPPP) applies, and somebody who knows it reviews the notice before the accounts open.
+- **Retention:** a posting and everything made from it are deleted 30 days after it arrives, or earlier when the person asks. Deleting the account deletes all of it at once. An account that is not used for 12 months is deleted. Logs hold no text of a posting and no email.
+- **Isolation:** one account never reads what another pasted or generated.
 - [Cloudflare does not train on the content sent to Workers AI](https://developers.cloudflare.com/workers-ai/platform/privacy/) and does not keep it once the request is answered. Anthropic's retention is the one above.
 - Real data of the maintainer never reaches a deployed environment.
 
 ## 11. Infrastructure
 
 - **Local:** Docker Compose with PostgreSQL 16 and pgvector. Typst and the embedding model run inside the Python process.
-- **Public demo (M3):** the site and the API on Vercel (Hobby), PostgreSQL with pgvector on Neon (free), one database for each fictional profile, and embeddings from Cloudflare Workers AI. It is always reachable, with nothing to turn on. See [ADR 0022](adr/0022-one-database-per-demo-profile.md), [ADR 0023](adr/0023-public-demo-on-vercel-and-neon.md) and [ADR 0024](adr/0024-hosted-embeddings-when-deployed.md). If a CV does not fit the limits of a Vercel function, the API moves to Cloud Run.
-  - Limits: 3 CVs for each visitor and 20 for everybody per day, and a key of the Anthropic API used only by the demo, with a spend limit of US$5 a month (about 100 CVs in quality mode, an estimate from [`docs/costs.md`](costs.md)). When a limit is reached, the page says so.
-- **AWS environment (M3):** AWS with Terraform, in `infra/`, described since M1 and not applied yet. It is applied once, for a few hours, to show that the same code runs there; the evidence (diagram, recording, measured cost) is kept and the environment destroyed. No document says that it was deployed before that. See [ADR 0020](adr/0020-demo-on-fargate-and-aurora.md).
+- **Site (M3):** Next.js on Vercel (Hobby). The examples of the open demo are files of the site, so it needs no server and no database.
+- **Demo with accounts (M4):** the FastAPI application on Vercel, PostgreSQL with pgvector on Neon (free) with one database for each fictional profile and one for accounts and limits, sign-in with Neon Auth, and embeddings from Cloudflare Workers AI. It is always reachable, with nothing to turn on. See [ADR 0022](adr/0022-one-database-per-demo-profile.md), [ADR 0023](adr/0023-public-demo-on-vercel-and-neon.md), [ADR 0024](adr/0024-hosted-embeddings-when-deployed.md) and [ADR 0025](adr/0025-sign-in-with-neon-auth.md). If a CV does not fit the limits of a Vercel function, the API moves to Cloud Run.
+  - Limits: 3 CVs for each account and 20 for everybody per day, and a key of the Anthropic API used only by the demo, with a spend limit of US$5 a month (about 100 CVs in quality mode, an estimate from [`docs/costs.md`](costs.md)). When a limit is reached, the page says so.
+- **AWS environment (M4):** AWS with Terraform, in `infra/`, described since M1 and not applied yet. It is applied once, for a few hours, to show that the same code runs there; the evidence (diagram, recording, measured cost) is kept and the environment destroyed. No document says that it was deployed before that. See [ADR 0020](adr/0020-demo-on-fargate-and-aurora.md).
 - **CI/CD:** GitHub Actions with OIDC to AWS; no long-lived keys.
 - **Spend ledger (M1):** each model call of the CLI, of the MCP server and of the evals is appended to `private/spend.jsonl`, run from the repository folder: date, command, model, tokens and cost at the price of that day. It holds no text of a posting, a fact or a CV. [`docs/costs.md`](costs.md) compares the models with measured numbers.
 - **Observability (M2):** OpenTelemetry traces per posting, with tokens, cost and latency for each LLM call, following the GenAI semantic conventions.
@@ -253,7 +257,7 @@ The public demo (M3) is the one place where text from other people arrives:
 - Models: Claude Haiku 5.5, and Claude Sonnet 5.6 for coverage and the judge. A step moves to the larger one only if it does not pass the evals ([ADR 0011](adr/0011-use-the-smallest-model-that-passes.md)). `COPILOT_MODELS=economy` runs coverage and the judge on Haiku too, with more effort and rules of its own; `quality` is the default ([ADR 0015](adr/0015-an-economy-mode-for-the-review-steps.md)).
 - SQLAlchemy 2 with Alembic migrations, psycopg 3, pgvector; FastEmbed for local embeddings ([ADR 0001](adr/0001-local-embeddings.md)).
 - Typst for PDF rendering, through the `typst` Python package pinned in `uv.lock`.
-- Next.js for the landing page and the demo (M3).
+- Next.js for the landing page and the demos (M3); Neon Auth for sign-in (M4).
 - pytest, ruff, mypy; Terraform; GitHub Actions.
 - Optional: SQS or Kafka for the gap radar.
 
@@ -274,8 +278,8 @@ cv-copilot/
     validation/     # deterministic validators and LLM judge
     render/         # Markdown and PDF, with one Typst template per role
     db/             # SQLAlchemy models and Alembic migrations
-    api/            # FastAPI (M3)
-  web/              # Next.js landing page and demo (M3)
+    api/            # FastAPI (M4)
+  web/              # Next.js landing page and demos (M3 and M4)
   data/sample/      # fictional profile, base CV and postings
   private/          # real data and base CVs (git-ignored)
   evals/            # runner, scoring and expected results
@@ -293,8 +297,9 @@ cv-copilot/
 | M0 — Facts and CLI | Schema and migrations, fictional profile, import of the maintainer's real CVs into the local fact base, CLI that turns a pasted posting into a validated PDF, basic application log, sample-set evals in CI | A real posting produces a validated PDF; zero unsupported claims on the sample set |
 | M1 — MCP and evals | MCP server tools, including the application log and adding courses and certifications; postings by URL; golden cases; the AWS environment described with Terraform | An application is generated and recorded from an MCP client; evals pass when run by hand |
 | M2 — Quality gates and observability | CI blocks eval regressions; OpenTelemetry traces with cost per posting | A deliberate prompt regression fails CI; traces show tokens, cost and latency per posting |
-| M3 — Public demo | FastAPI, landing page, demo with fictional profiles, deployment, AWS evidence | A visitor with no account picks a profile, pastes a posting and downloads a CV with zero unsupported claims; the limits hold; the privacy notice is visible; the AWS environment was applied once, recorded and destroyed |
-| M4 — Extensions (optional) | Local diff and approval UI, applications dashboard, gap radar across postings, trying it with one's own CV | Set when each one is designed |
+| M3 — Landing and open demo | Landing page, finished examples over the fictional profiles, deployment of the site | Anybody, with no account, picks an example and sees the coverage, the CV with the facts behind each line, the rejected lines and the PDF; zero unsupported claims; nothing typed and nothing stored |
+| M4 — Accounts and live demo | Sign-in, FastAPI, profiles and pasted postings, limits, privacy notice, account deletion, deployment, AWS evidence | A visitor signs in, picks a profile, pastes a posting and downloads a CV with zero unsupported claims; one account cannot read another's data; the limits hold; the notice was reviewed; deleting the account leaves nothing; the AWS environment was applied once, recorded and destroyed |
+| M5 — Extensions (optional) | Trying it with one's own CV, local diff and approval UI, applications dashboard, gap radar across postings, OAuth for the MCP server | Set when each one is designed |
 
 ## 15. Development workflow
 
@@ -309,10 +314,12 @@ cv-copilot/
 - **Perception:** "AI CV" tools feed application spam. Mitigated by the no-invention rule, human approval and the absence of any bulk mode.
 - **Judge reliability:** an LLM judge can miss subtle changes in meaning. Deterministic checks run first, human approval runs last, and the judge is calibrated against human labels.
 - **ATS readability:** template design can break text extraction. Every template is tested for extractable text.
-- **Public demo abuse:** the demo spends real money on every CV. Limits per visitor and per day, and the spend limit of its own key, bound it. A pasted posting can carry instructions; the checks of section 7 still apply to every line.
+- **Public demo abuse:** the demo with accounts spends real money on every CV, and one person can open several accounts. Limits per account and per day, and the spend limit of its own key, bound it. A pasted posting can carry instructions; the checks of section 7 still apply to every line.
+- **Data of other people:** accounts make the maintainer responsible for names and emails, and the privacy notice has to show their name and an address.
+- **Sign-in in beta:** the OAuth provider of Neon Auth, which would serve the MCP server, is a beta. M4 does not need it.
 - **Free plans:** Vercel, Neon and Cloudflare can change their limits. The API stays a normal FastAPI application and PostgreSQL, so it can move.
-- **Open questions:** whether a CV fits in one Vercel request (measure first in M3); whether hosted embeddings find the same facts as local ones; whether a model should draft the profile file from a base CV, which would need the contact details removed first (in M0 the maintainer writes it by hand); cover letters and recruiter messages (post-MVP).
+- **Open questions:** whether a CV fits in one Vercel request (measure first in M4); whether hosted embeddings find the same facts as local ones; whether a model should draft the profile file from a base CV, which would need the contact details removed first (in M0 the maintainer writes it by hand); cover letters and recruiter messages (post-MVP).
 
 ## 17. Demo plan
 
-A two-minute video: paste a posting → coverage report → generated CV with line-to-fact links → the validator rejecting an invented number → approved PDF and logged application. It uses the CLI and the MCP server, where approval happens. From M3 the public demo shows the same up to the PDF.
+A two-minute video: paste a posting → coverage report → generated CV with line-to-fact links → the validator rejecting an invented number → approved PDF and logged application. It uses the CLI and the MCP server, where approval happens. From M3 the public site shows the same up to the PDF.
