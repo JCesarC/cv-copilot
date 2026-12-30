@@ -41,9 +41,17 @@ the project's own that never stores a password.
 | Option | Why not |
 | --- | --- |
 | Neon Auth (Managed Better Auth) | Less code and less risk, and [it can serve OAuth for the MCP server](https://neon.com/docs/auth/guides/plugins/oauth-provider) (beta). But the sign-in would depend on one provider, and there is less of it to show and explain |
-| A one-time code sent by email | No password either, but it needs a mail provider, a domain and protection against sending to strangers or guessing the code. It can be added later |
+| A one-time code sent by email | No password either, but it needs a mail provider, a domain and protection against sending to strangers or guessing the code. Planned for later (below) |
 | A separate sign-in service, such as Clerk or Amazon Cognito | One more provider that holds the personal data |
 | Passwords of our own | The most work and the most risk |
+
+## Later: a code by email
+
+Not decided and not part of M4. The planned path is a small email module inside the API, with the
+provider (SendGrid or another) behind an interface, after Google and GitHub work. A separate
+service or function would add a deployment and a secret to protect for one kind of message. It
+needs a verified domain, codes that expire and work once, and limits on how many can be asked for
+and tried.
 
 ## Consequences
 
