@@ -20,6 +20,8 @@ keep having one.
 - **A posting has an owner.** `postings` gets one column, `account_id`, which is null in the local
   installation. Requirements, coverage and CVs hang from the posting, so they inherit it. The same
   text pasted by two accounts is two postings, because generating again replaces the coverage.
+- **Deleting is soft.** `postings` and accounts get `deleted_at`, and every read leaves out what has
+  one. What happens to personal data when an account is deleted is open (spec, section 10).
 - **The demo never stores a profile or a CV of a visitor.**
 
 ## Options considered
@@ -36,6 +38,7 @@ keep having one.
 - Between accounts, code does have to remember it: every request that takes an ID checks its owner,
   and tests try to read another account's data.
 - Migrations and the seed run once for each database.
-- Deleting an account deletes its postings in every profile database, then the account.
+- Deleting an account reaches its postings in every profile database, then the account.
+- Rows are kept, so the databases only grow.
 - "Try it with your own CV" reuses the accounts, and still needs its own data design: facts, base
   CVs, headlines and summaries would need an owner too.
