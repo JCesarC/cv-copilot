@@ -28,6 +28,9 @@ Two things in the code decide how to do it:
   has a `schema_version`.
 - **The JSON is part of the build of the site** ([ADR 0027](0027-the-site-is-react-built-with-vite.md)), so
   the browser asks nothing to a server.
+- **The page replays the run and then shows its result.** The steps come from the JSON, so the replay
+  invents none. It lasts 20 seconds whatever the example, says how long the real run took, and can be
+  skipped. It goes line by line, and the page says so: the real run works on all the lines together.
 - **Rejected lines are every rejected draft, every approved text that could not come back and every
   dropped line**, each with its rule and reason.
   An example without any says that the checks rejected nothing.
@@ -59,7 +62,5 @@ Two things in the code decide how to do it:
 
 ## When to revisit
 
-- The spec says that a run is "replayed as a simulation". The cards of M3 show the finished result. If
-  the owner wants to see the steps one after another, that is one more card, with the same JSON.
 - The two runs of card T-07 have no rejected line. The criterion of M3 asks for them, so the owner
   decides what to show before the rest is recorded.

@@ -44,9 +44,8 @@ None.
 
 ## Not in this task
 
-The lines of the CV (T-10), the rejected ones (T-11) and the list of examples (T-12). The spec says
-"replayed as a simulation": here the page shows the finished result. Showing the steps one after
-another waits for the owner, and would be another card.
+The lines of the CV (T-10), the rejected ones (T-11) and the list of examples (T-12). The
+replay of the run is T-14: here the page shows the finished result.
 
 ## For the owner
 

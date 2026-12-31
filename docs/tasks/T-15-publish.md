@@ -1,7 +1,7 @@
-# T-14: Publish the site
+# T-15: Publish the site
 
 Branch: `chore/m3-publish`
-Needs: T-11, T-12 and T-13 merged
+Needs: T-12, T-13 and T-14 merged
 Covers: M3, "deployment of the site" and the whole criterion, checked on the public address
 
 ## Goal
@@ -28,7 +28,7 @@ None.
 On the public address, in a private window and without an account:
 
 - [ ] `/` answers 200 and lists every example of `web/content/examples/`
-- [ ] The address of an example, opened directly, shows its coverage, its lines with facts, and its rejected lines or the sentence of T-11
+- [ ] The address of an example, opened directly, replays the run, and then shows its coverage, its lines with facts, and its rejected lines or the sentence of T-11
 - [ ] Each `/examples/<id>.pdf` answers with `content-type: application/pdf`: the rule of `web/vercel.json` does not hide the files
 - [ ] The browser shows 0 cookies, 0 entries of local storage and 0 requests to other origins
 - [ ] The check of T-07 passes on every example: 0 unsupported claims

@@ -32,6 +32,7 @@ class ExampleLine:         section: Section; text: str; approved_text: str
                            fact_ids: tuple[UUID, ...]; variant_ids: tuple[UUID, ...]
                            rejected: tuple[RejectedDraft, ...]
 class RunInfo:             recorded_at: datetime; commit: str; models: tuple[str, ...]
+                           seconds: int  # how long the real run took
 class Example:             schema_version: Literal[1] = 1
                            id: str; profile: str; role: Role; language: Language; run: RunInfo
                            posting: ExamplePosting; requirements: tuple[ExampleRequirement, ...]
