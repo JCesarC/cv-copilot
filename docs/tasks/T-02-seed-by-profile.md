@@ -24,6 +24,7 @@ container of the AWS environment starts it that way.
   class DemoProfile(StrEnum):
       SENIOR_BACKEND = "senior-backend"
 
+
   PROFILE_FILES: dict[DemoProfile, Path]  # SENIOR_BACKEND: data/sample/profile.toml
   ```
 
