@@ -6,6 +6,46 @@
       "permissions": [
         {
           "action": "shell",
+          "resource": "npm --prefix web test",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "'*/bin/node' '*/bin/caveman' shrink -- npm --prefix web test",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "npm --prefix web run lint",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "'*/bin/node' '*/bin/caveman' shrink -- npm --prefix web run lint",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "npm --prefix web run types",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "'*/bin/node' '*/bin/caveman' shrink -- npm --prefix web run types",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "npm --prefix web run build",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "'*/bin/node' '*/bin/caveman' shrink -- npm --prefix web run build",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
           "resource": "uv run pytest",
           "effect": "allow"
         },
