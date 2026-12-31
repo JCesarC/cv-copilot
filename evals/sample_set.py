@@ -24,18 +24,11 @@ from copilot.domain import (
     DomainModel,
     Language,
     RequirementCoverage,
-    Section,
 )
-from copilot.llm import LLMError, Mode
-from copilot.pipeline.graph import (
-    LineProgress,
-    TailoringInput,
-    TailoringResult,
-    known_technologies,
-    tailor,
-)
+from copilot.llm import LLMError
+from copilot.pipeline.graph import TailoringInput, TailoringResult, tailor
+from copilot.pipeline.recheck import broken_rules, rejected_rewrites, rewrites
 from copilot.render import build_document, render_markdown
-from copilot.validation import judge_lines, validate_cv_line
 from evals.coverage import level
 from evals.posting_analysis import ROOT, load_cases
 from evals.sample import CONTACT, SampleProfile, every_character_counts, tailoring_input
@@ -176,36 +169,6 @@ def score_run(
         expected_facts=len(expected),
         missing_facts=tuple(sorted(key for key in expected if profile.facts[key].id not in used)),
     )
-
-
-def broken_rules(given: TailoringInput, result: TailoringResult) -> Iterator[str]:
-    known = known_technologies(given.technologies, given.requirements)
-    for line in result.accepted:
-        for rejection in validate_cv_line(
-            line.line,
-            given.facts,
-            known_technologies=known,
-            variants=given.variants,
-            language=given.language,
-            role_text={Section.HEADLINE: given.headline, Section.SUMMARY: given.summary}.get(
-                Section(line.plan.section)
-            ),
-        ):
-            yield f"{rejection.rule}: {rejection.reason}: {line.text}"
-
-
-def rewrites(result: TailoringResult) -> tuple[LineProgress, ...]:
-    return tuple(line for line in result.accepted if line.text != line.plan.source)
-
-
-def rejected_rewrites(
-    client: Anthropic, given: TailoringInput, result: TailoringResult
-) -> Iterator[str]:
-    for line in rewrites(result):
-        # The better judge in every mode: a model should not be the only check of its own work.
-        (rejection,) = judge_lines(client, [line.line], given.facts, mode=Mode.QUALITY)
-        if rejection:
-            yield f"{rejection.rule}: {rejection.reason}: {line.text}"
 
 
 def names_without_support(absent: Sequence[str], text: str) -> Iterator[str]:

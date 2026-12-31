@@ -36,10 +36,10 @@ None.
 
 ## Done when
 
-- [ ] `grep -rn "def broken_rules\|def rejected_rewrites" src evals` finds each one once, in `recheck.py`
-- [ ] The tests that exist pass with their expected values unchanged
-- [ ] New test in `test_recheck.py`, with `FITS` and `model` of `tests/pipeline/test_graph.py`: the judge rejects `APPROVED` with "Unclear.", the draft is "Designed an event pipeline on Amazon SQS that processes 400,000 messages a day.", and the judge accepts it the first time and rejects it the second with "Changed." → `broken_rules` gives `[]`, and `rejected_rewrites` gives `["meaning: Changed.: Designed an event pipeline on Amazon SQS that processes 400,000 messages a day."]`
-- [ ] The full check passes
+- [x] `grep -rn "def broken_rules\|def rejected_rewrites" src evals` finds each one once, in `recheck.py`
+- [x] The tests that exist pass with their expected values unchanged
+- [x] New test in `test_recheck.py`, with `FITS` and `model` of `tests/pipeline/test_graph.py`: the judge rejects `APPROVED` with "Unclear.", the draft is "Designed an event pipeline on Amazon SQS that processes 400,000 messages a day.", and the judge accepts it the first time and rejects it the second with "Changed." → `broken_rules` gives `[]`, and `rejected_rewrites` gives `["meaning: Changed.: Designed an event pipeline on Amazon SQS that processes 400,000 messages a day."]`
+- [x] The full check passes
 
 ## Not in this task
 
@@ -53,4 +53,8 @@ Nothing.
 
 ## Report (executor)
 
-_What changed, output summary of the check, doubts, anything left out._
+- `broken_rules`, `rewrites` and `rejected_rewrites` moved from `evals/sample_set.py` to `recheck.py` without changes. `GeneratedCV` has the new field `given`.
+- Full check with the database: lint, formatting and types pass; 764 tests passed and 23 skipped, which need the real embedding model.
+- Written by the local model. The coordinator added the final line break of the two new files, and compared the moved code with the original.
+- Reviewed by a second session of the local model, with no defects.
+- The evals were not run: they cost money, and the behavior does not change.

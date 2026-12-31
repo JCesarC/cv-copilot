@@ -11,13 +11,13 @@ from fake_model import FakeModel
 from copilot.applications.diff import Change, compare
 from copilot.domain import SKILL_SEPARATOR, CoverageStatus, Language, Section
 from copilot.pipeline.graph import TailoringInput, TailoringResult, tailor
+from copilot.pipeline.recheck import broken_rules
 from evals.posting_analysis import ROOT, load_cases
 from evals.sample import load_sample_profile, tailoring_input
 from evals.sample_set import (
     Run,
     RunScore,
     TailoringCase,
-    broken_rules,
     cv_text,
     describe_run,
     load_runs,
