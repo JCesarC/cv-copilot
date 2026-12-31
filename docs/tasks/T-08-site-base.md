@@ -46,12 +46,12 @@ Only `react` and `react-dom` reach the visitor. No library of styles, components
 
 ## Done when
 
-- [ ] `<App path="/" />` contains "CV Copilot" and "fact-grounded tailoring with evaluation"
-- [ ] `<App path="/nothing" />` contains "Page not found" and a link to `/`
-- [ ] A file with `localStorage.setItem("a", "b")` fails the lint. Try it, say it in the report, and do not commit it
-- [ ] `npm --prefix web run build` writes `web/dist/index.html`, which names no file of another origin
-- [ ] The job `checks` runs the four commands and passes
-- [ ] The full check passes, with the four new commands
+- [x] `<App path="/" />` contains "CV Copilot" and "fact-grounded tailoring with evaluation"
+- [x] `<App path="/nothing" />` contains "Page not found" and a link to `/`
+- [x] A file with `localStorage.setItem("a", "b")` fails the lint. Try it, say it in the report, and do not commit it
+- [x] `npm --prefix web run build` writes `web/dist/index.html`, which names no file of another origin
+- [x] The job `checks` runs the four commands and passes
+- [x] The full check passes, with the four new commands
 
 ## Not in this task
 
@@ -63,4 +63,9 @@ Examples, the real landing page and Vercel.
 
 ## Report (executor)
 
-_What changed, output summary of the check, doubts, anything left out._
+- `web/` has the site with React and Vite: a home page, a "Page not found" page, lint, types, two tests and the build. The job `checks` of CI runs them.
+- Full check: the four commands of the site pass on Node 24 and 26. Lint, formatting and types of Python pass; 763 tests passed with the database and 23 were skipped, which need the real embedding model.
+- The lint rejected a trial file with `fetch`, `XMLHttpRequest`, `localStorage`, `sessionStorage` and `document.cookie`. It does not cover `sendBeacon`, `WebSocket`, `EventSource` or `indexedDB`.
+- Both pages were seen in a browser, in light and dark mode.
+- A host of static files needs a rewrite to `index.html` for the "Page not found" page. It is for the card that publishes the site.
+- Written by Claude Opus 5.6. Reviewed by the coordinator and by a session of the local model, with no defects.

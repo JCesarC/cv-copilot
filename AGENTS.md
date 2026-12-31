@@ -55,11 +55,15 @@ New dependency, architecture or data model change, deleting files outside the ca
 | `uv run ruff check .` | Lint. Workers run it without approval |
 | `uv run ruff format --check .` | Formatting. Workers run it without approval |
 | `uv run mypy` | Types. Workers run it without approval |
+| `npm --prefix web run lint` | Lint of the site. Workers run it without approval |
+| `npm --prefix web run types` | Types of the site. Workers run it without approval |
+| `npm --prefix web test` | Tests of the site. Workers run it without approval |
+| `npm --prefix web run build` | Builds the site in `web/dist/`. Workers run it without approval |
 | `docker compose up --detach --wait db` | Starts the database for the integration tests |
 
-Full check, before every pull request: lint, formatting, types, and `uv run pytest` with
-`COPILOT_DATABASE_URL=postgresql://copilot:copilot@127.0.0.1:5432/copilot`, as in CI. The integration
-tests create and drop their own temporary databases. The coordinator runs the part that needs the
-database, because workers cannot.
+Full check, before every pull request: lint, formatting, types, the four commands of the site, and
+`uv run pytest` with `COPILOT_DATABASE_URL=postgresql://copilot:copilot@127.0.0.1:5432/copilot`, as in
+CI. The integration tests create and drop their own temporary databases. The coordinator runs the part
+that needs the database, because workers cannot.
 
 Worker permission check: passed on 2026-12-31
