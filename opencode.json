@@ -1,0 +1,30 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "default_agent": "delegate",
+  "agents": {
+    "delegate": {
+      "permissions": [
+        {
+          "action": "shell",
+          "resource": "uv run pytest",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "'*/bin/node' '*/bin/caveman' shrink -- uv run pytest",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "uv run ruff check .",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "'*/bin/node' '*/bin/caveman' shrink -- uv run ruff check .",
+          "effect": "allow"
+        }
+      ]
+    }
+  }
+}
