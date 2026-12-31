@@ -1,0 +1,217 @@
+# Fictional profile for the demo: a junior full stack developer, with one job, an internship, two
+# projects and a degree. The format is explained in profile.toml.
+
+technologies = [{ name = "PostgreSQL", aliases = ["Postgres"] }]
+
+[profile]
+full_name = "Sam Example"
+email = "sam@example.com"
+location = "Springfield"
+
+[[headlines]]
+role = "full_stack"
+language = "en"
+text = "Full Stack Developer"
+facts = ["studio-booking-form", "studio-api"]
+
+[[headlines]]
+role = "software"
+language = "en"
+text = "Software Developer"
+facts = ["studio-booking-form", "studio-api", "studio-tests"]
+
+[[headlines]]
+role = "backend"
+language = "en"
+text = "Backend Developer"
+facts = ["studio-api"]
+
+[[summaries]]
+role = "full_stack"
+language = "en"
+text = "Full stack developer who works with React, TypeScript, Node.js and PostgreSQL. Rebuilt a booking form, lowering abandoned bookings from 30% to 18%."
+facts = ["studio-booking-form", "studio-api"]
+
+[[summaries]]
+role = "software"
+language = "en"
+text = "Software developer with work on web interfaces, REST endpoints and automated tests."
+facts = ["studio-booking-form", "studio-api", "studio-tests"]
+
+[[summaries]]
+role = "backend"
+language = "en"
+text = "Backend developer who maintains 6 REST endpoints in Node.js on PostgreSQL."
+facts = ["studio-api"]
+
+# --- Example Studio ---
+
+[[facts]]
+key = "studio-booking-form"
+kind = "achievement"
+language = "en"
+organization = "Example Studio"
+title = "Junior Full Stack Developer"
+start_date = "2025-06"
+summary = "Rebuilt the booking form with React and TypeScript, lowering abandoned bookings from 30% to 18%."
+metrics = [
+  { kind = "percentage", value = 30, label = "abandoned bookings before" },
+  { kind = "percentage", value = 18, label = "abandoned bookings after" },
+]
+technologies = ["React", "TypeScript"]
+
+  [[facts.variants]]
+  language = "en"
+  angle = "full_stack"
+  text = "Rebuilt the booking form with React and TypeScript, lowering abandoned bookings from 30% to 18%."
+
+[[facts]]
+key = "studio-api"
+kind = "responsibility"
+language = "en"
+organization = "Example Studio"
+title = "Junior Full Stack Developer"
+start_date = "2025-06"
+summary = "Maintains 6 REST endpoints in Node.js on PostgreSQL."
+metrics = [
+  { kind = "count", value = 6, unit = "endpoints", label = "REST endpoints maintained" },
+]
+technologies = ["Node.js", "PostgreSQL"]
+
+  [[facts.variants]]
+  language = "en"
+  angle = "full_stack"
+  text = "Maintains 6 REST endpoints in Node.js on PostgreSQL."
+
+[[facts]]
+key = "studio-tests"
+kind = "achievement"
+language = "en"
+organization = "Example Studio"
+title = "Junior Full Stack Developer"
+start_date = "2025-06"
+summary = "Added 45 automated tests with Playwright."
+metrics = [
+  { kind = "count", value = 45, unit = "tests", label = "automated tests added" },
+]
+technologies = ["Playwright"]
+
+  [[facts.variants]]
+  language = "en"
+  angle = "any"
+  text = "Added 45 automated tests with Playwright."
+
+# --- Example City Library ---
+
+[[facts]]
+key = "library-intern-search"
+kind = "achievement"
+language = "en"
+organization = "Example City Library"
+title = "Web Development Intern"
+start_date = "2025-01"
+end_date = "2025-05"
+summary = "Built the search page of a catalog of 12,000 books with React."
+metrics = [
+  { kind = "count", value = 12_000, unit = "books", label = "books in the catalog" },
+]
+technologies = ["React"]
+
+  [[facts.variants]]
+  language = "en"
+  angle = "full_stack"
+  text = "Built the search page of a catalog of 12,000 books with React."
+
+[[facts]]
+key = "library-intern-accessibility"
+kind = "responsibility"
+language = "en"
+organization = "Example City Library"
+title = "Web Development Intern"
+start_date = "2025-01"
+end_date = "2025-05"
+summary = "Fixed 20 accessibility problems."
+metrics = [
+  { kind = "count", value = 20, unit = "problems", label = "accessibility problems fixed" },
+]
+
+  [[facts.variants]]
+  language = "en"
+  angle = "any"
+  text = "Fixed 20 accessibility problems."
+
+# --- Projects ---
+
+[[facts]]
+key = "project-recipe-box"
+kind = "project"
+language = "en"
+title = "Recipe Box"
+start_date = 2024
+end_date = 2024
+summary = "Built a recipe application with Next.js and PostgreSQL."
+technologies = ["Next.js", "PostgreSQL"]
+
+  [[facts.variants]]
+  language = "en"
+  angle = "full_stack"
+  text = "Built a recipe application with Next.js and PostgreSQL."
+
+[[facts]]
+key = "project-bus-times"
+kind = "project"
+language = "en"
+title = "Bus Times"
+start_date = 2023
+end_date = 2023
+summary = "Built a page in JavaScript with the next buses of 8 stops."
+metrics = [
+  { kind = "count", value = 8, unit = "stops", label = "stops shown" },
+]
+technologies = ["JavaScript"]
+
+  [[facts.variants]]
+  language = "en"
+  angle = "full_stack"
+  text = "Built a page in JavaScript with the next buses of 8 stops."
+
+# --- Education, certifications, courses and languages ---
+
+[[facts]]
+key = "degree-software"
+kind = "education"
+language = "en"
+organization = "Example State University"
+title = "BSc in Software Engineering"
+start_date = 2021
+end_date = 2025
+summary = "BSc in Software Engineering"
+
+  [[facts.variants]]
+  language = "en"
+  angle = "any"
+  text = "BSc in Software Engineering"
+
+[[facts]]
+key = "language-english"
+kind = "spoken_language"
+language = "en"
+title = "English"
+summary = "English (fluent)"
+
+  [[facts.variants]]
+  language = "en"
+  angle = "any"
+  text = "English (fluent)"
+
+[[facts]]
+key = "language-spanish"
+kind = "spoken_language"
+language = "en"
+title = "Spanish"
+summary = "Spanish (native)"
+
+  [[facts.variants]]
+  language = "en"
+  angle = "any"
+  text = "Spanish (native)"

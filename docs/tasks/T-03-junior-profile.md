@@ -42,12 +42,12 @@ None.
 
 ## Done when
 
-- [ ] `load_profile_file` accepts the file: 10 facts, 3 headlines, 3 summaries
-- [ ] `check_variant` and `check_role_text` reject none of its texts, without a database
-- [ ] No two profiles have the same email: the seed uses it to know whose database it is
-- [ ] Seeding `junior-full-stack` leaves "Sam Example" and no text without approval
-- [ ] Seeding it in a database that has `senior-backend` raises `SeedRefused` and writes nothing
-- [ ] The full check passes
+- [x] `load_profile_file` accepts the file: 10 facts, 3 headlines, 3 summaries
+- [x] `check_variant` and `check_role_text` reject none of its texts, without a database
+- [x] No two profiles have the same email: the seed uses it to know whose database it is
+- [x] Seeding `junior-full-stack` leaves "Sam Example" and no text without approval
+- [x] Seeding it in a database that has `senior-backend` raises `SeedRefused` and writes nothing
+- [x] The full check passes
 
 ## Not in this task
 
@@ -61,4 +61,9 @@ Read every text of the file. The seed approves them without asking, so your revi
 
 ## Report (executor)
 
-_What changed, output summary of the check, doubts, anything left out._
+- `junior-full-stack.toml` has "Sam Example": 10 facts, 3 headlines and 3 summaries. `DemoProfile` has the new member.
+- `test_profiles.py` checks the texts of every profile without a database. Two new tests of the seed need it.
+- Full check with the database: lint, formatting and types pass; 792 tests passed and 23 were skipped, which need the real embedding model.
+- The evals were not run: they do not read this file.
+- The coordinator wrote the texts, and the local model the file and the tests. The coordinator corrected the comment at the start of the file, which was wrong.
+- Reviewed by the coordinator and by a second session of the local model, with no defects.
