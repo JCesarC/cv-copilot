@@ -62,4 +62,4 @@ Full check, before every pull request: lint, formatting, types, and `uv run pyte
 tests create and drop their own temporary databases. The coordinator runs the part that needs the
 database, because workers cannot.
 
-Worker permission check: pending
+Worker permission check: passed on 2026-12-31

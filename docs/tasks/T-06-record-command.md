@@ -27,6 +27,7 @@ class RecordingRefused(RuntimeError): ...
 def record(
     session: Session, client: Anthropic, embedder: Embedder, *,
     profile: DemoProfile, posting: Path, site: Path, commit: str, now: datetime,
+    clock: Callable[[], float] = time.monotonic,
 ) -> Path
 ```
 
@@ -34,6 +35,7 @@ def record(
 - Before any model call it refuses: a database that is not the one of that profile (`require_only`), an example that exists, a posting outside `data/sample/postings/`, `COPILOT_MODELS=economy`, and, in `main`, a repository with uncommitted changes in `src/` or `data/`, because the example names its commit.
 - It analyzes the text, calls `generate_cv` in English with the role of the title, and builds the example.
 - `run.models` is `(MODEL, LARGER_MODEL)` of `copilot.llm`.
+- `run.seconds` is the time from before the analysis until `generate_cv` returns, rounded. It reads `clock` twice.
 - It runs `broken_rules` and `rejected_rewrites` on `cv.given` and `cv.result`. If they find something, it raises `RecordingRefused` with what they found and saves nothing. `main` prints it and ends with exit code 1.
 - It writes `<site>/content/examples/<id>.json`, indented by 2 with a final line break, and `<site>/public/examples/<id>.pdf`. The files of `generate_cv` go to a temporary folder.
 - Model calls go to the spend ledger with the command `demo-record`.
@@ -50,6 +52,7 @@ None.
 With the fake model, `backend-engineer.md`, the profile `senior-backend` and a temporary `site`:
 
 - [ ] It writes `senior-backend--backend-engineer.json` and `.pdf`. The JSON loads as an `Example` with 7 requirements, and the PDF starts with `%PDF`
+- [ ] With a `clock` that gives 10.0 and then 57.6, `run.seconds` is 48
 - [ ] The second run with the same arguments raises `RecordingRefused` and makes 0 model calls
 - [ ] In the database of another person ("Other Person", `other@example.com`) → `RecordingRefused`, 0 model calls and no file
 - [ ] With `COPILOT_MODELS=economy` → `RecordingRefused`, 0 model calls
