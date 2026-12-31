@@ -31,7 +31,8 @@ container of the AWS environment starts it that way.
 - `src/copilot/demo/seed.py`: `seed(session, *, now, profile=DemoProfile.SENIOR_BACKEND)`, and
   `require_only(session, file)` in place of `_require_only_sample`, because T-06 uses it. `main` reads
   an optional name from the command line. Any other name ends with exit code 2 and the list of names.
-- `tests/integration/test_demo.py`: the new cases.
+- `tests/demo/test_seed.py` (new): the cases that need no database. `tests/integration/test_demo.py`: the one
+  that names the profile.
 
 ## New dependencies
 
