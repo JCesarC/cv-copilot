@@ -40,11 +40,11 @@ None.
 
 ## Done when
 
-- [ ] `python -m copilot.demo.seed` and `python -m copilot.demo.seed senior-backend` load "Ada Example"
-- [ ] `python -m copilot.demo.seed other` → exit code 2, the message contains "senior-backend", and it does not connect to the database
-- [ ] `set(PROFILE_FILES) == set(DemoProfile)`, and every file exists
-- [ ] The tests that exist in `test_demo.py` pass with their expected values unchanged
-- [ ] The full check passes
+- [x] `python -m copilot.demo.seed` and `python -m copilot.demo.seed senior-backend` load "Ada Example"
+- [x] `python -m copilot.demo.seed other` → exit code 2, the message contains "senior-backend", and it does not connect to the database
+- [x] `set(PROFILE_FILES) == set(DemoProfile)`, and every file exists
+- [x] The tests that exist in `test_demo.py` pass with their expected values unchanged
+- [x] The full check passes
 
 ## Not in this task
 
@@ -57,4 +57,8 @@ Nothing.
 
 ## Report (executor)
 
-_What changed, output summary of the check, doubts, anything left out._
+- `profiles.py` has the fixed list. `seed` takes a profile, `main` reads its name before it connects, and `_require_only_sample` is now `require_only`.
+- Full check with the database: lint, formatting and types pass; 766 tests passed and 23 skipped, which need the real embedding model.
+- The command was run on a temporary database: without a name and with `senior-backend` it loads "Ada Example" with 13 facts, and `other` ends with exit code 2.
+- Written by the local model. Reviewed by the coordinator and by a second session of the local model, with no defects.
+- Nothing left out.

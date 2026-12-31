@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from test_mcp import POSTING
 
 from copilot.db import models
+from copilot.demo.profiles import DemoProfile
 from copilot.demo.seed import SeedRefused, seed
 from copilot.domain import FactKind, FactSource, Language
 from copilot.mcp import tools
@@ -43,6 +44,15 @@ def test_the_seed_leaves_every_text_approved_and_can_run_again(cli_database: Eng
         assert session.scalars(select(models.Profile.full_name)).all() == ["Ada Example"]
         assert session.scalars(select(func.count()).select_from(models.FactVariant)).one() > 0
         assert _waiting(session) == 0
+
+
+def test_the_seed_loads_the_named_profile(cli_database: Engine) -> None:
+    with Session(cli_database) as session:
+        seed(session, now=NOW, profile=DemoProfile.SENIOR_BACKEND)
+        session.commit()
+
+    with Session(cli_database) as session:
+        assert session.scalars(select(models.Profile.full_name)).all() == ["Ada Example"]
 
 
 def test_the_demo_starts_again_after_a_credential_is_proposed(

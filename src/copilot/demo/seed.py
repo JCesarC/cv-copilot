@@ -1,19 +1,21 @@
-"""Load the fictional profile into the database of the demo: `python -m copilot.demo.seed`.
+"""Load one fictional profile into the database of the demo:
+`python -m copilot.demo.seed [profile]`.
 
-It approves the texts of the fictional profile without asking, which nothing else may do: only the
-maintainer approves. So it takes no file, and refuses a database with contact details or a verified
-fact that are not in the sample, before it writes.
+It approves the texts of the profile without asking, which nothing else may do: only the maintainer
+approves. So it takes no file, only the name of a profile from the fixed list, and it refuses a
+database with contact details or a verified fact that are not in the sample, before it writes.
 """
 
+import argparse
 from collections.abc import Sequence
 from datetime import UTC, datetime
-from pathlib import Path
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from copilot.db import models
 from copilot.db.engine import create_database_engine
+from copilot.demo.profiles import PROFILE_FILES, DemoProfile
 from copilot.domain import Fact, FactVariant, RoleText
 from copilot.facts import approval
 from copilot.facts.ingest import apply_import, plan_import
@@ -22,19 +24,25 @@ from copilot.retrieval import LocalEmbedder
 from copilot.retrieval.index import embed_pending
 from copilot.validation import check_role_text, check_variant
 
-PROFILE = Path("data/sample/profile.toml")
-"""Relative to the folder of the repository, where the demo runs."""
-
 
 class SeedRefused(RuntimeError):
     """The database holds something that is not the fictional profile."""
 
 
-def seed(session: Session, *, now: datetime) -> None:
-    """Import the sample and approve its texts. Running it again changes nothing. No commit."""
-    file = load_profile_file(PROFILE)
-    _require_only_sample(session, file)
-    base_cvs = [read_base_cv(entry, PROFILE) for entry in file.base_cvs]
+def seed(
+    session: Session,
+    *,
+    now: datetime,
+    profile: DemoProfile = DemoProfile.SENIOR_BACKEND,
+) -> None:
+    """Import the sample of the profile and approve its texts.
+
+    Running it again changes nothing. No commit.
+    """
+    path = PROFILE_FILES[profile]
+    file = load_profile_file(path)
+    require_only(session, file)
+    base_cvs = [read_base_cv(entry, path) for entry in file.base_cvs]
     apply_import(session, plan_import(session, file, base_cvs), now=now)
     session.flush()
 
@@ -65,7 +73,8 @@ def seed(session: Session, *, now: datetime) -> None:
             )
 
 
-def _require_only_sample(session: Session, file: ProfileFile) -> None:
+def require_only(session: Session, file: ProfileFile) -> None:
+    """Refuse a database whose contact details or verified facts are not in the sample."""
     sample = file.profile.email if file.profile else None
     emails = session.scalars(select(models.Profile.email)).all()
     # A credential proposed to the demo stays unverified, and no CV can use it. Counting it would
@@ -79,11 +88,19 @@ def _require_only_sample(session: Session, file: ProfileFile) -> None:
         )
 
 
-def main() -> None:
+def main(arguments: Sequence[str] | None = None) -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "profile",
+        nargs="?",
+        choices=[profile.value for profile in DemoProfile],
+        default="senior-backend",
+    )
+    profile = DemoProfile(parser.parse_args(arguments).profile)
     engine = create_database_engine()
     try:
         with Session(engine) as session:
-            seed(session, now=datetime.now(UTC))
+            seed(session, now=datetime.now(UTC), profile=profile)
             # Now and not on the first call, which API Gateway only waits 30 seconds for.
             embed_pending(session, LocalEmbedder())
             session.commit()
