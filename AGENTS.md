@@ -3,6 +3,7 @@
 - Product, architecture and milestones: `docs/spec.md`. Section 14 has the acceptance criteria.
 - Decisions: `docs/adr/`. A new architecture decision gets the next number.
 - Cost of the models: `docs/costs.md`. AWS environment: `infra/README.md`.
+- Task cards: `docs/tasks/T-XX.md`. A card whose report is filled in on the main branch is done.
 
 If a task card and those documents disagree, stop and report it.
 
@@ -52,10 +53,13 @@ New dependency, architecture or data model change, deleting files outside the ca
 | --- | --- |
 | `uv run pytest` | Unit tests. Skips the integration tests without `COPILOT_DATABASE_URL`. Workers run it without approval |
 | `uv run ruff check .` | Lint. Workers run it without approval |
-| `uv run ruff format --check .` | Formatting |
-| `uv run mypy` | Types |
+| `uv run ruff format --check .` | Formatting. Workers run it without approval |
+| `uv run mypy` | Types. Workers run it without approval |
 | `docker compose up --detach --wait db` | Starts the database for the integration tests |
 
 Full check, before every pull request: lint, formatting, types, and `uv run pytest` with
 `COPILOT_DATABASE_URL=postgresql://copilot:copilot@127.0.0.1:5432/copilot`, as in CI. The integration
-tests create and drop their own temporary databases.
+tests create and drop their own temporary databases. The coordinator runs the part that needs the
+database, because workers cannot.
+
+Worker permission check: pending

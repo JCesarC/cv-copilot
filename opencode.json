@@ -23,6 +23,26 @@
           "action": "shell",
           "resource": "'*/bin/node' '*/bin/caveman' shrink -- uv run ruff check .",
           "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "uv run mypy",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "'*/bin/node' '*/bin/caveman' shrink -- uv run mypy",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "uv run ruff format --check .",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "'*/bin/node' '*/bin/caveman' shrink -- uv run ruff format --check .",
+          "effect": "allow"
         }
       ]
     }
