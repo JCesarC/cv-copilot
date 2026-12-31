@@ -57,6 +57,8 @@ class GeneratedCV:
     row: models.CVVersion
     requirements: tuple[PostingRequirement, ...]
     result: TailoringResult
+    given: TailoringInput
+    """What the pipeline received, to check the result again."""
     facts: tuple[Fact, ...]
     role: Role
     unavailable_headline: str | None
@@ -144,6 +146,7 @@ def generate_cv(
         row=row,
         requirements=given.requirements,
         result=result,
+        given=given,
         facts=facts,
         role=role,
         unavailable_headline=unavailable_headline,
