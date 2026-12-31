@@ -54,6 +54,7 @@ New dependency, architecture or data model change, deleting files outside the ca
 | `uv run pytest` | Unit tests. Skips the integration tests without `COPILOT_DATABASE_URL`. Workers run it without approval |
 | `uv run ruff check .` | Lint. Workers run it without approval |
 | `uv run ruff format --check .` | Formatting. Workers run it without approval |
+| `uv run ruff format .` | Corrects the formatting. Workers run it without approval |
 | `uv run mypy` | Types. Workers run it without approval |
 | `docker compose up --detach --wait db` | Starts the database for the integration tests |
 
