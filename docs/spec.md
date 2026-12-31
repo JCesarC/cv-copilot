@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Draft 0.27 |
+| Status | Draft 0.28 |
 | Maintainer | JCesarC |
-| Last updated | 2026-12-30 |
+| Last updated | 2026-12-31 |
 | Repository | `cv-copilot` |
 
 ## 1. Summary
@@ -197,10 +197,10 @@ How the deterministic rules read a line. When in doubt they reject it: a rejecte
     - The same proposal twice is stored once. A proposal that clashes with another one, or with a verified credential of the same dates, is refused. A renewal with other dates is a new fact.
   - `copilot mcp --http` serves the same tools over HTTP, for the demo. It does not start without a key of at least 32 characters in `COPILOT_MCP_KEY`, and every request needs it as a bearer token. Only the health check is open. `generate_cv` answers `running` after 20 seconds, and with a demo bucket it returns links to the files instead of paths.
   - `gap_radar` comes with the gap radar, in M5.
-- **Web:** a Next.js site with two ways in, plus the FastAPI endpoints behind the second.
-  - **Open demo (M3), no account.** The landing page explains the project and shows finished examples: for each profile and a few sample postings, the coverage report, the CV with the facts behind each line, the lines that were rejected and why, and the PDF. Each one is the output of a real run of the pipeline, made once, saved as it came out and replayed as a simulation: nothing in it is edited or written by hand, and the page says that it is a recorded run. The visitor picks one; nothing is typed, no model is called and nothing is stored.
+- **Web:** a React site in English with two ways in, plus the FastAPI endpoints behind the second. See [ADR 0027](adr/0027-the-site-is-react-built-with-vite.md).
+  - **Open demo (M3), no account.** The landing page explains the project and shows finished examples: for each profile and a few sample postings, the coverage report, the CV with the facts behind each line, the lines that were rejected and why, and the PDF. Each one is the output of a real run of the pipeline, made once, saved as it came out and replayed as a simulation: nothing in it is edited or written by hand, and the page says that it is a recorded run. See [ADR 0026](adr/0026-the-open-demo-replays-recorded-runs.md). The visitor picks one; nothing is typed, no model is called and nothing is stored.
   - **With an account (M4).** The visitor signs in with Google or GitHub, picks a profile, pastes the text of a posting and gets the same result, made for that posting. They see their own results of the last 30 days, can delete them, and can delete their account.
-  - Up to five fictional profiles. It starts with three: senior backend engineer, junior full stack developer, and data or AI engineer. Product manager and human resources follow once the roles, headlines, skill groups and evals cover work that is not engineering.
+  - Up to five fictional profiles. It starts with three: senior backend engineer, junior full stack developer, and AI engineer. Product manager and human resources follow once the roles, headlines, skill groups and evals cover work that is not engineering.
   - A posting that has little to do with the profile shows many gaps. The page says so and does not hide it.
   - Neither way approves a CV, logs an application or reads a link: only pasted text. No CV or profile of a visitor is accepted.
   - A CV is generated inside one request of at most 5 minutes, and its state is stored in the database, not in the memory of the server.
@@ -244,8 +244,8 @@ The open demo (M3) takes no input and stores nothing. The demo with accounts (M4
 ## 11. Infrastructure
 
 - **Local:** Docker Compose with PostgreSQL 16 and pgvector. Typst and the embedding model run inside the Python process.
-- **Site (M3):** Next.js on Vercel (Hobby). The examples of the open demo are files of the site, so it needs no server and no database.
-- **Demo with accounts (M4):** the FastAPI application on Vercel, PostgreSQL with pgvector on Neon (free) with one database for each fictional profile and one for accounts and limits, our own sign-in with Google and GitHub, and embeddings from Cloudflare Workers AI. It is always reachable, with nothing to turn on. See [ADR 0022](adr/0022-one-database-per-demo-profile.md), [ADR 0023](adr/0023-public-demo-on-vercel-and-neon.md), [ADR 0024](adr/0024-hosted-embeddings-when-deployed.md) and [ADR 0025](adr/0025-our-own-sign-in-with-google-and-github.md). If a CV does not fit the limits of a Vercel function, the API moves to Cloud Run.
+- **Site (M3):** React and Vite, as static files on Vercel (Hobby). The examples of the open demo are files of the site, so it needs no server and no database.
+- **Demo with accounts (M4):** the FastAPI application on Vercel, which also serves the site, PostgreSQL with pgvector on Neon (free) with one database for each fictional profile and one for accounts and limits, our own sign-in with Google and GitHub, and embeddings from Cloudflare Workers AI. It is always reachable, with nothing to turn on. See [ADR 0022](adr/0022-one-database-per-demo-profile.md), [ADR 0023](adr/0023-public-demo-on-vercel-and-neon.md), [ADR 0024](adr/0024-hosted-embeddings-when-deployed.md) and [ADR 0025](adr/0025-our-own-sign-in-with-google-and-github.md). If a CV does not fit the limits of a Vercel function, the API moves to Cloud Run.
   - Limits: 3 CVs for each account and 20 for everybody per day, and a key of the Anthropic API used only by the demo, with a spend limit of US$5 a month (about 100 CVs in quality mode, an estimate from [`docs/costs.md`](costs.md)). When a limit is reached, the page says so.
 - **AWS environment (M4):** AWS with Terraform, in `infra/`, described since M1 and not applied yet. It is applied once, for a few hours, to show that the same code runs there; the evidence (diagram, recording, measured cost) is kept and the environment destroyed. No document says that it was deployed before that. See [ADR 0020](adr/0020-demo-on-fargate-and-aurora.md).
 - **CI/CD:** GitHub Actions with OIDC to AWS; no long-lived keys.
@@ -258,7 +258,7 @@ The open demo (M3) takes no input and stores nothing. The demo with accounts (M4
 - Models: Claude Haiku 5.5, and Claude Sonnet 5.6 for coverage and the judge. A step moves to the larger one only if it does not pass the evals ([ADR 0011](adr/0011-use-the-smallest-model-that-passes.md)). `COPILOT_MODELS=economy` runs coverage and the judge on Haiku too, with more effort and rules of its own; `quality` is the default ([ADR 0015](adr/0015-an-economy-mode-for-the-review-steps.md)).
 - SQLAlchemy 2 with Alembic migrations, psycopg 3, pgvector; FastEmbed for local embeddings ([ADR 0001](adr/0001-local-embeddings.md)).
 - Typst for PDF rendering, through the `typst` Python package pinned in `uv.lock`.
-- Next.js for the landing page and the demos (M3); Authlib for sign-in (M4).
+- React, Vite and TypeScript for the landing page and the demos (M3); Authlib for sign-in (M4).
 - pytest, ruff, mypy; Terraform; GitHub Actions.
 - Optional: SQS or Kafka for the gap radar.
 
@@ -280,7 +280,7 @@ cv-copilot/
     render/         # Markdown and PDF, with one Typst template per role
     db/             # SQLAlchemy models and Alembic migrations
     api/            # FastAPI (M4)
-  web/              # Next.js landing page and demos (M3 and M4)
+  web/              # React landing page and demos (M3 and M4)
   data/sample/      # fictional profile, base CV and postings
   private/          # real data and base CVs (git-ignored)
   evals/            # runner, scoring and expected results
@@ -301,6 +301,8 @@ cv-copilot/
 | M3 — Landing and open demo | Landing page, finished examples over the fictional profiles, deployment of the site | Anybody, with no account, picks an example and sees the coverage, the CV with the facts behind each line, the rejected lines and the PDF; zero unsupported claims; nothing typed and nothing stored |
 | M4 — Accounts and live demo | Sign-in, FastAPI, profiles and pasted postings, limits, privacy notice, soft and account deletion, deployment, AWS evidence | A visitor signs in, picks a profile, pastes a posting and downloads a CV with zero unsupported claims; one account cannot read another's data; the limits hold; the notice was reviewed and says what really happens to the data; a deleted result is no longer shown; deleting the account erases the person's data for good; the AWS environment was applied once, recorded and destroyed |
 | M5 — Extensions (optional) | Trying it with one's own CV, local diff and approval UI, applications dashboard, gap radar across postings, OAuth for the MCP server | Set when each one is designed |
+
+M3 is built before M2, because it does not depend on it. The cards of a milestone are in `docs/tasks/`.
 
 ## 15. Development workflow
 

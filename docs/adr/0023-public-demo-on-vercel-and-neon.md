@@ -21,7 +21,8 @@ application took about 330 MB and about 220 MB of memory when idle (measured onc
 
 - **The site ships first (M3), with finished examples** and no server behind it. The API, the
   databases and the accounts come in M4.
-- **Vercel Hobby** serves the Next.js site and the FastAPI application. It allows
+- **Vercel Hobby** serves the site ([ADR 0027](0027-the-site-is-react-built-with-vite.md)) and the
+  FastAPI application. It allows
   [500 MB for a Python function, 2 GB of memory and 300 seconds](https://vercel.com/docs/functions/limitations).
 - **Neon free** holds the databases: [1 GB and 100 compute hours a month for a project, and it
   sleeps after five minutes](https://neon.com/faqs/free-plan-limits-and-quotas).

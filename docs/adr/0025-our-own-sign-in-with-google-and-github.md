@@ -8,7 +8,7 @@
 
 From M4 a visitor needs an account to generate a CV for their own posting. That limits the spend per
 person, keeps each one's results apart, and is the base for trying it with one's own CV later. The
-site is Next.js, the API is FastAPI and the database is Neon. The maintainer asked for a sign-in of
+site is React, the API is FastAPI and the database is Neon. The maintainer asked for a sign-in of
 the project's own that never stores a password.
 
 ## Decision
