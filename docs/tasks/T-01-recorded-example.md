@@ -63,16 +63,16 @@ None.
 All the tests use `backend-engineer.md`, the sample profile and the fake model of `test_graph.py`,
 whose only supported requirement is "Experience with message queues such as SQS or RabbitMQ".
 
-- [ ] Coverage: 7 requirements in the order of the case. The one above is `covered` with 1 fact, whose summary starts with "Designed the event pipeline". The other 6 are `gap` with `fact_ids == ()`
-- [ ] With `GIVEN`, the drafts "Designed an event pipeline on Kafka." and then "Designed an event pipeline on Amazon SQS that processes 400,000 messages a day." → the line has the second text, `approved_text` is `APPROVED`, and `rejected` has 1 entry with the first text and a reason that contains "Kafka"
-- [ ] With `GIVEN`, a judge that answers "Unclear." only to `APPROVED`, and the draft "Designed an event pipeline on Amazon SQS that processes 400,000 messages a day." → the line has the draft, `failures` is empty, and `rejected` has 1 entry: `APPROVED`, with the rule `meaning` and the reason "Unclear."
-- [ ] With `FITS`, where only "Comfortable owning a service from design to on-call" is supported, by the fact that starts with "Migrated 9 services from virtu": the result has Example Logistics first, and `lines` has every line of Acme Robotics before the ones of Example Logistics
-- [ ] With `GIVEN`, the drafts `APPROVED`, "Designed an event pipeline.", "Designed a pipeline.", and a judge that answers "Unclear." to every text that starts with "Designed a" → `dropped` has 1 line, its text is "Designed a pipeline.", and its `rejected` has 3 entries
-- [ ] With `FITS`, and a judge that accepts everything → `dropped == ()` and every `rejected == ()`
-- [ ] Every ID in `requirements`, `lines` and `dropped` is in `facts`, and `facts` has no other
-- [ ] `Example.model_validate_json(example.model_dump_json()) == example`
-- [ ] The JSON contains neither "ada@example.com" nor "example.com/ada", which is in the evidence
-- [ ] The full check passes
+- [x] Coverage: 7 requirements in the order of the case. The one above is `covered` with 1 fact, whose summary starts with "Designed the event pipeline". The other 6 are `gap` with `fact_ids == ()`
+- [x] With `GIVEN`, the drafts "Designed an event pipeline on Kafka." and then "Designed an event pipeline on Amazon SQS that processes 400,000 messages a day." → the line has the second text, `approved_text` is `APPROVED`, and `rejected` has 1 entry with the first text and a reason that contains "Kafka"
+- [x] With `GIVEN`, a judge that answers "Unclear." only to `APPROVED`, and the draft "Designed an event pipeline on Amazon SQS that processes 400,000 messages a day." → the line has the draft, `failures` is empty, and `rejected` has 1 entry: `APPROVED`, with the rule `meaning` and the reason "Unclear."
+- [x] With `FITS`, where only "Comfortable owning a service from design to on-call" is supported, by the fact that starts with "Migrated 9 services from virtu": the result has Example Logistics first, and `lines` has every line of Acme Robotics before the ones of Example Logistics
+- [x] With `GIVEN`, the drafts `APPROVED`, "Designed an event pipeline.", "Designed a pipeline.", and a judge that answers "Unclear." to every text that starts with "Designed a" → `dropped` has 1 line, its text is "Designed a pipeline.", and its `rejected` has 3 entries
+- [x] With `FITS`, and a judge that accepts everything → `dropped == ()` and every `rejected == ()`
+- [x] Every ID in `requirements`, `lines` and `dropped` is in `facts`, and `facts` has no other
+- [x] `Example.model_validate_json(example.model_dump_json()) == example`
+- [x] The JSON contains neither "ada@example.com" nor "example.com/ada", which is in the evidence
+- [x] The full check passes
 
 ## Not in this task
 
@@ -84,4 +84,9 @@ Nothing.
 
 ## Report (executor)
 
-_What changed, output summary of the check, doubts, anything left out._
+- `example.py` has the types of the card and `build_example`. 19 tests cover it, and some compare the order of the lines with the document of the PDF.
+- Full check with the database: lint, formatting and types pass; 782 tests passed and 23 were skipped, which need the real embedding model.
+- The order of the jobs is a second copy of the rule in `_entries` of `render/document.py`. Two tests fail if only one of them changes.
+- The title of a fact is the original one, not the localized title of a variant. It would matter for examples in Spanish.
+- `DomainModel` removes the spaces at both ends of a text, so T-06 has to pass the posting as it is stored.
+- Written by Claude Opus 5.6. Reviewed by the coordinator and by a session of the local model, with no defects.
