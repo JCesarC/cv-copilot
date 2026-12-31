@@ -55,6 +55,31 @@ def test_the_seed_loads_the_named_profile(cli_database: Engine) -> None:
         assert session.scalars(select(models.Profile.full_name)).all() == ["Ada Example"]
 
 
+def test_the_seed_loads_the_junior_profile(cli_database: Engine) -> None:
+    with Session(cli_database) as session:
+        seed(session, now=NOW, profile=DemoProfile.JUNIOR_FULL_STACK)
+        session.commit()
+
+    with Session(cli_database) as session:
+        assert session.scalars(select(models.Profile.full_name)).all() == ["Sam Example"]
+        assert _waiting(session) == 0
+
+
+def test_the_seed_refuses_the_junior_profile_over_the_senior_one(cli_database: Engine) -> None:
+    with Session(cli_database) as session:
+        seed(session, now=NOW, profile=DemoProfile.SENIOR_BACKEND)
+        session.commit()
+
+    with Session(cli_database) as session:
+        before = session.scalar(select(func.count()).select_from(models.Fact))
+        with pytest.raises(SeedRefused):
+            seed(session, now=NOW, profile=DemoProfile.JUNIOR_FULL_STACK)
+
+    with Session(cli_database) as session:
+        assert session.scalars(select(models.Profile.full_name)).all() == ["Ada Example"]
+        assert session.scalar(select(func.count()).select_from(models.Fact)) == before
+
+
 def test_the_demo_starts_again_after_a_credential_is_proposed(
     cli_database: Engine, tmp_path: Path
 ) -> None:
