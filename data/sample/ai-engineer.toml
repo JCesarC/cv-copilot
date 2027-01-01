@@ -1,0 +1,501 @@
+# Fictional profile for the demo: an AI engineer with three jobs, two projects and a career that
+# needs more than one page. The format is explained in profile.toml.
+
+technologies = [
+  { name = "PostgreSQL", aliases = ["Postgres"] },
+  { name = "Amazon Web Services", aliases = ["AWS"] },
+  { name = "pgvector", category = "ai" },
+]
+
+[profile]
+full_name = "Noor Example"
+email = "noor@example.com"
+location = "Shelbyville (remote)"
+
+[[headlines]]
+role = "ai"
+language = "en"
+text = "AI Engineer"
+facts = ["assist-hybrid-search", "assist-support-agent", "assist-release-evals"]
+
+[[headlines]]
+role = "software"
+language = "en"
+text = "Software Engineer"
+facts = ["assist-support-agent", "insights-prediction-api"]
+
+[[headlines]]
+role = "full_stack"
+language = "en"
+text = "Software Engineer"
+facts = ["assist-support-agent", "insights-prediction-api"]
+
+[[summaries]]
+role = "ai"
+language = "en"
+text = "AI engineer who builds search, agents and the evals that keep them right. Raised the questions answered with the right source from 71% to 89% and cut the cost per answer by 46%."
+facts = ["assist-hybrid-search", "assist-support-agent", "assist-release-evals", "assist-answer-cost"]
+
+[[summaries]]
+role = "software"
+language = "en"
+text = "Software engineer who works with Python, FastAPI and PostgreSQL, from nightly data pipelines to an API that answers in 90 ms."
+facts = ["insights-prediction-api", "freight-nightly-pipelines"]
+
+[[summaries]]
+role = "full_stack"
+language = "en"
+text = "Software engineer who builds APIs in Python and assistants that support teams use, with an agent that resolves 38% of the tickets without a person."
+facts = ["assist-support-agent", "insights-prediction-api"]
+
+# --- Example Assist ---
+
+[[facts]]
+key = "assist-hybrid-search"
+kind = "achievement"
+language = "en"
+organization = "Example Assist"
+title = "Senior AI Engineer"
+start_date = "2023-04"
+summary = "Built hybrid search with pgvector over 80,000 help articles, raising the questions with the right source from 71% to 89%"
+metrics = [
+  { kind = "count", value = 80_000, unit = "articles", label = "help articles indexed" },
+  { kind = "percentage", value = 71, label = "questions with the right source before" },
+  { kind = "percentage", value = 89, label = "questions with the right source after" },
+]
+technologies = ["Python", "pgvector", "PostgreSQL"]
+
+  [[facts.variants]]
+  language = "en"
+  angle = "ai"
+  text = "Built hybrid search in Python with pgvector on PostgreSQL over 80,000 help articles, raising the share of questions answered with the right source from 71% to 89%."
+
+[[facts]]
+key = "assist-release-evals"
+kind = "achievement"
+language = "en"
+organization = "Example Assist"
+title = "Senior AI Engineer"
+start_date = "2023-04"
+summary = "Wrote evaluations of 240 questions that run before each release and block it when the score falls; they stopped 7 releases"
+metrics = [
+  { kind = "count", value = 240, unit = "questions", label = "questions in the release evals" },
+  { kind = "count", value = 7, unit = "releases", label = "releases stopped by a falling score" },
+]
+technologies = ["Python"]
+
+  [[facts.variants]]
+  language = "en"
+  angle = "ai"
+  text = "Wrote evaluation suites of 240 questions that run before each release and block it when the score falls, stopping 7 releases."
+
+[[facts]]
+key = "assist-support-agent"
+kind = "achievement"
+language = "en"
+organization = "Example Assist"
+title = "Senior AI Engineer"
+start_date = "2023-04"
+summary = "Built an agent with LangGraph that looks up orders and drafts replies for the support team; it resolves 38% of the tickets without a person"
+metrics = [
+  { kind = "percentage", value = 38, label = "tickets resolved without a person" },
+]
+technologies = ["LangGraph", "Python"]
+
+  [[facts.variants]]
+  language = "en"
+  angle = "ai"
+  text = "Built a support agent in Python with LangGraph that looks up orders and drafts replies, resolving 38% of tickets without a person."
+
+[[facts]]
+key = "assist-answer-cost"
+kind = "achievement"
+language = "en"
+organization = "Example Assist"
+title = "Senior AI Engineer"
+start_date = "2023-04"
+summary = "Cut the cost per answer by 46% by caching prompts and sending easy questions to a smaller model"
+metrics = [
+  { kind = "percentage", value = 46, label = "cut in the cost per answer" },
+]
+
+  [[facts.variants]]
+  language = "en"
+  angle = "ai"
+  text = "Cut the cost per answer by 46% by caching repeated prompts and routing easy questions to a smaller model for everyday support work."
+
+[[facts]]
+key = "assist-on-call"
+kind = "responsibility"
+language = "en"
+organization = "Example Assist"
+title = "Senior AI Engineer"
+start_date = "2023-04"
+summary = "Shares the on-call rotation of the assistant with the team, writes the review of each incident and keeps its runbooks up to date"
+
+  [[facts.variants]]
+  language = "en"
+  angle = "any"
+  text = "Shares the on-call rotation of the assistant with the team, writes the review of each incident and keeps its runbooks up to date."
+
+# --- Sample Insights ---
+
+[[facts]]
+key = "insights-ranking-model"
+kind = "achievement"
+language = "en"
+organization = "Sample Insights"
+title = "Machine Learning Engineer"
+start_date = "2020-02"
+end_date = "2023-03"
+summary = "Trained a ranking model for the product search of online shops in Python with scikit-learn, raising purchases that start in a search by 12%"
+metrics = [
+  { kind = "percentage", value = 12, label = "rise in purchases that start in a search" },
+]
+technologies = ["Python", "scikit-learn"]
+
+  [[facts.variants]]
+  language = "en"
+  angle = "ai"
+  text = "Trained a ranking model for the product search of online shops in Python with scikit-learn, raising purchases that start in a search by 12%."
+
+[[facts]]
+key = "insights-feature-pipeline"
+kind = "achievement"
+language = "en"
+organization = "Sample Insights"
+title = "Machine Learning Engineer"
+start_date = "2020-02"
+end_date = "2023-03"
+summary = "Built the pipeline in Airflow and Python that computes 150 features every night, so training and production always use the same values"
+metrics = [
+  { kind = "count", value = 150, unit = "features", label = "features computed every night" },
+]
+technologies = ["Airflow", "Python"]
+
+  [[facts.variants]]
+  language = "en"
+  angle = "any"
+  text = "Built the pipeline in Airflow and Python that computes 150 features every night, so training and production always use the same values."
+
+[[facts]]
+key = "insights-model-monitoring"
+kind = "achievement"
+language = "en"
+organization = "Sample Insights"
+title = "Machine Learning Engineer"
+start_date = "2020-02"
+end_date = "2023-03"
+summary = "Added monitoring of the inputs and predictions of 9 models in Python, with an alert when they drift from the training data"
+metrics = [
+  { kind = "count", value = 9, unit = "models", label = "models with input and prediction monitoring" },
+]
+technologies = ["Python"]
+
+  [[facts.variants]]
+  language = "en"
+  angle = "ai"
+  text = "Added monitoring of the inputs and predictions of 9 models in Python, with an alert when they drift from the training data."
+
+[[facts]]
+key = "insights-prediction-api"
+kind = "achievement"
+language = "en"
+organization = "Sample Insights"
+title = "Machine Learning Engineer"
+start_date = "2020-02"
+end_date = "2023-03"
+summary = "Built the API in FastAPI and Python that serves the predictions to the shops, with a response latency of 90 ms"
+metrics = [
+  { kind = "duration", value = 90, unit = "millisecond", label = "latency of the predictions API" },
+]
+technologies = ["FastAPI", "Python"]
+
+  [[facts.variants]]
+  language = "en"
+  angle = "any"
+  text = "Built the API in FastAPI and Python that serves the predictions to the shops, with a response latency of 90 ms."
+
+[[facts]]
+key = "insights-warehouse"
+kind = "responsibility"
+language = "en"
+organization = "Sample Insights"
+title = "Machine Learning Engineer"
+start_date = "2020-02"
+end_date = "2023-03"
+summary = "Kept the BigQuery data warehouse that the analysts and the models read, reviewed the changes to its tables and documented each of them"
+technologies = ["BigQuery"]
+
+  [[facts.variants]]
+  language = "en"
+  angle = "any"
+  text = "Kept the BigQuery data warehouse that the analysts and the models read, reviewed the changes to its tables and documented each of them."
+
+# --- Example Freight ---
+
+[[facts]]
+key = "freight-nightly-pipelines"
+kind = "achievement"
+language = "en"
+organization = "Example Freight"
+title = "Data Engineer"
+start_date = "2017-06"
+end_date = "2020-01"
+summary = "Built the nightly pipelines in Python with PostgreSQL that load the shipments of 14 warehouses into a central database before the offices open"
+metrics = [
+  { kind = "count", value = 14, unit = "warehouses", label = "warehouses loaded by the nightly pipelines" },
+]
+technologies = ["Python", "PostgreSQL"]
+
+  [[facts.variants]]
+  language = "en"
+  angle = "any"
+  text = "Built the nightly pipelines in Python with PostgreSQL that load the shipments of 14 warehouses into a central database before the offices open."
+
+[[facts]]
+key = "freight-sql-tuning"
+kind = "achievement"
+language = "en"
+organization = "Example Freight"
+title = "Data Engineer"
+start_date = "2017-06"
+end_date = "2020-01"
+summary = "Tuned the slowest queries of the tracking database in PostgreSQL with SQL by adding indexes and partitions, cutting the daily report from 50 minutes to 6 minutes"
+metrics = [
+  { kind = "duration", value = 50, unit = "minute", label = "daily report time before tuning" },
+  { kind = "duration", value = 6, unit = "minute", label = "daily report time after tuning" },
+]
+technologies = ["PostgreSQL", "SQL"]
+
+  [[facts.variants]]
+  language = "en"
+  angle = "any"
+  text = "Tuned the slowest queries of the tracking database in PostgreSQL with SQL by adding indexes and partitions, cutting the daily report from 50 minutes to 6 minutes."
+
+[[facts]]
+key = "freight-quality-checks"
+kind = "achievement"
+language = "en"
+organization = "Example Freight"
+title = "Data Engineer"
+start_date = "2017-06"
+end_date = "2020-01"
+summary = "Added 60 data quality checks in Python that stop a load when shipments are missing or repeated and tell the team which file failed"
+metrics = [
+  { kind = "count", value = 60, unit = "checks", label = "data quality checks added" },
+]
+technologies = ["Python"]
+
+  [[facts.variants]]
+  language = "en"
+  angle = "any"
+  text = "Added 60 data quality checks in Python that stop a load when shipments are missing or repeated and tell the team which file failed."
+
+[[facts]]
+key = "freight-aws-migration"
+kind = "achievement"
+language = "en"
+organization = "Example Freight"
+title = "Data Engineer"
+start_date = "2017-06"
+end_date = "2020-01"
+summary = "Moved 25 scheduled jobs written in Python from a server in the office to AWS without losing a night of data"
+metrics = [
+  { kind = "count", value = 25, unit = "jobs", label = "scheduled jobs moved to AWS" },
+]
+technologies = ["AWS", "Python"]
+
+  [[facts.variants]]
+  language = "en"
+  angle = "any"
+  text = "Moved 25 scheduled jobs written in Python from a server in the office to AWS without losing a night of data."
+
+[[facts]]
+key = "freight-reports"
+kind = "responsibility"
+language = "en"
+organization = "Example Freight"
+title = "Data Engineer"
+start_date = "2017-06"
+end_date = "2020-01"
+summary = "Prepared the weekly reports of late deliveries with the operations team using SQL and explained the causes to the managers of each region"
+technologies = ["SQL"]
+
+  [[facts.variants]]
+  language = "en"
+  angle = "any"
+  text = "Prepared the weekly reports of late deliveries with the operations team using SQL and explained the causes to the managers of each region."
+
+# --- Projects ---
+
+[[facts]]
+key = "paper-finder-search"
+kind = "project"
+language = "en"
+title = "Paper Finder"
+start_date = 2024
+end_date = 2024
+summary = "Built a search engine in Python with Qdrant for 30,000 open papers that joins keyword search and embeddings and shows the paragraph that answers the question"
+metrics = [
+  { kind = "count", value = 30_000, unit = "papers", label = "open papers indexed" },
+]
+technologies = ["Python", "Qdrant"]
+
+  [[facts.variants]]
+  language = "en"
+  angle = "ai"
+  text = "Built a search engine in Python with Qdrant for 30,000 open papers that joins keyword search and embeddings and shows the paragraph that answers the question."
+
+[[facts]]
+key = "paper-finder-evaluation"
+kind = "project"
+language = "en"
+title = "Paper Finder"
+start_date = 2024
+end_date = 2024
+summary = "Measured each change of the search with a Python script and 120 questions whose right paper is known, until 84% of them had it in the first results"
+metrics = [
+  { kind = "count", value = 120, unit = "questions", label = "questions with their right paper" },
+  { kind = "percentage", value = 84, label = "questions where the right paper is in the first results" },
+]
+technologies = ["Python"]
+
+  [[facts.variants]]
+  language = "en"
+  angle = "ai"
+  text = "Measured each change of the search with a Python script and 120 questions whose right paper is known, until 84% of them had it in the first results."
+
+[[facts]]
+key = "paper-finder-users"
+kind = "project"
+language = "en"
+title = "Paper Finder"
+start_date = 2024
+end_date = 2024
+summary = "Published Paper Finder as a free website that 900 students and researchers use every month, and answered their reports of wrong results"
+metrics = [
+  { kind = "count", value = 900, unit = "people per month", label = "students and researchers who use the website every month" },
+]
+
+  [[facts.variants]]
+  language = "en"
+  angle = "ai"
+  text = "Published Paper Finder as a free website that 900 students and researchers use every month, and answered their reports of wrong results."
+
+[[facts]]
+key = "eval-kit-scoring"
+kind = "project"
+language = "en"
+title = "Eval Kit"
+start_date = 2025
+end_date = 2025
+summary = "Wrote a Python library that scores the answers of a language model against facts that a person checked, and explains each score"
+technologies = ["Python"]
+
+  [[facts.variants]]
+  language = "en"
+  angle = "ai"
+  text = "Wrote a Python library that scores the answers of a language model against facts that a person checked, and explains each score."
+
+[[facts]]
+key = "eval-kit-command-line"
+kind = "project"
+language = "en"
+title = "Eval Kit"
+start_date = 2025
+end_date = 2025
+summary = "Added a command line in Python that runs the same questions on the old and the new version of a prompt and shows the answers that got worse"
+technologies = ["Python"]
+
+  [[facts.variants]]
+  language = "en"
+  angle = "ai"
+  text = "Added a command line in Python that runs the same questions on the old and the new version of a prompt and shows the answers that got worse."
+
+[[facts]]
+key = "eval-kit-adoption"
+kind = "project"
+language = "en"
+title = "Eval Kit"
+start_date = 2025
+end_date = 2025
+summary = "Published Eval Kit as an open source library with documentation and examples, and 16 other repositories use it in their automatic checks"
+metrics = [
+  { kind = "count", value = 16, unit = "repositories", label = "repositories that use it in their automatic checks" },
+]
+
+  [[facts.variants]]
+  language = "en"
+  angle = "ai"
+  text = "Published Eval Kit as an open source library with documentation and examples, and 16 other repositories use it in their automatic checks."
+
+# --- Education, certifications and languages ---
+
+[[facts]]
+key = "degree-mathematics"
+kind = "education"
+language = "en"
+organization = "Example State University"
+title = "BSc in Mathematics"
+start_date = 2013
+end_date = 2017
+summary = "BSc in Mathematics"
+
+  [[facts.variants]]
+  language = "en"
+  angle = "any"
+  text = "BSc in Mathematics, Example State University"
+
+[[facts]]
+key = "certification-machine-learning"
+kind = "certification"
+language = "en"
+organization = "Example Cloud Institute"
+title = "Example Certified Machine Learning Engineer"
+end_date = "2025-03"
+expires_on = "2028-03"
+summary = "Example Certified Machine Learning Engineer"
+
+  [[facts.variants]]
+  language = "en"
+  angle = "any"
+  text = "Example Certified Machine Learning Engineer, Example Cloud Institute"
+
+[[facts]]
+key = "course-fine-tuning"
+kind = "course"
+language = "en"
+organization = "Example Academy"
+title = "Fine-Tuning Open Models"
+end_date = 2024
+summary = "Course on preparing data, training and evaluating open language models"
+
+  [[facts.variants]]
+  language = "en"
+  angle = "ai"
+  text = "Fine-Tuning Open Models, Example Academy: preparing data, training and evaluation"
+
+[[facts]]
+key = "language-english"
+kind = "spoken_language"
+language = "en"
+title = "English"
+summary = "English (fluent)"
+
+  [[facts.variants]]
+  language = "en"
+  angle = "any"
+  text = "English (fluent)"
+
+[[facts]]
+key = "language-spanish"
+kind = "spoken_language"
+language = "en"
+title = "Spanish"
+summary = "Spanish (native)"
+
+  [[facts.variants]]
+  language = "en"
+  angle = "any"
+  text = "Spanish (native)"

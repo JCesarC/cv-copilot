@@ -42,12 +42,12 @@ None.
 
 ## Done when
 
-- [ ] `load_profile_file` accepts the file: 26 facts, 3 headlines, 3 summaries
-- [ ] `check_variant` and `check_role_text` reject none of its texts, without a database
-- [ ] With the posting `ai-engineer.md` and `FakeModel(support={r.text: ("",) for r in case.requirements})`, where every fact supports everything, `tailor` asks for drafts: `"draft"` is in the names of `fake.calls`. The same test with `data/sample/profile.toml` gives `["coverage", "judge"]`, as today
-- [ ] The approved texts of that CV take 2 pages. A trial with 15 job facts and 6 project facts of 20 to 35 words gave 2 pages and 22 lines
-- [ ] Seeding `ai-engineer` leaves "Noor Example" and no text without approval
-- [ ] The full check passes
+- [x] `load_profile_file` accepts the file: 26 facts, 3 headlines, 3 summaries
+- [x] `check_variant` and `check_role_text` reject none of its texts, without a database
+- [x] With the posting `ai-engineer.md` and `FakeModel(support={r.text: ("",) for r in case.requirements})`, where every fact supports everything, `tailor` asks for drafts: `"draft"` is in the names of `fake.calls`. The same test with `data/sample/profile.toml` gives `["coverage", "judge"]`, as today
+- [x] The approved texts of that CV take 2 pages. A trial with 15 job facts and 6 project facts of 20 to 35 words gave 2 pages and 22 lines
+- [x] Seeding `ai-engineer` leaves "Noor Example" and no text without approval
+- [x] The full check passes
 
 ## Not in this task
 
@@ -60,4 +60,9 @@ Read every text of the file. The seed approves them without asking, so your revi
 
 ## Report (executor)
 
-_What changed, output summary of the check, doubts, anything left out._
+- `data/sample/ai-engineer.toml` (new): 26 facts, 3 headlines and 3 summaries, all invented and in English. `DemoProfile` has the member `ai-engineer`.
+- With every fact in the selection, its CV takes 2 pages and the pipeline asks for drafts. The one of `data/sample/profile.toml` still takes 1 page and asks for none.
+- Full check with the database: lint, formatting, types and the four commands of the site pass; 797 tests passed and 23 were skipped, which need the real embedding model.
+- The local model wrote the facts and the tests, in six short tasks. The coordinator wrote the headlines, the summaries, the credentials and languages, and the final text of two facts.
+- Another session of the local model reviewed every text, with no real defects. The coordinator reviewed the code and the tests.
+- Left for the owner: reading every text of the file.
