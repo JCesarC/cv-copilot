@@ -57,7 +57,7 @@ Two things in the code decide how to do it:
 - Changing a fact or a text of a demo profile makes its examples stale: the check in CI fails until
   they are recorded again, which costs about US$0.05 each (estimate from `docs/costs.md`).
 - M4 keeps these pages and adds its own.
-- The examples travel together in the script of the site. With nine of them that is small. If there
+- The examples travel together in the script of the site. With six of them that is small. If there
   are many more, each page loads its own.
 
 ## When to revisit

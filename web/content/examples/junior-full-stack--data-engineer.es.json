@@ -1,0 +1,331 @@
+{
+  "schema_version": 1,
+  "id": "junior-full-stack--data-engineer.es",
+  "profile": "junior-full-stack",
+  "role": "software",
+  "language": "en",
+  "run": {
+    "recorded_at": "2027-01-01T21:20:36.281299Z",
+    "commit": "52df9153acf0bb23671240dfbb643996f9c0e24d",
+    "models": [
+      "claude-haiku-5-5",
+      "claude-sonnet-5-6"
+    ],
+    "seconds": 15
+  },
+  "posting": {
+    "title": "Ingeniero/a de datos",
+    "company": "Soylent Logística",
+    "text": "# Ingeniero/a de datos\n\n**Empresa:** Soylent Logística\n**Ubicación:** Remoto (México)\n\nMovemos alimentos frescos en 9 países. El equipo de datos mantiene los flujos que alimentan la\nplaneación de rutas de cada noche.\n\n## Tu día a día\n\n- Construir y vigilar los flujos de datos de rutas y entregas.\n- Trabajar con el equipo de operaciones para definir métricas.\n\n## Requisitos\n\n- Al menos 4 años de experiencia con Python y SQL.\n- Haber llevado a producción flujos de datos con Airflow o Dagster.\n- Experiencia con un almacén de datos en la nube (BigQuery, Snowflake o Redshift).\n- Inglés intermedio para leer documentación y participar en reuniones.\n\n## Deseable\n\n- Conocimiento de dbt.\n- Experiencia en logística.\n\n## Ofrecemos\n\n- Seguro de gastos médicos y 20 días de vacaciones.\n- Presupuesto anual para cursos de Google Cloud."
+  },
+  "requirements": [
+    {
+      "kind": "must",
+      "text": "Al menos 4 años de experiencia con Python y SQL.",
+      "technologies": [
+        "Python",
+        "SQL"
+      ],
+      "status": "partial",
+      "rationale": "PostgreSQL work at a job (about 19 months, since June 2025) and in a project shows some SQL use, but nothing shows Python or the 4 years required.",
+      "fact_ids": [
+        "5e6ae7fa-37e9-518c-9ee4-02318a9d73fd",
+        "f188a07e-6f2b-55e3-a5ac-6f210d93dfb9"
+      ]
+    },
+    {
+      "kind": "must",
+      "text": "Haber llevado a producción flujos de datos con Airflow o Dagster.",
+      "technologies": [
+        "Airflow",
+        "Dagster"
+      ],
+      "status": "gap",
+      "rationale": "No fact shows data pipelines, Airflow or Dagster.",
+      "fact_ids": []
+    },
+    {
+      "kind": "must",
+      "text": "Experiencia con un almacén de datos en la nube (BigQuery, Snowflake o Redshift).",
+      "technologies": [
+        "BigQuery",
+        "Snowflake",
+        "Redshift"
+      ],
+      "status": "gap",
+      "rationale": "No fact shows BigQuery, Snowflake, Redshift or any cloud data warehouse; PostgreSQL use does not demonstrate this.",
+      "fact_ids": []
+    },
+    {
+      "kind": "must",
+      "text": "Inglés intermedio para leer documentación y participar en reuniones.",
+      "technologies": [],
+      "status": "covered",
+      "rationale": "The candidate is fluent in English, which exceeds the intermediate level required.",
+      "fact_ids": [
+        "526fdb91-150b-572b-a7ba-ba688b764268"
+      ]
+    },
+    {
+      "kind": "nice",
+      "text": "Conocimiento de dbt.",
+      "technologies": [
+        "dbt"
+      ],
+      "status": "gap",
+      "rationale": "No fact shows any knowledge of dbt.",
+      "fact_ids": []
+    },
+    {
+      "kind": "nice",
+      "text": "Experiencia en logística.",
+      "technologies": [],
+      "status": "gap",
+      "rationale": "No fact shows experience in logistics.",
+      "fact_ids": []
+    }
+  ],
+  "lines": [
+    {
+      "section": "headline",
+      "text": "Software Developer",
+      "approved_text": "Software Developer",
+      "fact_ids": [
+        "016b5941-c386-5e4d-b857-53ea46a76805",
+        "5e6ae7fa-37e9-518c-9ee4-02318a9d73fd",
+        "b6e65d72-9a2d-5303-947f-6195af1ee375"
+      ],
+      "variant_ids": [],
+      "rejected": []
+    },
+    {
+      "section": "summary",
+      "text": "Software developer with work on web interfaces, REST endpoints and automated tests.",
+      "approved_text": "Software developer with work on web interfaces, REST endpoints and automated tests.",
+      "fact_ids": [
+        "016b5941-c386-5e4d-b857-53ea46a76805",
+        "5e6ae7fa-37e9-518c-9ee4-02318a9d73fd",
+        "b6e65d72-9a2d-5303-947f-6195af1ee375"
+      ],
+      "variant_ids": [],
+      "rejected": []
+    },
+    {
+      "section": "skills",
+      "text": "PostgreSQL, Node.js, Next.js, React, Playwright, TypeScript, JavaScript",
+      "approved_text": "PostgreSQL, Node.js, Next.js, React, Playwright, TypeScript, JavaScript",
+      "fact_ids": [
+        "5e6ae7fa-37e9-518c-9ee4-02318a9d73fd",
+        "f188a07e-6f2b-55e3-a5ac-6f210d93dfb9",
+        "016b5941-c386-5e4d-b857-53ea46a76805",
+        "b6e65d72-9a2d-5303-947f-6195af1ee375",
+        "caf9a6ba-0c66-5046-85ae-8f166c7b47a1"
+      ],
+      "variant_ids": [],
+      "rejected": []
+    },
+    {
+      "section": "experience",
+      "text": "Maintains 6 REST endpoints in Node.js on PostgreSQL.",
+      "approved_text": "Maintains 6 REST endpoints in Node.js on PostgreSQL.",
+      "fact_ids": [
+        "5e6ae7fa-37e9-518c-9ee4-02318a9d73fd"
+      ],
+      "variant_ids": [
+        "c0dd74e7-aa20-562c-836e-70b747798c39"
+      ],
+      "rejected": []
+    },
+    {
+      "section": "experience",
+      "text": "Added 45 automated tests with Playwright.",
+      "approved_text": "Added 45 automated tests with Playwright.",
+      "fact_ids": [
+        "b6e65d72-9a2d-5303-947f-6195af1ee375"
+      ],
+      "variant_ids": [
+        "74636f2f-33a6-54cc-a177-7100cc7944ae"
+      ],
+      "rejected": []
+    },
+    {
+      "section": "experience",
+      "text": "Rebuilt the booking form with React and TypeScript, lowering abandoned bookings from 30% to 18%.",
+      "approved_text": "Rebuilt the booking form with React and TypeScript, lowering abandoned bookings from 30% to 18%.",
+      "fact_ids": [
+        "016b5941-c386-5e4d-b857-53ea46a76805"
+      ],
+      "variant_ids": [
+        "4dbcf4dd-920d-5418-8c14-fd9239c0a90d"
+      ],
+      "rejected": []
+    },
+    {
+      "section": "experience",
+      "text": "Fixed 20 accessibility problems.",
+      "approved_text": "Fixed 20 accessibility problems.",
+      "fact_ids": [
+        "8e2922cd-7fde-53b8-9673-28cd21b237c2"
+      ],
+      "variant_ids": [
+        "9a828650-8be1-5e92-bd97-668beb4c2fb3"
+      ],
+      "rejected": []
+    },
+    {
+      "section": "experience",
+      "text": "Built the search page of a catalog of 12,000 books with React.",
+      "approved_text": "Built the search page of a catalog of 12,000 books with React.",
+      "fact_ids": [
+        "ce38f2eb-dd3d-53cf-a9bf-0650ca81d547"
+      ],
+      "variant_ids": [
+        "253d1c1c-e483-580d-ac1d-45ede878b8b0"
+      ],
+      "rejected": []
+    },
+    {
+      "section": "projects",
+      "text": "Built a recipe application with Next.js and PostgreSQL.",
+      "approved_text": "Built a recipe application with Next.js and PostgreSQL.",
+      "fact_ids": [
+        "f188a07e-6f2b-55e3-a5ac-6f210d93dfb9"
+      ],
+      "variant_ids": [
+        "1aac00b5-5e75-58b2-881a-2c0c836e176f"
+      ],
+      "rejected": []
+    },
+    {
+      "section": "projects",
+      "text": "Built a page in JavaScript with the next buses of 8 stops.",
+      "approved_text": "Built a page in JavaScript with the next buses of 8 stops.",
+      "fact_ids": [
+        "caf9a6ba-0c66-5046-85ae-8f166c7b47a1"
+      ],
+      "variant_ids": [
+        "71aa5fc5-881a-5c07-b673-15ccde5b23a9"
+      ],
+      "rejected": []
+    },
+    {
+      "section": "education",
+      "text": "BSc in Software Engineering",
+      "approved_text": "BSc in Software Engineering",
+      "fact_ids": [
+        "6e15603f-f7cd-538e-a32f-c8a616aff195"
+      ],
+      "variant_ids": [
+        "674a5ad1-7267-510c-a196-f3e46183dd4e"
+      ],
+      "rejected": []
+    },
+    {
+      "section": "languages",
+      "text": "English (fluent)",
+      "approved_text": "English (fluent)",
+      "fact_ids": [
+        "526fdb91-150b-572b-a7ba-ba688b764268"
+      ],
+      "variant_ids": [
+        "dbd802a2-8a40-543a-b067-dbe9d2e447fa"
+      ],
+      "rejected": []
+    },
+    {
+      "section": "languages",
+      "text": "Spanish (native)",
+      "approved_text": "Spanish (native)",
+      "fact_ids": [
+        "a50376e9-7f64-5f32-adfd-83f333ef176e"
+      ],
+      "variant_ids": [
+        "04da4143-0cd6-52c1-8e5c-c2a6cb866bbc"
+      ],
+      "rejected": []
+    }
+  ],
+  "dropped": [],
+  "facts": [
+    {
+      "id": "016b5941-c386-5e4d-b857-53ea46a76805",
+      "kind": "achievement",
+      "summary": "Rebuilt the booking form with React and TypeScript, lowering abandoned bookings from 30% to 18%.",
+      "title": "Junior Full Stack Developer",
+      "organization": "Example Studio",
+      "period": "June 2025 – Present"
+    },
+    {
+      "id": "526fdb91-150b-572b-a7ba-ba688b764268",
+      "kind": "spoken_language",
+      "summary": "English (fluent)",
+      "title": "English",
+      "organization": null,
+      "period": null
+    },
+    {
+      "id": "5e6ae7fa-37e9-518c-9ee4-02318a9d73fd",
+      "kind": "responsibility",
+      "summary": "Maintains 6 REST endpoints in Node.js on PostgreSQL.",
+      "title": "Junior Full Stack Developer",
+      "organization": "Example Studio",
+      "period": "June 2025 – Present"
+    },
+    {
+      "id": "6e15603f-f7cd-538e-a32f-c8a616aff195",
+      "kind": "education",
+      "summary": "BSc in Software Engineering",
+      "title": "BSc in Software Engineering",
+      "organization": "Example State University",
+      "period": "2021 – 2025"
+    },
+    {
+      "id": "8e2922cd-7fde-53b8-9673-28cd21b237c2",
+      "kind": "responsibility",
+      "summary": "Fixed 20 accessibility problems.",
+      "title": "Web Development Intern",
+      "organization": "Example City Library",
+      "period": "January 2025 – May 2025"
+    },
+    {
+      "id": "a50376e9-7f64-5f32-adfd-83f333ef176e",
+      "kind": "spoken_language",
+      "summary": "Spanish (native)",
+      "title": "Spanish",
+      "organization": null,
+      "period": null
+    },
+    {
+      "id": "b6e65d72-9a2d-5303-947f-6195af1ee375",
+      "kind": "achievement",
+      "summary": "Added 45 automated tests with Playwright.",
+      "title": "Junior Full Stack Developer",
+      "organization": "Example Studio",
+      "period": "June 2025 – Present"
+    },
+    {
+      "id": "caf9a6ba-0c66-5046-85ae-8f166c7b47a1",
+      "kind": "project",
+      "summary": "Built a page in JavaScript with the next buses of 8 stops.",
+      "title": "Bus Times",
+      "organization": null,
+      "period": "2023"
+    },
+    {
+      "id": "ce38f2eb-dd3d-53cf-a9bf-0650ca81d547",
+      "kind": "achievement",
+      "summary": "Built the search page of a catalog of 12,000 books with React.",
+      "title": "Web Development Intern",
+      "organization": "Example City Library",
+      "period": "January 2025 – May 2025"
+    },
+    {
+      "id": "f188a07e-6f2b-55e3-a5ac-6f210d93dfb9",
+      "kind": "project",
+      "summary": "Built a recipe application with Next.js and PostgreSQL.",
+      "title": "Recipe Box",
+      "organization": null,
+      "period": "2024"
+    }
+  ]
+}

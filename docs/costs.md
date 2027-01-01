@@ -95,16 +95,23 @@ part of the runs above, over 7 fictional CVs). A real profile has more facts tha
 
 ## Recorded examples
 
-What the first two examples of the public demo cost (**measured** on 2027-01-01, one run each, in
-quality mode). The cost includes the second check of the lines that changed. The seconds do not.
+What the examples of the public demo cost (**measured** on 2027-01-01, one run each, in quality
+mode). The cost includes the second check of the lines that changed. The seconds do not.
 
 | Example | Calls | Input | Output | Cost | Seconds | Pages | Rejected texts | Dropped lines |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `senior-backend--backend-engineer` | 6 | 16,706 | 4,338 | US$0.057 | 25 | 1 | 1 | 0 |
 | `ai-engineer--ai-engineer` | 8 | 28,490 | 9,571 | US$0.090 | 48 | 2 | 2 | 0 |
+| `senior-backend--ai-engineer` | 6 | 16,171 | 4,409 | US$0.058 | 27 | 1 | 2 | 1 |
+| `junior-full-stack--full-stack-engineer` | 3 | 9,239 | 2,471 | US$0.030 | 22 | 1 | 0 | 0 |
+| `junior-full-stack--data-engineer.es` | 3 | 9,734 | 1,978 | US$0.028 | 15 | 1 | 0 | 0 |
+| `ai-engineer--full-stack-engineer` | 5 | 20,129 | 6,554 | US$0.061 | 35 | 2 | 0 | 0 |
+
+The last one is a second run: the first cost US$0.068 and dropped the summary, because the text in
+the profile said more than its facts. That text was corrected and the first run was discarded.
 
 The evals ran once before them and passed: 44 calls, US$0.475, coverage accuracy 0.96 and no
-unsupported claims. All together cost US$0.62.
+unsupported claims. All together cost US$0.87.
 
 ## Keeping the record
 
