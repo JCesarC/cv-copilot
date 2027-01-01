@@ -10,10 +10,12 @@ from pathlib import Path
 class DemoProfile(StrEnum):
     SENIOR_BACKEND = "senior-backend"
     JUNIOR_FULL_STACK = "junior-full-stack"
+    AI_ENGINEER = "ai-engineer"
 
 
 PROFILE_FILES: dict[DemoProfile, Path] = {
     DemoProfile.SENIOR_BACKEND: Path("data/sample/profile.toml"),
     DemoProfile.JUNIOR_FULL_STACK: Path("data/sample/junior-full-stack.toml"),
+    DemoProfile.AI_ENGINEER: Path("data/sample/ai-engineer.toml"),
 }
 """Relative to the folder of the repository, where the demo runs."""

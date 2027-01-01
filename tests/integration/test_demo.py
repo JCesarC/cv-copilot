@@ -65,6 +65,16 @@ def test_the_seed_loads_the_junior_profile(cli_database: Engine) -> None:
         assert _waiting(session) == 0
 
 
+def test_the_seed_loads_the_ai_profile(cli_database: Engine) -> None:
+    with Session(cli_database) as session:
+        seed(session, now=NOW, profile=DemoProfile.AI_ENGINEER)
+        session.commit()
+
+    with Session(cli_database) as session:
+        assert session.scalars(select(models.Profile.full_name)).all() == ["Noor Example"]
+        assert _waiting(session) == 0
+
+
 def test_the_seed_refuses_the_junior_profile_over_the_senior_one(cli_database: Engine) -> None:
     with Session(cli_database) as session:
         seed(session, now=NOW, profile=DemoProfile.SENIOR_BACKEND)
