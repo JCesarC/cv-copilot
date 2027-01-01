@@ -32,12 +32,12 @@ None.
 
 ## Done when
 
-- [ ] The page has exactly one link to `/examples/<id>` for each JSON of `web/content/examples/`
-- [ ] The counts of each card are the ones of its JSON
-- [ ] `profileName("other")` throws, and every example has a profile with a name
-- [ ] Neither the landing page nor any example page has `<form`, `<input` or `<textarea`
-- [ ] The page does not say that the project runs on AWS, or that a visitor can paste a posting: M4 is not built
-- [ ] The full check passes
+- [x] The page has exactly one link to `/examples/<id>` for each JSON of `web/content/examples/`
+- [x] The counts of each card are the ones of its JSON
+- [x] `profileName("other")` throws, and every example has a profile with a name
+- [x] Neither the landing page nor any example page has `<form`, `<input` or `<textarea`
+- [x] The page does not say that the project runs on AWS, or that a visitor can paste a posting: M4 is not built
+- [x] The full check passes
 
 ## Not in this task
 
@@ -50,4 +50,8 @@ After: read the text as somebody who does not know the project, and look at it o
 
 ## Report (executor)
 
-_What changed, output summary of the check, doubts, anything left out._
+- The landing page says what the project does, how it works and what it never does, and lists every recorded example under its profile.
+- Full check with the database: lint, formatting, types and the four commands of the site pass; 809 tests passed and 23 were skipped, which need the real embedding model. The site tests also pass with the six examples of T-13.
+- The coordinator looked at the page with six examples on a screen of a computer and one of a phone.
+- The local model wrote the code and the tests, in two short tasks, with the text of the coordinator. Another session of it reviewed them and found one grammar error, which is corrected.
+- The repository is public, so its link works.
