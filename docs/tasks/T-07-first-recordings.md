@@ -28,12 +28,12 @@ None.
 
 ## Done when
 
-- [ ] Two JSON files and two PDFs, exactly as the command wrote them
-- [ ] The new test finds 0 rejections in both, and at least 2 files, so that an empty folder fails
-- [ ] The JSON of `senior-backend` has the 7 requirements of `evals/` for that posting, or the report says which one differs. It is a real run: a difference is reported, not corrected
-- [ ] The same check finds the rule `numbers` in a line of `senior-backend` with the approved text of `acme-event-pipeline` where "400,000" is changed to "500,000". It does not depend on what was recorded
-- [ ] The JSON of `ai-engineer` or the one of `senior-backend` has a rejected text. If neither has one, do not record again: report it, and the owner decides (ADR 0026, "When to revisit")
-- [ ] The full check passes
+- [x] Two JSON files and two PDFs, exactly as the command wrote them
+- [x] The new test finds 0 rejections in both, and at least 2 files, so that an empty folder fails
+- [x] The JSON of `senior-backend` has the 7 requirements of `evals/` for that posting, or the report says which one differs. It is a real run: a difference is reported, not corrected
+- [x] The same check finds the rule `numbers` in a line of `senior-backend` with the approved text of `acme-event-pipeline` where "400,000" is changed to "500,000". It does not depend on what was recorded
+- [x] The JSON of `ai-engineer` or the one of `senior-backend` has a rejected text. If neither has one, do not record again: report it, and the owner decides (ADR 0026, "When to revisit")
+- [x] The full check passes
 
 ## Not in this task
 
@@ -63,4 +63,16 @@ Read both PDFs against the profile. Look for a claim that the profile does not m
 
 ## Report (executor)
 
-_For each run: cost, seconds, pages, rejected texts and dropped lines. Doubts, anything left out._
+| Example | Cost | Seconds | Pages | Rejected texts | Dropped lines |
+| --- | --- | --- | --- | --- | --- |
+| `senior-backend--backend-engineer` | US$0.057 | 25 | 1 | 1 | 0 |
+| `ai-engineer--ai-engineer` | US$0.090 | 48 | 2 | 2 | 0 |
+
+- The evals ran once before and passed, for US$0.475. All together: US$0.62 of the US$2 of M3.
+- The owner asked the coordinator to run the commands. Each one ran once, with a new database for each profile, and the four files are as the command wrote them.
+- The requirements of both postings are the ones of `evals/`. Only the final period of each text is different.
+- The best rejection to show is in `ai-engineer`: the draft added "for everyday support work", which no fact says, and the rule `meaning` rejected it.
+- No line was dropped in either run, so there is no example of that yet.
+- The coordinator compared both PDFs with their profiles and found no claim that they do not make.
+- Full check with the database: 809 tests passed and 23 were skipped, which need the real embedding model. Lint, formatting, types and the four commands of the site pass.
+- The local model wrote the test, and another session of it reviewed the test and the table of costs, with no real defects.

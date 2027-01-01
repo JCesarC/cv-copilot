@@ -1,0 +1,650 @@
+{
+  "schema_version": 1,
+  "id": "ai-engineer--ai-engineer",
+  "profile": "ai-engineer",
+  "role": "ai",
+  "language": "en",
+  "run": {
+    "recorded_at": "2027-01-01T19:58:08.000682Z",
+    "commit": "af001a0a8c43655dcd7e9c9a877aa20080ef090f",
+    "models": [
+      "claude-haiku-5-5",
+      "claude-sonnet-5-6"
+    ],
+    "seconds": 48
+  },
+  "posting": {
+    "title": "AI Engineer",
+    "company": "Initech Health",
+    "text": "# AI Engineer\n\n**Company:** Initech Health\n**Location:** Hybrid, Springfield\n\nInitech Health builds software for clinics. We are adding an assistant that answers questions from\nclinical guidelines and always cites its sources.\n\n## Requirements\n\n- Production experience with Python.\n- You have built retrieval-augmented generation: chunking, embeddings and hybrid search.\n- You have designed evaluations for LLM features and used them to block regressions.\n- Experience with a vector database (pgvector, Qdrant or similar).\n- Fluent English.\n\n## Bonus points\n\n- LangGraph or another agent framework.\n- Fine-tuning of open models.\n- Experience in healthcare."
+  },
+  "requirements": [
+    {
+      "kind": "must",
+      "text": "Production experience with Python.",
+      "technologies": [
+        "Python"
+      ],
+      "status": "covered",
+      "rationale": "Python is used in production work across all three jobs, and also in personal projects.",
+      "fact_ids": [
+        "13b211cf-db02-519c-99bb-8cc41fa58009",
+        "d07f3244-e4b0-5878-ba8d-b2177291708a",
+        "304f1663-46ec-5657-9bd2-8c6f03218ea5",
+        "99118f0a-a262-5d15-b9e8-cb076555ffd4",
+        "d4fe15e7-c207-557d-8b11-33d3d2f3555d",
+        "882cf308-0a9f-5fb2-81ec-445ac76667b4",
+        "12f90796-a241-53e4-a0e8-677d7b21eb5f",
+        "59669d4d-382e-53d6-b4e2-6f567393a6ca",
+        "8c7acfff-dec6-58ba-a783-07ce4a4053da",
+        "faafe619-5486-5f36-9788-f151d42f1692",
+        "3f88d370-259f-59b2-a41d-37181d36db1a",
+        "6c67f950-95c5-581f-9db4-528d5c862cd8",
+        "8212eda4-dfa3-5de4-bb5a-e4b359559de2",
+        "d08872bd-0528-56d4-bbc1-6a412df81be9"
+      ]
+    },
+    {
+      "kind": "must",
+      "text": "You have built retrieval-augmented generation: chunking, embeddings and hybrid search.",
+      "technologies": [],
+      "status": "partial",
+      "rationale": "Hybrid search at work and keyword plus embedding search in a project are shown, but chunking and the generation step of retrieval-augmented generation are not explicitly described.",
+      "fact_ids": [
+        "59669d4d-382e-53d6-b4e2-6f567393a6ca",
+        "3f88d370-259f-59b2-a41d-37181d36db1a",
+        "d08872bd-0528-56d4-bbc1-6a412df81be9"
+      ]
+    },
+    {
+      "kind": "must",
+      "text": "You have designed evaluations for LLM features and used them to block regressions.",
+      "technologies": [],
+      "status": "covered",
+      "rationale": "Release evaluations that block on a falling score stopped 7 releases at work, and a project library scores language model answers.",
+      "fact_ids": [
+        "12f90796-a241-53e4-a0e8-677d7b21eb5f",
+        "6c67f950-95c5-581f-9db4-528d5c862cd8",
+        "7ab320f6-975b-5c08-a8ac-0a960e5b905d"
+      ]
+    },
+    {
+      "kind": "must",
+      "text": "Experience with a vector database (pgvector, Qdrant or similar).",
+      "technologies": [
+        "pgvector",
+        "Qdrant"
+      ],
+      "status": "covered",
+      "rationale": "pgvector was used at work over 80,000 articles and Qdrant in a project.",
+      "fact_ids": [
+        "59669d4d-382e-53d6-b4e2-6f567393a6ca",
+        "3f88d370-259f-59b2-a41d-37181d36db1a"
+      ]
+    },
+    {
+      "kind": "must",
+      "text": "Fluent English.",
+      "technologies": [],
+      "status": "covered",
+      "rationale": "English is listed as fluent.",
+      "fact_ids": [
+        "526fdb91-150b-572b-a7ba-ba688b764268"
+      ]
+    },
+    {
+      "kind": "nice",
+      "text": "LangGraph or another agent framework.",
+      "technologies": [
+        "LangGraph"
+      ],
+      "status": "covered",
+      "rationale": "An agent was built with LangGraph at work.",
+      "fact_ids": [
+        "8c7acfff-dec6-58ba-a783-07ce4a4053da"
+      ]
+    },
+    {
+      "kind": "nice",
+      "text": "Fine-tuning of open models.",
+      "technologies": [],
+      "status": "partial",
+      "rationale": "A course covered training and evaluating open models, but no hands-on fine-tuning is shown.",
+      "fact_ids": [
+        "97990d1f-87b5-5552-88fb-e31a4e86d0a1"
+      ]
+    },
+    {
+      "kind": "nice",
+      "text": "Experience in healthcare.",
+      "technologies": [],
+      "status": "gap",
+      "rationale": "No fact shows any experience in healthcare.",
+      "fact_ids": []
+    }
+  ],
+  "lines": [
+    {
+      "section": "headline",
+      "text": "AI Engineer",
+      "approved_text": "AI Engineer",
+      "fact_ids": [
+        "12f90796-a241-53e4-a0e8-677d7b21eb5f",
+        "59669d4d-382e-53d6-b4e2-6f567393a6ca",
+        "8c7acfff-dec6-58ba-a783-07ce4a4053da"
+      ],
+      "variant_ids": [],
+      "rejected": []
+    },
+    {
+      "section": "summary",
+      "text": "AI engineer who builds search, agents and the evals that keep them right. Raised the questions answered with the right source from 71% to 89% and cut the cost per answer by 46%.",
+      "approved_text": "AI engineer who builds search, agents and the evals that keep them right. Raised the questions answered with the right source from 71% to 89% and cut the cost per answer by 46%.",
+      "fact_ids": [
+        "12f90796-a241-53e4-a0e8-677d7b21eb5f",
+        "59669d4d-382e-53d6-b4e2-6f567393a6ca",
+        "8c7acfff-dec6-58ba-a783-07ce4a4053da",
+        "b97a3910-554c-555c-899f-c205d55b1bea"
+      ],
+      "variant_ids": [],
+      "rejected": []
+    },
+    {
+      "section": "skills",
+      "text": "Python, pgvector, Qdrant, LangGraph, PostgreSQL, Airflow, Amazon Web Services, FastAPI, scikit-learn, SQL, BigQuery",
+      "approved_text": "Python, pgvector, Qdrant, LangGraph, PostgreSQL, Airflow, Amazon Web Services, FastAPI, scikit-learn, SQL, BigQuery",
+      "fact_ids": [
+        "59669d4d-382e-53d6-b4e2-6f567393a6ca",
+        "3f88d370-259f-59b2-a41d-37181d36db1a",
+        "8c7acfff-dec6-58ba-a783-07ce4a4053da",
+        "d07f3244-e4b0-5878-ba8d-b2177291708a",
+        "faafe619-5486-5f36-9788-f151d42f1692",
+        "13b211cf-db02-519c-99bb-8cc41fa58009",
+        "304f1663-46ec-5657-9bd2-8c6f03218ea5",
+        "610f25a6-ced4-51af-b92d-33f74acf592d",
+        "10c33868-800f-5a53-98b8-720a954d11cf"
+      ],
+      "variant_ids": [],
+      "rejected": []
+    },
+    {
+      "section": "experience",
+      "text": "Built hybrid search in Python with pgvector on PostgreSQL over 80,000 help articles, raising the share of questions answered with the right source from 71% to 89%.",
+      "approved_text": "Built hybrid search in Python with pgvector on PostgreSQL over 80,000 help articles, raising the share of questions answered with the right source from 71% to 89%.",
+      "fact_ids": [
+        "59669d4d-382e-53d6-b4e2-6f567393a6ca"
+      ],
+      "variant_ids": [
+        "662ca3e4-6db5-5699-9eb6-606e8327f7a2"
+      ],
+      "rejected": []
+    },
+    {
+      "section": "experience",
+      "text": "Wrote evaluation suites of 240 questions that run before each release and block it when the score falls, stopping 7 releases.",
+      "approved_text": "Wrote evaluation suites of 240 questions that run before each release and block it when the score falls, stopping 7 releases.",
+      "fact_ids": [
+        "12f90796-a241-53e4-a0e8-677d7b21eb5f"
+      ],
+      "variant_ids": [
+        "179f90d9-9734-5cc6-bbb4-f8e79737246d"
+      ],
+      "rejected": []
+    },
+    {
+      "section": "experience",
+      "text": "Built a support agent in Python with LangGraph that looks up orders and drafts replies, resolving 38% of tickets without a person.",
+      "approved_text": "Built a support agent in Python with LangGraph that looks up orders and drafts replies, resolving 38% of tickets without a person.",
+      "fact_ids": [
+        "8c7acfff-dec6-58ba-a783-07ce4a4053da"
+      ],
+      "variant_ids": [
+        "a45cdf6c-0374-5a81-8af6-958ba9e29e7a"
+      ],
+      "rejected": []
+    },
+    {
+      "section": "experience",
+      "text": "Cut the cost per answer by 46% by caching repeated prompts and routing easy questions to a smaller model.",
+      "approved_text": "Cut the cost per answer by 46% by caching repeated prompts and routing easy questions to a smaller model for everyday support work.",
+      "fact_ids": [
+        "b97a3910-554c-555c-899f-c205d55b1bea"
+      ],
+      "variant_ids": [
+        "ead06269-91ed-55de-9951-0ec581e9d497"
+      ],
+      "rejected": [
+        {
+          "text": "Cut the cost per answer by 46% by caching repeated prompts and routing easy questions to a smaller model for everyday support work.",
+          "rejections": [
+            {
+              "rule": "meaning",
+              "reason": "\"for everyday support work\" states a scope and frequency of use that the facts do not give; they say only that caching prompts and sending easy questions to a smaller model cut the cost per answer by 46%."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section": "experience",
+      "text": "Trained a ranking model for the product search of online shops in Python with scikit-learn, raising purchases that start in a search by 12%.",
+      "approved_text": "Trained a ranking model for the product search of online shops in Python with scikit-learn, raising purchases that start in a search by 12%.",
+      "fact_ids": [
+        "304f1663-46ec-5657-9bd2-8c6f03218ea5"
+      ],
+      "variant_ids": [
+        "cb9b7f37-01f9-5d69-ab0d-bbc03045af4c"
+      ],
+      "rejected": []
+    },
+    {
+      "section": "experience",
+      "text": "Added monitoring of the inputs and predictions of 9 models in Python, with an alert when they drift from the training data.",
+      "approved_text": "Added monitoring of the inputs and predictions of 9 models in Python, with an alert when they drift from the training data.",
+      "fact_ids": [
+        "d4fe15e7-c207-557d-8b11-33d3d2f3555d"
+      ],
+      "variant_ids": [
+        "876eca5f-b801-516f-9cfe-72932d14b5d1"
+      ],
+      "rejected": []
+    },
+    {
+      "section": "experience",
+      "text": "Built the API in FastAPI and Python that serves the predictions to the shops, with a response latency of 90 ms.",
+      "approved_text": "Built the API in FastAPI and Python that serves the predictions to the shops, with a response latency of 90 ms.",
+      "fact_ids": [
+        "13b211cf-db02-519c-99bb-8cc41fa58009"
+      ],
+      "variant_ids": [
+        "ee9d8f65-0911-5044-bba3-99b468ee8a20"
+      ],
+      "rejected": []
+    },
+    {
+      "section": "experience",
+      "text": "Built the pipeline in Airflow and Python that computes 150 features every night, so training and production always use the same values.",
+      "approved_text": "Built the pipeline in Airflow and Python that computes 150 features every night, so training and production always use the same values.",
+      "fact_ids": [
+        "d07f3244-e4b0-5878-ba8d-b2177291708a"
+      ],
+      "variant_ids": [
+        "f228afca-fb9a-55e5-bf82-a8b171a4b5c8"
+      ],
+      "rejected": []
+    },
+    {
+      "section": "experience",
+      "text": "Added 60 data quality checks in Python that stop a load when shipments are missing or repeated and tell the team which file failed.",
+      "approved_text": "Added 60 data quality checks in Python that stop a load when shipments are missing or repeated and tell the team which file failed.",
+      "fact_ids": [
+        "882cf308-0a9f-5fb2-81ec-445ac76667b4"
+      ],
+      "variant_ids": [
+        "73b16fee-994a-554a-884f-8c431445cd37"
+      ],
+      "rejected": []
+    },
+    {
+      "section": "experience",
+      "text": "Built the nightly pipelines in Python with PostgreSQL that load the shipments of 14 warehouses into a central database before the offices open.",
+      "approved_text": "Built the nightly pipelines in Python with PostgreSQL that load the shipments of 14 warehouses into a central database before the offices open.",
+      "fact_ids": [
+        "99118f0a-a262-5d15-b9e8-cb076555ffd4"
+      ],
+      "variant_ids": [
+        "bdd2fbc2-fcb8-5e8c-9585-438d351fee41"
+      ],
+      "rejected": []
+    },
+    {
+      "section": "experience",
+      "text": "Moved 25 scheduled jobs written in Python from a server in the office to AWS without losing a night of data.",
+      "approved_text": "Moved 25 scheduled jobs written in Python from a server in the office to AWS without losing a night of data.",
+      "fact_ids": [
+        "faafe619-5486-5f36-9788-f151d42f1692"
+      ],
+      "variant_ids": [
+        "b8f0a094-1929-57d0-a232-840520d2d516"
+      ],
+      "rejected": []
+    },
+    {
+      "section": "projects",
+      "text": "Built a search engine in Python with Qdrant for 30,000 open papers that joins keyword search and embeddings and shows the paragraph that answers the question.",
+      "approved_text": "Built a search engine in Python with Qdrant for 30,000 open papers that joins keyword search and embeddings and shows the paragraph that answers the question.",
+      "fact_ids": [
+        "3f88d370-259f-59b2-a41d-37181d36db1a"
+      ],
+      "variant_ids": [
+        "7116a692-e54f-5019-915b-f53f74bc0300"
+      ],
+      "rejected": []
+    },
+    {
+      "section": "projects",
+      "text": "Measured each change of the search with a Python script and 120 questions whose right paper is known, until 84% of them had it in the first results.",
+      "approved_text": "Measured each change of the search with a Python script and 120 questions whose right paper is known, until 84% of them had it in the first results.",
+      "fact_ids": [
+        "d08872bd-0528-56d4-bbc1-6a412df81be9"
+      ],
+      "variant_ids": [
+        "c0e070a5-6528-50ff-bf72-16abd553c8e1"
+      ],
+      "rejected": [
+        {
+          "text": "Measured changes of the search with a Python script and 120 questions whose right paper is known, until 84% of them had it in the first results.",
+          "rejections": [
+            {
+              "rule": "variant_reference",
+              "reason": "words that the approved text does not have: changes"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section": "projects",
+      "text": "Published Paper Finder as a free website that 900 students and researchers use every month, and answered their reports of wrong results.",
+      "approved_text": "Published Paper Finder as a free website that 900 students and researchers use every month, and answered their reports of wrong results.",
+      "fact_ids": [
+        "35632a53-a055-57c5-b7b3-141f2e154b5c"
+      ],
+      "variant_ids": [
+        "25d3b66f-cc39-5946-854b-ec43bd31f9b3"
+      ],
+      "rejected": []
+    },
+    {
+      "section": "projects",
+      "text": "Wrote a Python library that scores the answers of a language model against facts that a person checked, and explains each score.",
+      "approved_text": "Wrote a Python library that scores the answers of a language model against facts that a person checked, and explains each score.",
+      "fact_ids": [
+        "6c67f950-95c5-581f-9db4-528d5c862cd8"
+      ],
+      "variant_ids": [
+        "212e9505-eff9-562c-b38c-adeb60c8d3ed"
+      ],
+      "rejected": []
+    },
+    {
+      "section": "projects",
+      "text": "Published Eval Kit as an open source library with documentation and examples, and 16 other repositories use it in their automatic checks.",
+      "approved_text": "Published Eval Kit as an open source library with documentation and examples, and 16 other repositories use it in their automatic checks.",
+      "fact_ids": [
+        "7ab320f6-975b-5c08-a8ac-0a960e5b905d"
+      ],
+      "variant_ids": [
+        "d3a48655-fede-5b16-af28-ff1a2ae8edb6"
+      ],
+      "rejected": []
+    },
+    {
+      "section": "projects",
+      "text": "Added a command line in Python that runs the same questions on the old and the new version of a prompt and shows the answers that got worse.",
+      "approved_text": "Added a command line in Python that runs the same questions on the old and the new version of a prompt and shows the answers that got worse.",
+      "fact_ids": [
+        "8212eda4-dfa3-5de4-bb5a-e4b359559de2"
+      ],
+      "variant_ids": [
+        "6e39a5ea-f5af-5d71-8127-f6d36451138d"
+      ],
+      "rejected": []
+    },
+    {
+      "section": "education",
+      "text": "BSc in Mathematics, Example State University",
+      "approved_text": "BSc in Mathematics, Example State University",
+      "fact_ids": [
+        "6aaf67fc-f4fc-5530-a348-b438f2baafb4"
+      ],
+      "variant_ids": [
+        "5b9461ba-72ef-5b38-b2fe-8ee6d0424478"
+      ],
+      "rejected": []
+    },
+    {
+      "section": "credentials",
+      "text": "Fine-Tuning Open Models, Example Academy: preparing data, training and evaluation",
+      "approved_text": "Fine-Tuning Open Models, Example Academy: preparing data, training and evaluation",
+      "fact_ids": [
+        "97990d1f-87b5-5552-88fb-e31a4e86d0a1"
+      ],
+      "variant_ids": [
+        "0c3583bf-a0df-5fa5-bd10-7107eaedbfd5"
+      ],
+      "rejected": []
+    },
+    {
+      "section": "credentials",
+      "text": "Example Certified Machine Learning Engineer, Example Cloud Institute",
+      "approved_text": "Example Certified Machine Learning Engineer, Example Cloud Institute",
+      "fact_ids": [
+        "0d143f76-d4a9-5bad-ace7-1efbb96cad18"
+      ],
+      "variant_ids": [
+        "1c384e86-bc24-5819-8b77-63d9c3a7fc1b"
+      ],
+      "rejected": []
+    },
+    {
+      "section": "languages",
+      "text": "English (fluent)",
+      "approved_text": "English (fluent)",
+      "fact_ids": [
+        "526fdb91-150b-572b-a7ba-ba688b764268"
+      ],
+      "variant_ids": [
+        "dbd802a2-8a40-543a-b067-dbe9d2e447fa"
+      ],
+      "rejected": []
+    },
+    {
+      "section": "languages",
+      "text": "Spanish (native)",
+      "approved_text": "Spanish (native)",
+      "fact_ids": [
+        "a50376e9-7f64-5f32-adfd-83f333ef176e"
+      ],
+      "variant_ids": [
+        "04da4143-0cd6-52c1-8e5c-c2a6cb866bbc"
+      ],
+      "rejected": []
+    }
+  ],
+  "dropped": [],
+  "facts": [
+    {
+      "id": "0d143f76-d4a9-5bad-ace7-1efbb96cad18",
+      "kind": "certification",
+      "summary": "Example Certified Machine Learning Engineer",
+      "title": "Example Certified Machine Learning Engineer",
+      "organization": "Example Cloud Institute",
+      "period": "March 2025, valid until March 2028"
+    },
+    {
+      "id": "10c33868-800f-5a53-98b8-720a954d11cf",
+      "kind": "responsibility",
+      "summary": "Kept the BigQuery data warehouse that the analysts and the models read, reviewed the changes to its tables and documented each of them",
+      "title": "Machine Learning Engineer",
+      "organization": "Sample Insights",
+      "period": "February 2020 – March 2023"
+    },
+    {
+      "id": "12f90796-a241-53e4-a0e8-677d7b21eb5f",
+      "kind": "achievement",
+      "summary": "Wrote evaluations of 240 questions that run before each release and block it when the score falls; they stopped 7 releases",
+      "title": "Senior AI Engineer",
+      "organization": "Example Assist",
+      "period": "April 2023 – Present"
+    },
+    {
+      "id": "13b211cf-db02-519c-99bb-8cc41fa58009",
+      "kind": "achievement",
+      "summary": "Built the API in FastAPI and Python that serves the predictions to the shops, with a response latency of 90 ms",
+      "title": "Machine Learning Engineer",
+      "organization": "Sample Insights",
+      "period": "February 2020 – March 2023"
+    },
+    {
+      "id": "304f1663-46ec-5657-9bd2-8c6f03218ea5",
+      "kind": "achievement",
+      "summary": "Trained a ranking model for the product search of online shops in Python with scikit-learn, raising purchases that start in a search by 12%",
+      "title": "Machine Learning Engineer",
+      "organization": "Sample Insights",
+      "period": "February 2020 – March 2023"
+    },
+    {
+      "id": "35632a53-a055-57c5-b7b3-141f2e154b5c",
+      "kind": "project",
+      "summary": "Published Paper Finder as a free website that 900 students and researchers use every month, and answered their reports of wrong results",
+      "title": "Paper Finder",
+      "organization": null,
+      "period": "2024"
+    },
+    {
+      "id": "3f88d370-259f-59b2-a41d-37181d36db1a",
+      "kind": "project",
+      "summary": "Built a search engine in Python with Qdrant for 30,000 open papers that joins keyword search and embeddings and shows the paragraph that answers the question",
+      "title": "Paper Finder",
+      "organization": null,
+      "period": "2024"
+    },
+    {
+      "id": "526fdb91-150b-572b-a7ba-ba688b764268",
+      "kind": "spoken_language",
+      "summary": "English (fluent)",
+      "title": "English",
+      "organization": null,
+      "period": null
+    },
+    {
+      "id": "59669d4d-382e-53d6-b4e2-6f567393a6ca",
+      "kind": "achievement",
+      "summary": "Built hybrid search with pgvector over 80,000 help articles, raising the questions with the right source from 71% to 89%",
+      "title": "Senior AI Engineer",
+      "organization": "Example Assist",
+      "period": "April 2023 – Present"
+    },
+    {
+      "id": "610f25a6-ced4-51af-b92d-33f74acf592d",
+      "kind": "achievement",
+      "summary": "Tuned the slowest queries of the tracking database in PostgreSQL with SQL by adding indexes and partitions, cutting the daily report from 50 minutes to 6 minutes",
+      "title": "Data Engineer",
+      "organization": "Example Freight",
+      "period": "June 2017 – January 2020"
+    },
+    {
+      "id": "6aaf67fc-f4fc-5530-a348-b438f2baafb4",
+      "kind": "education",
+      "summary": "BSc in Mathematics",
+      "title": "BSc in Mathematics",
+      "organization": "Example State University",
+      "period": "2013 – 2017"
+    },
+    {
+      "id": "6c67f950-95c5-581f-9db4-528d5c862cd8",
+      "kind": "project",
+      "summary": "Wrote a Python library that scores the answers of a language model against facts that a person checked, and explains each score",
+      "title": "Eval Kit",
+      "organization": null,
+      "period": "2025"
+    },
+    {
+      "id": "7ab320f6-975b-5c08-a8ac-0a960e5b905d",
+      "kind": "project",
+      "summary": "Published Eval Kit as an open source library with documentation and examples, and 16 other repositories use it in their automatic checks",
+      "title": "Eval Kit",
+      "organization": null,
+      "period": "2025"
+    },
+    {
+      "id": "8212eda4-dfa3-5de4-bb5a-e4b359559de2",
+      "kind": "project",
+      "summary": "Added a command line in Python that runs the same questions on the old and the new version of a prompt and shows the answers that got worse",
+      "title": "Eval Kit",
+      "organization": null,
+      "period": "2025"
+    },
+    {
+      "id": "882cf308-0a9f-5fb2-81ec-445ac76667b4",
+      "kind": "achievement",
+      "summary": "Added 60 data quality checks in Python that stop a load when shipments are missing or repeated and tell the team which file failed",
+      "title": "Data Engineer",
+      "organization": "Example Freight",
+      "period": "June 2017 – January 2020"
+    },
+    {
+      "id": "8c7acfff-dec6-58ba-a783-07ce4a4053da",
+      "kind": "achievement",
+      "summary": "Built an agent with LangGraph that looks up orders and drafts replies for the support team; it resolves 38% of the tickets without a person",
+      "title": "Senior AI Engineer",
+      "organization": "Example Assist",
+      "period": "April 2023 – Present"
+    },
+    {
+      "id": "97990d1f-87b5-5552-88fb-e31a4e86d0a1",
+      "kind": "course",
+      "summary": "Course on preparing data, training and evaluating open language models",
+      "title": "Fine-Tuning Open Models",
+      "organization": "Example Academy",
+      "period": "2024"
+    },
+    {
+      "id": "99118f0a-a262-5d15-b9e8-cb076555ffd4",
+      "kind": "achievement",
+      "summary": "Built the nightly pipelines in Python with PostgreSQL that load the shipments of 14 warehouses into a central database before the offices open",
+      "title": "Data Engineer",
+      "organization": "Example Freight",
+      "period": "June 2017 – January 2020"
+    },
+    {
+      "id": "a50376e9-7f64-5f32-adfd-83f333ef176e",
+      "kind": "spoken_language",
+      "summary": "Spanish (native)",
+      "title": "Spanish",
+      "organization": null,
+      "period": null
+    },
+    {
+      "id": "b97a3910-554c-555c-899f-c205d55b1bea",
+      "kind": "achievement",
+      "summary": "Cut the cost per answer by 46% by caching prompts and sending easy questions to a smaller model",
+      "title": "Senior AI Engineer",
+      "organization": "Example Assist",
+      "period": "April 2023 – Present"
+    },
+    {
+      "id": "d07f3244-e4b0-5878-ba8d-b2177291708a",
+      "kind": "achievement",
+      "summary": "Built the pipeline in Airflow and Python that computes 150 features every night, so training and production always use the same values",
+      "title": "Machine Learning Engineer",
+      "organization": "Sample Insights",
+      "period": "February 2020 – March 2023"
+    },
+    {
+      "id": "d08872bd-0528-56d4-bbc1-6a412df81be9",
+      "kind": "project",
+      "summary": "Measured each change of the search with a Python script and 120 questions whose right paper is known, until 84% of them had it in the first results",
+      "title": "Paper Finder",
+      "organization": null,
+      "period": "2024"
+    },
+    {
+      "id": "d4fe15e7-c207-557d-8b11-33d3d2f3555d",
+      "kind": "achievement",
+      "summary": "Added monitoring of the inputs and predictions of 9 models in Python, with an alert when they drift from the training data",
+      "title": "Machine Learning Engineer",
+      "organization": "Sample Insights",
+      "period": "February 2020 – March 2023"
+    },
+    {
+      "id": "faafe619-5486-5f36-9788-f151d42f1692",
+      "kind": "achievement",
+      "summary": "Moved 25 scheduled jobs written in Python from a server in the office to AWS without losing a night of data",
+      "title": "Data Engineer",
+      "organization": "Example Freight",
+      "period": "June 2017 – January 2020"
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+"""The recorded examples of the demo: what they show still passes the free rules."""
+
+from pathlib import Path
+
+from copilot.demo.example import Example, ExampleLine
+from copilot.demo.profiles import PROFILE_FILES, DemoProfile
+from copilot.domain import DraftLine, LineRule, Rejection, Technology
+from copilot.validation import validate_cv_line
+from evals.sample import load_sample_profile
+
+EXAMPLES = Path("web/content/examples")
+
+
+def load(path: Path) -> Example:
+    return Example.model_validate_json(path.read_text(encoding="utf-8"))
+
+
+def check(example: Example, line: ExampleLine, text: str) -> tuple[Rejection, ...]:
+    """What the rules say of `text` in the place of that line."""
+    sample = load_sample_profile(PROFILE_FILES[DemoProfile(example.profile)])
+    required = (
+        Technology(name=name)
+        for requirement in example.requirements
+        for name in requirement.technologies
+    )
+    return validate_cv_line(
+        DraftLine(
+            section=line.section, text=text, fact_ids=line.fact_ids, variant_ids=line.variant_ids
+        ),
+        list(sample.facts.values()),
+        known_technologies=(*sample.technologies, *required),
+        variants=sample.variants,
+        language=example.language,
+        role_text=sample.role_text(line.section, example.role, example.language),
+    )
+
+
+def test_every_recorded_line_passes_the_rules() -> None:
+    paths = sorted(EXAMPLES.glob("*.json"))
+    assert len(paths) >= 2
+    for path in paths:
+        example = load(path)
+        assert (Path("web/public/examples") / f"{example.id}.pdf").exists()
+        for line in example.lines:
+            assert check(example, line, line.text) == (), line.text
+
+
+def test_a_changed_number_is_found() -> None:
+    example = load(EXAMPLES / "senior-backend--backend-engineer.json")
+    line = next(
+        line
+        for line in example.lines
+        if line.section == "experience" and "400,000" in line.approved_text
+    )
+    text = line.approved_text.replace("400,000", "500,000")
+    assert LineRule.NUMBERS in [rejection.rule for rejection in check(example, line, text)]
