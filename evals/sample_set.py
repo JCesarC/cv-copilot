@@ -19,6 +19,7 @@ from typing import Self
 from anthropic import Anthropic
 from pydantic import model_validator
 
+from copilot.demo.sample import SampleProfile
 from copilot.domain import (
     CoverageStatus,
     DomainModel,
@@ -31,7 +32,7 @@ from copilot.pipeline.recheck import broken_rules, rejected_rewrites, rewrites
 from copilot.render import build_document, render_markdown
 from evals.coverage import level
 from evals.posting_analysis import ROOT, load_cases
-from evals.sample import CONTACT, SampleProfile, every_character_counts, tailoring_input
+from evals.sample import CONTACT, every_character_counts, tailoring_input
 
 CASES = ROOT / "evals" / "cases" / "tailoring.toml"
 

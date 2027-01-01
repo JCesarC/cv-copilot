@@ -11,6 +11,7 @@ from uuid import NAMESPACE_URL, uuid5
 
 from anthropic import Anthropic
 
+from copilot.demo.sample import SampleProfile
 from copilot.domain import (
     CoverageStatus,
     DomainModel,
@@ -20,7 +21,7 @@ from copilot.domain import (
 )
 from copilot.pipeline.coverage import assess_coverage
 from evals.posting_analysis import ROOT
-from evals.sample import NOW, SampleProfile
+from evals.sample import NOW
 
 CASES = ROOT / "evals" / "cases" / "coverage.toml"
 

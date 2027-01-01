@@ -13,12 +13,13 @@ from concurrent.futures import ThreadPoolExecutor
 from anthropic import Anthropic
 
 from copilot import spend
+from copilot.demo.sample import SampleProfile
 from copilot.llm import MODEL, LLMError, create_client, current_mode, review_call
 from copilot.pipeline.analysis import analyze_posting
 from evals.cost import Meter, describe_cost, start_meter
 from evals.coverage import describe_coverage, run_coverage
 from evals.posting_analysis import HEADER, Case, Score, describe, load_cases, score
-from evals.sample import SampleProfile, load_sample_profile
+from evals.sample import load_sample_profile
 from evals.sample_set import HEADER as HEADER_RUNS
 from evals.sample_set import Run, RunScore, describe_run, load_runs, run_sample
 from evals.tailoring import describe_judge, run_judge
