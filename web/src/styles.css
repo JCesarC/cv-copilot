@@ -70,6 +70,22 @@ a {
   margin: 0 0 0.5rem;
 }
 
+.rejected {
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.rejected li + li {
+  margin-top: 2rem;
+}
+
+.rejected blockquote {
+  margin: 0;
+  padding-left: 1rem;
+  border-left: 3px solid;
+}
+
 .cv-line {
   margin: 0.5rem 0;
   overflow-wrap: anywhere;

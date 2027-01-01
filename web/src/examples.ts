@@ -18,8 +18,17 @@ export type Fact = {
   period: string | null;
 };
 
+export type LineRule =
+  | "fact_reference"
+  | "numbers"
+  | "technologies"
+  | "identity"
+  | "meaning"
+  | "variant_reference"
+  | "lost_details";
+
 export type Rejection = {
-  rule: string;
+  rule: LineRule;
   reason: string;
 };
 

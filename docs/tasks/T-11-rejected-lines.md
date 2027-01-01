@@ -40,11 +40,11 @@ None.
 
 ## Done when
 
-- [ ] For each JSON there are as many rejected texts as entries of `rejected` in `lines` and in `dropped`, all together
-- [ ] A line accepted after "Designed an event pipeline on Kafka." was rejected with the rule `technologies` and the reason "technologies that are not in the cited facts: Kafka" shows that text, "A technology that the facts do not show", the reason, and that another text was accepted
-- [ ] An accepted line "Short." whose `approved_text` is "Short and long.", with that text in `rejected`, shows the sentence of the approved text
-- [ ] An example with every `rejected` and `dropped` empty shows "The checks rejected nothing in this run."
-- [ ] The full check passes
+- [x] For each JSON there are as many rejected texts as entries of `rejected` in `lines` and in `dropped`, all together
+- [x] A line accepted after "Designed an event pipeline on Kafka." was rejected with the rule `technologies` and the reason "technologies that are not in the cited facts: Kafka" shows that text, "A technology that the facts do not show", the reason, and that another text was accepted
+- [x] An accepted line "Short." whose `approved_text` is "Short and long.", with that text in `rejected`, shows the sentence of the approved text
+- [x] An example with every `rejected` and `dropped` empty shows "The checks rejected nothing in this run."
+- [x] The full check passes
 
 ## Not in this task
 
@@ -57,4 +57,8 @@ After: compare the rejected texts of one example with its JSON.
 
 ## Report (executor)
 
-_What changed, output summary of the check, doubts, anything left out._
+- `web/src/RejectedLines.tsx` (new) shows every rejected text with its rule, its reason and what happened to the line. `LineRule` is a type now, so a rule without words fails the type check.
+- The owner accepted the recordings of T-07 on 2027-01-01. Three of the six examples have rejected texts, and the others say that nothing was rejected.
+- Full check with the database: lint, formatting, types and the four commands of the site pass; 809 tests passed and 23 were skipped, which need the real embedding model. The site has 49 tests.
+- The coordinator looked at the section of `senior-backend--ai-engineer` on a screen of a computer.
+- The local model wrote the code and the tests, in two short tasks. Another session of it reviewed them and found no defects.
