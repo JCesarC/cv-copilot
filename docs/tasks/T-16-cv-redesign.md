@@ -23,7 +23,7 @@ The CV looks attractive at first sight, and an ATS still reads it in order. The 
 - `python -m copilot.demo.render` writes `web/public/examples/<id>.pdf` for every JSON. It never changes a JSON.
 - `tests/demo/test_recorded_examples.py`: each PDF is equal to `render_example` of its JSON. From then on, a change of the template that forgets the examples fails.
 
-The code in `src/` does not import `evals/`. If part 1 needs something of `evals/sample.py`, stop and report it.
+The code in `src/` does not import `evals/`, and rendering needs the facts of a profile file without a database. So `SampleProfile` and the body of `load_sample_profile` move from `evals/sample.py` to `src/copilot/demo/sample.py`, as `load_profile(path, verified_at)`. `evals/sample.py` calls it, and nothing that the evals measure changes.
 
 **Part 2, the proposals:** the coordinator makes two or three designs outside the repository, renders them with the same two examples (one page and two pages) and shows the PDFs to the owner, who picks one.
 
