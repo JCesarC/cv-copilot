@@ -1,7 +1,7 @@
 # T-15: Publish the site
 
 Branch: `chore/m3-publish`
-Needs: T-12, T-13 and T-14 merged
+Needs: T-12, T-13, T-14 and T-16 merged
 Covers: M3, "deployment of the site" and the whole criterion, checked on the public address
 
 ## Goal
