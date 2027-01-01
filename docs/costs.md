@@ -93,6 +93,19 @@ token suggest.
 One CV costs about US$0.05 in quality mode and US$0.01 in economy mode (**estimates**: the whole-CV
 part of the runs above, over 7 fictional CVs). A real profile has more facts than the fictional one.
 
+## Recorded examples
+
+What the first two examples of the public demo cost (**measured** on 2027-01-01, one run each, in
+quality mode). The cost includes the second check of the lines that changed. The seconds do not.
+
+| Example | Calls | Input | Output | Cost | Seconds | Pages | Rejected texts | Dropped lines |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `senior-backend--backend-engineer` | 6 | 16,706 | 4,338 | US$0.057 | 25 | 1 | 1 | 0 |
+| `ai-engineer--ai-engineer` | 8 | 28,490 | 9,571 | US$0.090 | 48 | 2 | 2 | 0 |
+
+The evals ran once before them and passed: 44 calls, US$0.475, coverage accuracy 0.96 and no
+unsupported claims. All together cost US$0.62.
+
 ## Keeping the record
 
 Every model call of the CLI and of a local run of the evals is appended to `private/spend.jsonl`:
