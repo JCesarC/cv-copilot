@@ -45,8 +45,8 @@ facts = ["insights-prediction-api", "freight-nightly-pipelines"]
 [[summaries]]
 role = "full_stack"
 language = "en"
-text = "Software engineer who builds APIs in Python and assistants that support teams use, with an agent that resolves 38% of the tickets without a person."
-facts = ["assist-support-agent", "insights-prediction-api"]
+text = "Software engineer who works with Python and PostgreSQL. Built an API that answers in 90 ms and a support agent that resolves 38% of the tickets without a person."
+facts = ["assist-support-agent", "insights-prediction-api", "freight-nightly-pipelines"]
 
 # --- Example Assist ---
 
