@@ -37,7 +37,7 @@ def check(example: Example, line: ExampleLine, text: str) -> tuple[Rejection, ..
 
 def test_every_recorded_line_passes_the_rules() -> None:
     paths = sorted(EXAMPLES.glob("*.json"))
-    assert len(paths) >= 2
+    assert len(paths) >= 6
     for path in paths:
         example = load(path)
         assert (Path("web/public/examples") / f"{example.id}.pdf").exists()
