@@ -2,8 +2,11 @@
 
 from pathlib import Path
 
+import pytest
+
 from copilot.demo.example import Example, ExampleLine
 from copilot.demo.profiles import PROFILE_FILES, DemoProfile
+from copilot.demo.render import render_example
 from copilot.domain import DraftLine, LineRule, Rejection, Technology
 from copilot.validation import validate_cv_line
 from evals.sample import load_sample_profile
@@ -54,3 +57,12 @@ def test_a_changed_number_is_found() -> None:
     )
     text = line.approved_text.replace("400,000", "500,000")
     assert LineRule.NUMBERS in [rejection.rule for rejection in check(example, line, text)]
+
+
+@pytest.mark.parametrize("path", sorted(EXAMPLES.glob("*.json")), ids=lambda path: path.stem)
+def test_the_pdf_is_the_one_of_the_current_template(path: Path) -> None:
+    """If it fails after a change in the template: `uv run python -m copilot.demo.render`."""
+    example = load(path)
+    pdf = Path("web/public/examples") / f"{example.id}.pdf"
+    # Without the bytes in the message: a PDF is not readable there.
+    assert (render_example(example) == pdf.read_bytes()) is True
