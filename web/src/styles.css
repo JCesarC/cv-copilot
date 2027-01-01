@@ -31,3 +31,22 @@ main {
 a {
   color: var(--link);
 }
+
+.posting {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.requirements {
+  padding-left: 1.5rem;
+  overflow-wrap: anywhere;
+}
+
+.requirements > li + li {
+  margin-top: 1.5rem;
+}
+
+.requirements h3 {
+  font-size: 1rem;
+  margin: 0 0 0.5rem;
+}
