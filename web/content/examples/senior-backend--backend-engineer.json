@@ -1,0 +1,424 @@
+{
+  "schema_version": 1,
+  "id": "senior-backend--backend-engineer",
+  "profile": "senior-backend",
+  "role": "backend",
+  "language": "en",
+  "run": {
+    "recorded_at": "2027-01-01T19:57:36.107530Z",
+    "commit": "af001a0a8c43655dcd7e9c9a877aa20080ef090f",
+    "models": [
+      "claude-haiku-5-5",
+      "claude-sonnet-5-6"
+    ],
+    "seconds": 25
+  },
+  "posting": {
+    "title": "Senior Backend Engineer",
+    "company": "Globex Payments",
+    "text": "# Senior Backend Engineer\n\n**Company:** Globex Payments\n**Location:** Remote (Americas)\n\nGlobex Payments moves money between small businesses in 14 countries. The payments team owns the\nservices behind every transfer, and you will be its fifth engineer.\n\n## What you will do\n\n- Design and run Python services that process transfers through queues.\n- Keep the API fast as traffic grows.\n- Take part in the on-call rotation of the team.\n\n## What we ask for\n\n- 5 years or more of experience building backend services in Python.\n- Strong SQL, and experience tuning PostgreSQL in production.\n- Experience with message queues such as SQS or RabbitMQ.\n- Comfortable owning a service from design to on-call.\n\n## Nice to have\n\n- Experience with AWS and Terraform.\n- Knowledge of payment regulations.\n- Kafka."
+  },
+  "requirements": [
+    {
+      "kind": "must",
+      "text": "5 years or more of experience building backend services in Python.",
+      "technologies": [
+        "Python"
+      ],
+      "status": "covered",
+      "rationale": "Python backend work in two jobs from June 2019 to today adds up to about 7.5 years, above the 5 required.",
+      "fact_ids": [
+        "bf0af03e-5986-539a-a787-1546091a29fb",
+        "384ce404-6cce-5a31-8175-141d110c8dc3",
+        "28a76489-ef3c-5b4b-9ab1-26214d347766",
+        "d0b9aee1-dfb1-5862-9c0d-596908a5eec7",
+        "1589c670-1411-50d8-ab3d-81fd93791d8b"
+      ]
+    },
+    {
+      "kind": "must",
+      "text": "Strong SQL, and experience tuning PostgreSQL in production.",
+      "technologies": [
+        "SQL",
+        "PostgreSQL"
+      ],
+      "status": "covered",
+      "rationale": "Replaced per-line queries with a single query, added indexes and measured the PostgreSQL latency gain in production.",
+      "fact_ids": [
+        "bf0af03e-5986-539a-a787-1546091a29fb",
+        "d0b9aee1-dfb1-5862-9c0d-596908a5eec7",
+        "384ce404-6cce-5a31-8175-141d110c8dc3"
+      ]
+    },
+    {
+      "kind": "must",
+      "text": "Experience with message queues such as SQS or RabbitMQ.",
+      "technologies": [
+        "SQS",
+        "RabbitMQ"
+      ],
+      "status": "covered",
+      "rationale": "Designed a production event pipeline on Amazon SQS with idempotent consumers and a dead-letter queue.",
+      "fact_ids": [
+        "384ce404-6cce-5a31-8175-141d110c8dc3"
+      ]
+    },
+    {
+      "kind": "must",
+      "text": "Comfortable owning a service from design to on-call.",
+      "technologies": [],
+      "status": "covered",
+      "rationale": "Designed a production event pipeline, shares on-call for 6 backend services with incident reviews, and built a service alone as a project.",
+      "fact_ids": [
+        "9fa5f48b-0373-51dc-8137-e544718fb06e",
+        "384ce404-6cce-5a31-8175-141d110c8dc3",
+        "1589c670-1411-50d8-ab3d-81fd93791d8b"
+      ]
+    },
+    {
+      "kind": "nice",
+      "text": "Experience with AWS and Terraform.",
+      "technologies": [
+        "AWS",
+        "Terraform"
+      ],
+      "status": "covered",
+      "rationale": "Migrated 9 services to Amazon ECS with infrastructure defined in Terraform, and used Amazon SQS.",
+      "fact_ids": [
+        "ac636de6-7404-57d8-b47e-44d078cdb1f3",
+        "384ce404-6cce-5a31-8175-141d110c8dc3"
+      ]
+    },
+    {
+      "kind": "nice",
+      "text": "Knowledge of payment regulations.",
+      "technologies": [],
+      "status": "gap",
+      "rationale": "No fact shows any knowledge of payment regulations.",
+      "fact_ids": []
+    },
+    {
+      "kind": "nice",
+      "text": "Kafka.",
+      "technologies": [
+        "Kafka"
+      ],
+      "status": "gap",
+      "rationale": "The facts show Amazon SQS messaging but no experience with Kafka.",
+      "fact_ids": []
+    }
+  ],
+  "lines": [
+    {
+      "section": "headline",
+      "text": "Backend Engineer",
+      "approved_text": "Backend Engineer",
+      "fact_ids": [
+        "384ce404-6cce-5a31-8175-141d110c8dc3",
+        "bf0af03e-5986-539a-a787-1546091a29fb"
+      ],
+      "variant_ids": [],
+      "rejected": []
+    },
+    {
+      "section": "summary",
+      "text": "Backend engineer with production experience in Python and PostgreSQL. Designed an event pipeline that processes 400,000 messages a day and cut the p95 latency of an orders API from 800 ms to 200 ms.",
+      "approved_text": "Backend engineer with production experience in Python and PostgreSQL. Designed an event pipeline that processes 400,000 messages a day and cut the p95 latency of an orders API from 800 ms to 200 ms.",
+      "fact_ids": [
+        "384ce404-6cce-5a31-8175-141d110c8dc3",
+        "bf0af03e-5986-539a-a787-1546091a29fb"
+      ],
+      "variant_ids": [],
+      "rejected": []
+    },
+    {
+      "section": "skills",
+      "text": "Python, PostgreSQL, SQS, AWS, Terraform, Django, FastAPI, pgvector, Redis, Docker, Amazon ECS, GitHub Actions",
+      "approved_text": "Python, PostgreSQL, SQS, AWS, Terraform, Django, FastAPI, pgvector, Redis, Docker, Amazon ECS, GitHub Actions",
+      "fact_ids": [
+        "384ce404-6cce-5a31-8175-141d110c8dc3",
+        "ac636de6-7404-57d8-b47e-44d078cdb1f3",
+        "28a76489-ef3c-5b4b-9ab1-26214d347766",
+        "bf0af03e-5986-539a-a787-1546091a29fb",
+        "d0b9aee1-dfb1-5862-9c0d-596908a5eec7",
+        "1589c670-1411-50d8-ab3d-81fd93791d8b",
+        "7a844ae1-0a3a-5e5e-a5a5-f5884e8ad8ce"
+      ],
+      "variant_ids": [],
+      "rejected": []
+    },
+    {
+      "section": "experience",
+      "text": "Designed an event pipeline on Amazon SQS that processes 400,000 messages a day, with idempotent consumers and dead-letter queues.",
+      "approved_text": "Designed an event pipeline on Amazon SQS that processes 400,000 messages a day, with idempotent consumers and dead-letter queues.",
+      "fact_ids": [
+        "384ce404-6cce-5a31-8175-141d110c8dc3"
+      ],
+      "variant_ids": [
+        "817d648c-c520-5a69-9b2f-02cf13bea12e"
+      ],
+      "rejected": []
+    },
+    {
+      "section": "experience",
+      "text": "Cut the p95 latency of the orders API from 800 ms to 200 ms by rewriting its PostgreSQL queries and indexes.",
+      "approved_text": "Cut the p95 latency of the orders API from 800 ms to 200 ms by rewriting its PostgreSQL queries and indexes.",
+      "fact_ids": [
+        "bf0af03e-5986-539a-a787-1546091a29fb"
+      ],
+      "variant_ids": [
+        "1f86b566-7fa2-5e9a-b060-fc7a165f8c4b"
+      ],
+      "rejected": []
+    },
+    {
+      "section": "experience",
+      "text": "Share the on-call rotation of 6 backend services and write their incident reviews.",
+      "approved_text": "Share the on-call rotation of 6 backend services and write their incident reviews.",
+      "fact_ids": [
+        "9fa5f48b-0373-51dc-8137-e544718fb06e"
+      ],
+      "variant_ids": [
+        "c2d3431d-b6d6-57ce-8b64-229c80590cb0"
+      ],
+      "rejected": []
+    },
+    {
+      "section": "experience",
+      "text": "Contributed the indexing job and the hybrid search over 12,000 support articles, using pgvector.",
+      "approved_text": "Contributed the indexing job and the hybrid search of a retrieval-augmented assistant over 12,000 support articles, using pgvector.",
+      "fact_ids": [
+        "d0b9aee1-dfb1-5862-9c0d-596908a5eec7"
+      ],
+      "variant_ids": [
+        "3bd5f357-ab50-53f9-bc75-37f6e3019a67"
+      ],
+      "rejected": [
+        {
+          "text": "Contributed the indexing job and the hybrid search of a retrieval-augmented assistant over 12,000 support articles, using pgvector.",
+          "rejections": [
+            {
+              "rule": "meaning",
+              "reason": "\"Retrieval-augmented assistant\" names a different product from the facts, which say it was a \"retrieval-augmented search\"."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section": "experience",
+      "text": "Maintained the REST integrations with 5 shipping carriers in Python and Django.",
+      "approved_text": "Maintained the REST integrations with 5 shipping carriers in Python and Django.",
+      "fact_ids": [
+        "28a76489-ef3c-5b4b-9ab1-26214d347766"
+      ],
+      "variant_ids": [
+        "aaef5819-143b-5f54-bbcc-261cb021cc88"
+      ],
+      "rejected": []
+    },
+    {
+      "section": "experience",
+      "text": "Migrated 9 services from virtual machines to Amazon ECS with Terraform, lowering hosting costs by 35%.",
+      "approved_text": "Migrated 9 services from virtual machines to Amazon ECS with Terraform, lowering hosting costs by 35%.",
+      "fact_ids": [
+        "ac636de6-7404-57d8-b47e-44d078cdb1f3"
+      ],
+      "variant_ids": [
+        "8443e12c-90ae-51e2-a9ef-fbecfcf77d58"
+      ],
+      "rejected": []
+    },
+    {
+      "section": "experience",
+      "text": "Reduced CI time from 25 to 8 minutes with parallel jobs and dependency caching.",
+      "approved_text": "Reduced CI time from 25 to 8 minutes with parallel jobs and dependency caching.",
+      "fact_ids": [
+        "7a844ae1-0a3a-5e5e-a5a5-f5884e8ad8ce"
+      ],
+      "variant_ids": [
+        "ce20f3ca-afc8-52c1-bf24-7869ec4aa032"
+      ],
+      "rejected": []
+    },
+    {
+      "section": "projects",
+      "text": "Built a web service in Python that sends storm alerts for 25 hiking trails, with the last reading of each trail in Redis.",
+      "approved_text": "Built a web service in Python that sends storm alerts for 25 hiking trails, with the last reading of each trail in Redis.",
+      "fact_ids": [
+        "1589c670-1411-50d8-ab3d-81fd93791d8b"
+      ],
+      "variant_ids": [
+        "0096c993-950c-50a5-a792-2df19bef4e9b"
+      ],
+      "rejected": []
+    },
+    {
+      "section": "education",
+      "text": "BSc in Computer Science, Example State University",
+      "approved_text": "BSc in Computer Science, Example State University",
+      "fact_ids": [
+        "b3325768-18d1-593a-be1c-cf5208c3b365"
+      ],
+      "variant_ids": [
+        "fbef60b4-1339-50d5-90d5-f465a8089e8e"
+      ],
+      "rejected": []
+    },
+    {
+      "section": "credentials",
+      "text": "Example Certified Cloud Architect, Example Cloud Institute",
+      "approved_text": "Example Certified Cloud Architect, Example Cloud Institute",
+      "fact_ids": [
+        "69eea200-575d-5b93-83ec-268e2008a36b"
+      ],
+      "variant_ids": [
+        "a4c042a7-7537-57ea-a6db-2f4129f7d898"
+      ],
+      "rejected": []
+    },
+    {
+      "section": "credentials",
+      "text": "Building LLM Applications, Example Academy: retrieval, tool use and evaluation",
+      "approved_text": "Building LLM Applications, Example Academy: retrieval, tool use and evaluation",
+      "fact_ids": [
+        "544b61c9-55e7-522f-8424-3db4b3e1b1ce"
+      ],
+      "variant_ids": [
+        "88d0e650-b608-54c9-8cd4-2902fe2483ec"
+      ],
+      "rejected": []
+    },
+    {
+      "section": "languages",
+      "text": "English: professional working proficiency",
+      "approved_text": "English: professional working proficiency",
+      "fact_ids": [
+        "526fdb91-150b-572b-a7ba-ba688b764268"
+      ],
+      "variant_ids": [
+        "dbd802a2-8a40-543a-b067-dbe9d2e447fa"
+      ],
+      "rejected": []
+    },
+    {
+      "section": "languages",
+      "text": "Spanish: native",
+      "approved_text": "Spanish: native",
+      "fact_ids": [
+        "a50376e9-7f64-5f32-adfd-83f333ef176e"
+      ],
+      "variant_ids": [
+        "04da4143-0cd6-52c1-8e5c-c2a6cb866bbc"
+      ],
+      "rejected": []
+    }
+  ],
+  "dropped": [],
+  "facts": [
+    {
+      "id": "1589c670-1411-50d8-ab3d-81fd93791d8b",
+      "kind": "project",
+      "summary": "Built a web service that sends storm alerts for 25 hiking trails",
+      "title": "Trail Alerts",
+      "organization": null,
+      "period": "2016 – 2019"
+    },
+    {
+      "id": "28a76489-ef3c-5b4b-9ab1-26214d347766",
+      "kind": "responsibility",
+      "summary": "Maintained the REST integrations with 5 shipping carriers",
+      "title": "Backend Developer",
+      "organization": "Example Logistics",
+      "period": "June 2019 – February 2022"
+    },
+    {
+      "id": "384ce404-6cce-5a31-8175-141d110c8dc3",
+      "kind": "achievement",
+      "summary": "Designed the event pipeline that processes 400,000 robot status messages a day",
+      "title": "Senior Backend Engineer",
+      "organization": "Acme Robotics",
+      "period": "March 2022 – Present"
+    },
+    {
+      "id": "526fdb91-150b-572b-a7ba-ba688b764268",
+      "kind": "spoken_language",
+      "summary": "Professional working proficiency",
+      "title": "English",
+      "organization": null,
+      "period": null
+    },
+    {
+      "id": "544b61c9-55e7-522f-8424-3db4b3e1b1ce",
+      "kind": "course",
+      "summary": "Course on retrieval, tool use and evaluation of LLM applications",
+      "title": "Building LLM Applications",
+      "organization": "Example Academy",
+      "period": "2025"
+    },
+    {
+      "id": "69eea200-575d-5b93-83ec-268e2008a36b",
+      "kind": "certification",
+      "summary": "Example Certified Cloud Architect",
+      "title": "Example Certified Cloud Architect",
+      "organization": "Example Cloud Institute",
+      "period": "May 2024, valid until May 2027"
+    },
+    {
+      "id": "7a844ae1-0a3a-5e5e-a5a5-f5884e8ad8ce",
+      "kind": "achievement",
+      "summary": "Reduced the CI time of the main repository from 25 to 8 minutes",
+      "title": "Backend Developer",
+      "organization": "Example Logistics",
+      "period": "June 2019 – February 2022"
+    },
+    {
+      "id": "9fa5f48b-0373-51dc-8137-e544718fb06e",
+      "kind": "responsibility",
+      "summary": "Shares the on-call rotation of 6 backend services and writes their incident reviews",
+      "title": "Senior Backend Engineer",
+      "organization": "Acme Robotics",
+      "period": "March 2022 – Present"
+    },
+    {
+      "id": "a50376e9-7f64-5f32-adfd-83f333ef176e",
+      "kind": "spoken_language",
+      "summary": "Native speaker",
+      "title": "Spanish",
+      "organization": null,
+      "period": null
+    },
+    {
+      "id": "ac636de6-7404-57d8-b47e-44d078cdb1f3",
+      "kind": "achievement",
+      "summary": "Migrated 9 services from virtual machines to Amazon ECS and lowered hosting costs by 35%",
+      "title": "Backend Developer",
+      "organization": "Example Logistics",
+      "period": "June 2019 – February 2022"
+    },
+    {
+      "id": "b3325768-18d1-593a-be1c-cf5208c3b365",
+      "kind": "education",
+      "summary": "BSc in Computer Science",
+      "title": "BSc in Computer Science",
+      "organization": "Example State University",
+      "period": "2015 – 2019"
+    },
+    {
+      "id": "bf0af03e-5986-539a-a787-1546091a29fb",
+      "kind": "achievement",
+      "summary": "Reduced the p95 latency of the orders API from 800 ms to 200 ms",
+      "title": "Senior Backend Engineer",
+      "organization": "Acme Robotics",
+      "period": "March 2022 – Present"
+    },
+    {
+      "id": "d0b9aee1-dfb1-5862-9c0d-596908a5eec7",
+      "kind": "achievement",
+      "summary": "Contributed to a retrieval-augmented search over 12,000 support articles",
+      "title": "Senior Backend Engineer",
+      "organization": "Acme Robotics",
+      "period": "March 2022 – Present"
+    }
+  ]
+}
