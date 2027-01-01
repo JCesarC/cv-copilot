@@ -59,7 +59,8 @@ test.each(examples.map((example) => [example.id, example] as const))(
       expect(html).toContain(model);
     }
 
-    const pieces = html.split("<h3>").slice(1);
+    const coverage = html.split("id=\"cv-lines\"")[0] ?? "";
+    const pieces = coverage.split("<h3>").slice(1);
     expect(pieces).toHaveLength(example.requirements.length);
     example.requirements.forEach((requirement, index) => {
       const piece = pieces[index] ?? "";

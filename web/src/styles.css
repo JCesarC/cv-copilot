@@ -50,3 +50,16 @@ a {
   font-size: 1rem;
   margin: 0 0 0.5rem;
 }
+
+.cv-line {
+  margin: 0.5rem 0;
+  overflow-wrap: anywhere;
+}
+
+.cv-line summary {
+  cursor: pointer;
+}
+
+.source {
+  opacity: 0.8;
+}

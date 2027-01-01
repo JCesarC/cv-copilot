@@ -1,3 +1,4 @@
+import { CvLines } from "../CvLines";
 import type { Example, Fact, Requirement } from "../examples";
 
 const STATUS_LABEL: Record<Requirement["status"], string> = {
@@ -88,6 +89,7 @@ export function ExamplePage({ example }: { example: Example }) {
           ))}
         </ol>
       </section>
+      <CvLines example={example} />
     </main>
   );
 }
