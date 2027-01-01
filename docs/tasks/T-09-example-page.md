@@ -33,14 +33,14 @@ None.
 
 ## Done when
 
-- [ ] `<App path="/examples/<id>" />` shows its example for each JSON, and `web/public/examples/<id>.pdf` exists
-- [ ] Each page shows all the requirements of its JSON in the same order, each with its status and rationale, and the three numbers of the coverage add up to how many there are
-- [ ] The notice has the date of `run.recorded_at` and every name of `run.models`
-- [ ] An example with 1 covered, 0 partial and 6 gaps shows the sentence of point 4. One with 4, 0 and 3 does not
-- [ ] A posting whose text has `<b>x</b>` gives `&lt;b&gt;x&lt;/b&gt;`
-- [ ] `parseExample({ schema_version: 2 })` throws, and the message contains "schema_version"
-- [ ] `<App path="/examples/nothing" />` contains "Page not found"
-- [ ] The full check passes
+- [x] `<App path="/examples/<id>" />` shows its example for each JSON, and `web/public/examples/<id>.pdf` exists
+- [x] Each page shows all the requirements of its JSON in the same order, each with its status and rationale, and the three numbers of the coverage add up to how many there are
+- [x] The notice has the date of `run.recorded_at` and every name of `run.models`
+- [x] An example with 1 covered, 0 partial and 6 gaps shows the sentence of point 4. One with 4, 0 and 3 does not
+- [x] A posting whose text has `<b>x</b>` gives `&lt;b&gt;x&lt;/b&gt;`
+- [x] `parseExample({ schema_version: 2 })` throws, and the message contains "schema_version"
+- [x] `<App path="/examples/nothing" />` contains "Page not found"
+- [x] The full check passes
 
 ## Not in this task
 
@@ -53,4 +53,10 @@ Open both examples on a computer and on a phone, and download the PDF.
 
 ## Report (executor)
 
-_What changed, output summary of the check, doubts, anything left out._
+- `/examples/<id>` shows a recorded example: the notice, the posting, the coverage and the PDF.
+- One difference with the card: the link to the PDF is after the notice and not at the end, because the list of requirements is long on a phone. The title of the posting is the heading of the page, so it is before the notice.
+- Full check with the database: lint, formatting, types and the four commands of the site pass; 809 tests passed and 23 were skipped, which need the real embedding model. The site has 9 tests.
+- The coordinator looked at both examples, one on a screen of a computer and one of a phone.
+- The local model wrote the code and the tests, in three short tasks. Another session of it reviewed them and found only the order of the link.
+- Not checked: `web/vercel.json`, which only Vercel reads. T-15 publishes the site.
+- For a later card: a requirement with many facts fills the screen of a phone.
