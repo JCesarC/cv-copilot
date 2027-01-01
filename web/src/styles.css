@@ -32,6 +32,25 @@ a {
   color: var(--link);
 }
 
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.cards li {
+  padding: 1rem;
+  border: 1px solid;
+  border-radius: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.cards p {
+  margin: 0.5rem 0 0;
+}
+
 .posting {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
