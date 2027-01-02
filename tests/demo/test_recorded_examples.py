@@ -1,13 +1,16 @@
 """The recorded examples of the demo: what they show still passes the free rules."""
 
+from io import BytesIO
 from pathlib import Path
 
 import pytest
+from pypdf import PdfReader
 
 from copilot.demo.example import Example, ExampleLine
 from copilot.demo.profiles import PROFILE_FILES, DemoProfile
 from copilot.demo.render import render_example
 from copilot.domain import DraftLine, LineRule, Rejection, Technology
+from copilot.render import Template
 from copilot.validation import validate_cv_line
 from evals.sample import load_sample_profile
 
@@ -66,3 +69,12 @@ def test_the_pdf_is_the_one_of_the_current_template(path: Path) -> None:
     pdf = Path("web/public/examples") / f"{example.id}.pdf"
     # Without the bytes in the message: a PDF is not readable there.
     assert (render_example(example) == pdf.read_bytes()) is True
+
+
+@pytest.mark.parametrize("template", Template)
+@pytest.mark.parametrize("path", sorted(EXAMPLES.glob("*.json")), ids=lambda path: path.stem)
+def test_an_example_keeps_its_pages_in_every_design(path: Path, template: Template) -> None:
+    """The pipeline shortened the lines for that number of pages."""
+    example = load(path)
+    pages = len(PdfReader(BytesIO(render_example(example, template))).pages)
+    assert pages == (2 if example.profile == "ai-engineer" else 1)

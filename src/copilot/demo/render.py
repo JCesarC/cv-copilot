@@ -11,13 +11,15 @@ from copilot.demo.profiles import PROFILE_FILES, DemoProfile
 from copilot.demo.sample import load_profile
 from copilot.domain import Contact, DraftLine
 from copilot.facts.profile_file import load_profile_file
-from copilot.render import build_document, render_pdf
+from copilot.render import Palette, Template, build_document, render_pdf
 
 EXAMPLES = Path("web/content/examples")
 PDFS = Path("web/public/examples")
 
 
-def render_example(example: Example) -> bytes:
+def render_example(
+    example: Example, template: Template = Template.BACKEND, palette: Palette | None = None
+) -> bytes:
     path = PROFILE_FILES[DemoProfile(example.profile)]
     contact = load_profile_file(path).profile
     if contact is None:
@@ -39,7 +41,7 @@ def render_example(example: Example) -> bytes:
         variants=profile.variants,
         technologies=profile.technologies,
     )
-    return render_pdf(document, Contact.model_validate(contact.model_dump()))
+    return render_pdf(document, Contact.model_validate(contact.model_dump()), template, palette)
 
 
 def main() -> None:
