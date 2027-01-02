@@ -24,7 +24,8 @@ Two things in the code decide how to do it:
 - **An example is recorded while it is made.** `python -m copilot.demo.record` runs the normal
   pipeline on the seeded database of one demo profile, and writes the result that is in memory.
 - **Two files for each example, in Git:** `web/content/examples/<id>.json` and
-  `web/public/examples/<id>.pdf`. The ID is `<profile>--<posting file without extension>`. The JSON
+  `web/public/examples/<id>.pdf`
+  (since [ADR 0028](0028-five-designs-and-fixed-palettes.md), a folder `<id>/` with one PDF for each design and palette). The ID is `<profile>--<posting file without extension>`. The JSON
   has a `schema_version`.
 - **The JSON is part of the build of the site** ([ADR 0027](0027-the-site-is-react-built-with-vite.md)), so
   the browser asks nothing to a server.

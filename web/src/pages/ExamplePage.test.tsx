@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 
 import { App } from "../App";
+import { firstDesign, pdfPath } from "../designs";
 import { examples, type Example, type Status } from "../examples";
 import { ExamplePage } from "./ExamplePage";
 
@@ -49,8 +50,10 @@ test.each(examples.map((example) => [example.id, example] as const))(
     const html = renderToStaticMarkup(<App path={`/examples/${id}`} />);
     expect(renderToStaticMarkup(<App path={`/examples/${id}/`} />)).toBe(html);
 
-    expect(existsSync(new URL(`../../public/examples/${id}.pdf`, import.meta.url))).toBe(true);
-    expect(html).toContain(`href="/examples/${id}.pdf"`);
+    const design = firstDesign(example.profile);
+    const file = pdfPath(example.id, design.id, design.palette);
+    expect(existsSync(new URL(`../../public${file}`, import.meta.url))).toBe(true);
+    expect(html).toContain(`href="${file}"`);
 
     expect(html).toContain(`dateTime="${example.run.recorded_at}"`);
     const year = new Date(example.run.recorded_at).getUTCFullYear().toString();
