@@ -97,15 +97,18 @@ def repository(folder: Path) -> Path:
     return file
 
 
-def test_a_run_is_saved_as_json_and_pdf(
+def test_a_run_is_saved_as_json_and_its_pdfs(
     approved_profile: Engine, analyzed: list[str], tmp_path: Path
 ) -> None:
     path = save(approved_profile, model(), tmp_path)
 
-    pdf = tmp_path / "public/examples" / f"{ID}.pdf"
+    folder = tmp_path / "public/examples" / ID
     assert path == tmp_path / "content/examples" / f"{ID}.json"
-    assert files(tmp_path) == [path, pdf]
-    assert pdf.read_bytes().startswith(b"%PDF")
+    pdfs = sorted(folder.iterdir())
+    assert files(tmp_path) == [path, *pdfs]
+    assert len(pdfs) == 30
+    for pdf in pdfs:
+        assert pdf.read_bytes().startswith(b"%PDF")
     text = path.read_text(encoding="utf-8")
     assert text.endswith("}\n")
     example = Example.model_validate_json(text)

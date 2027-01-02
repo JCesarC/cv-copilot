@@ -1,4 +1,4 @@
-"""Render the PDF of every recorded example again, from its JSON and its profile file.
+"""Render the PDFs of every recorded example again, from its JSON and its profile file.
 
 It costs nothing: no model and no database. Run it after a change in the template of the CV:
 `uv run python -m copilot.demo.render`.
@@ -12,6 +12,7 @@ from copilot.demo.sample import load_profile
 from copilot.domain import Contact, DraftLine
 from copilot.facts.profile_file import load_profile_file
 from copilot.render import Palette, Template, build_document, render_pdf
+from copilot.render.pdf import FIRST_PALETTES
 
 EXAMPLES = Path("web/content/examples")
 PDFS = Path("web/public/examples")
@@ -44,12 +45,21 @@ def render_example(
     return render_pdf(document, Contact.model_validate(contact.model_dump()), template, palette)
 
 
+def write_pdfs(example: Example, folder: Path) -> Path:
+    """Write the CV in every design and palette that the site offers, and return their folder."""
+    pdfs = folder / example.id
+    pdfs.mkdir(parents=True, exist_ok=True)
+    for template in FIRST_PALETTES:
+        for palette in Palette:
+            pdf = render_example(example, template, palette)
+            (pdfs / f"{template}-{palette}.pdf").write_bytes(pdf)
+    return pdfs
+
+
 def main() -> None:
     for path in sorted(EXAMPLES.glob("*.json")):
         example = Example.model_validate_json(path.read_text(encoding="utf-8"))
-        pdf = PDFS / f"{example.id}.pdf"
-        pdf.write_bytes(render_example(example))
-        print(pdf)
+        print(write_pdfs(example, PDFS))
 
 
 if __name__ == "__main__":
