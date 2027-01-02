@@ -48,13 +48,13 @@ None. No library of animation.
 
 ## Done when
 
-- [ ] An example with 2 requirements, one line with 1 rejected text, one line without any and one dropped line with 3 gives 13 steps: `posting`, `requirement` twice, `coverage` twice, `rejected`, `accepted`, `accepted`, `rejected` three times, `dropped`, `done`
-- [ ] For each JSON, the number of steps is 2 + 2 × requirements + `lines` + `dropped` + every entry of `rejected`
-- [ ] With `replay`, the first HTML has 1 step, "Skip to the result", and the result inside `<section hidden="">`
-- [ ] With `replay={false}`, it has every step, "Play again", and the result in a `<section>` that is not hidden
-- [ ] It shows the `seconds` of the JSON
-- [ ] The tests of T-09, T-10 and T-11 pass with their expected values unchanged
-- [ ] The full check passes
+- [x] An example with 2 requirements, one line with 1 rejected text, one line without any and one dropped line with 3 gives 13 steps: `posting`, `requirement` twice, `coverage` twice, `rejected`, `accepted`, `accepted`, `rejected` three times, `dropped`, `done`
+- [x] For each JSON, the number of steps is 2 + 2 × requirements + `lines` + `dropped` + every entry of `rejected`
+- [x] With `replay`, the first HTML has 1 step, "Skip to the result", and the result inside `<section hidden="">`
+- [x] With `replay={false}`, it has every step, "Play again", and the result in a `<section>` that is not hidden
+- [x] It shows the `seconds` of the JSON
+- [x] The tests of T-09, T-10 and T-11 pass with their expected values unchanged
+- [x] The full check passes
 
 ## Not in this task
 
@@ -66,4 +66,10 @@ Watch one example from start to end, skip another, and play one again. Say if 20
 
 ## Report (executor)
 
-_What changed, output summary of the check, doubts, anything left out._
+- `web/src/steps.ts` turns a run into steps, and `web/src/Simulation.tsx` shows them one by one and then the result. The words of the rules moved to `web/src/rules.ts`, because two components use them.
+- Two changes to the card: the steps are in a `<details>` that closes at the end, so that the result is not under all of them; and the last step is also next to the button, because on a phone the list grows under the screen.
+- Full check with the database: lint, formatting, types and the four commands of the site pass; 877 tests of Python passed and 23 were skipped, which need the real embedding model. The site has 64 tests.
+- Tried in Chrome without a window, with `senior-backend--ai-engineer`: 35 steps in about 20 seconds; skip and play again with the keyboard; with reduced motion it opens on the result; no errors, and nothing wider than the screen of a phone.
+- No test covers the timer: the tests of the site have no browser.
+- **Not from this card:** in the first run, 10 tests of `tests/integration/test_approve.py` failed, and the next run passed. This card changes no Python. The failures say that the facts "were edited after that": `approval.py` compares `approved_at`, from the clock of the computer, with `created_at`, from the clock of the database, and the tests do both things almost at once. It needs its own card.
+- The local model wrote the steps, the component and their tests. The coordinator added the last step next to the button. Another session of the model reviewed it and found no defects.
