@@ -29,7 +29,7 @@ On the public address, in a private window and without an account:
 
 - [ ] `/` answers 200 and lists every example of `web/content/examples/`
 - [ ] The address of an example, opened directly, replays the run, and then shows its coverage, its lines with facts, and its rejected lines or the sentence of T-11
-- [ ] Each `/examples/<id>.pdf` answers with `content-type: application/pdf`: the rule of `web/vercel.json` does not hide the files
+- [ ] Each `/examples/<id>/<template>-<palette>.pdf` answers with `content-type: application/pdf`: the rule of `web/vercel.json` does not hide the files
 - [ ] The browser shows 0 cookies, 0 entries of local storage and 0 requests to other origins
 - [ ] The check of T-07 passes on every example: 0 unsupported claims
 - [ ] The full check passes

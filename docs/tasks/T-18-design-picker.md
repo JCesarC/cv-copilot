@@ -16,12 +16,30 @@ On the page of an example, a visitor chooses a design and a palette, sees that C
 
 ## Change
 
-Details after T-17. What is decided:
+**Part 1, the files.**
 
-- The files are `web/public/examples/<id>/<template>-<palette>.pdf`, 180 in total. `copilot.demo.render` and `copilot.demo.record` write them, and the six `<id>.pdf` go away.
-- Two groups of options, design and color, that work with the keyboard. Each design says if it is for an ATS or visual.
-- The page shows the CV that is chosen, and the download is that file. Without a choice: Ada in `banner`, Noor in `classic` and Sam in `playful`, each with its first palette.
-- The test that compares the PDFs with their JSON covers the 180.
+- `src/copilot/demo/render.py`: `write_pdfs(example, folder)` writes `<folder>/<id>/<template>-<palette>.pdf` for the five designs of `FIRST_PALETTES` and the six palettes. `main()` calls it for every example.
+- `src/copilot/demo/record.py` calls it too, in the place of copying the PDF of the run, and refuses to record when that folder exists.
+- The six `web/public/examples/<id>.pdf` go away, and the 180 new ones come in.
+- `tests/demo/test_recorded_examples.py` compares the 180 with what the current templates give. `tests/integration/test_demo_record.py` expects the 30 files of an example: this card changes that result on purpose.
+
+**Part 2, the site.**
+
+- `web/src/designs.ts`: the designs and the palettes with their names, the color of each palette, the first palette of each design, and the first design of each profile: `senior-backend` banner, `ai-engineer` classic and `junior-full-stack` playful.
+
+  | Design | Name | Kind |
+  | --- | --- | --- |
+  | classic | Classic | One column, for an ATS |
+  | banner | Banner | One column, for an ATS |
+  | playful | Playful | One column, for an ATS |
+  | sidebar | Sidebar | Two columns, visual: an ATS can mix them |
+  | editorial | Editorial | Two columns, visual: an ATS can mix them |
+
+- `web/src/DesignPicker.tsx`, with `{ example }`: two groups of radio buttons, each in a `<fieldset>`; the PDF in an `<iframe>` with a title; and the links to open and to download that file. A new design keeps the color that the visitor chose, or takes its own first one if the visitor chose none. The browsers of many phones do not show a PDF inside a page, so the link to open it is always there.
+- `ExamplePage.tsx`: `DesignPicker` takes the place of the link to the PDF.
+- A test in Python compares the designs, the palettes and the first palettes of `designs.ts` with `Template`, `Palette` and `FIRST_PALETTES`.
+
+The page shows the PDF and not an image: for the 180 CVs, images of 100 ppi are 34 MB and SVG files are 60 MB, and the PDFs are 8 MB.
 
 ## New dependencies
 
