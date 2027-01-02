@@ -21,6 +21,7 @@ from copilot.db import models
 from copilot.db.engine import create_database_engine
 from copilot.demo.example import Example, ExamplePosting, RunInfo, build_example
 from copilot.demo.profiles import PROFILE_FILES, DemoProfile
+from copilot.demo.render import write_pdfs
 from copilot.demo.seed import SeedRefused, require_only
 from copilot.domain import Language
 from copilot.facts.profile_file import load_profile_file
@@ -56,7 +57,7 @@ def record(
     """Return the path of the JSON example; the caller commits."""
     id_ = f"{profile}--{posting.stem}"
     json_path = site / "content/examples" / f"{id_}.json"
-    pdf_path = site / "public/examples" / f"{id_}.pdf"
+    pdfs = site / "public/examples" / id_
 
     if not posting.resolve().is_relative_to(POSTINGS.resolve()):
         raise RecordingRefused(f"the posting must be inside {POSTINGS}: {posting}")
@@ -66,8 +67,8 @@ def record(
         raise RecordingRefused(f"cannot read the posting {posting}") from error
     if not text:
         raise RecordingRefused(f"the posting {posting} is empty")
-    if json_path.exists() or pdf_path.exists():
-        raise RecordingRefused(f"{json_path} or {pdf_path} already exists")
+    if json_path.exists() or pdfs.exists():
+        raise RecordingRefused(f"{json_path} or {pdfs} already exists")
     if current_mode() is Mode.ECONOMY:
         raise RecordingRefused("examples are recorded in quality mode: unset COPILOT_MODELS")
     try:
@@ -96,7 +97,6 @@ def record(
             now=now,
         )
         finished = clock()
-        pdf = cv.pdf_path.read_bytes()
 
     problems = [
         *broken_rules(cv.given, cv.result),
@@ -123,8 +123,7 @@ def record(
     )
 
     json_path.parent.mkdir(parents=True, exist_ok=True)
-    pdf_path.parent.mkdir(parents=True, exist_ok=True)
-    pdf_path.write_bytes(pdf)
+    write_pdfs(example, site / "public/examples")
     json_path.write_text(example.model_dump_json(indent=2) + "\n", encoding="utf-8")
     return json_path
 
@@ -171,7 +170,7 @@ def main(arguments: Sequence[str] | None = None) -> None:
     print(f"Seconds: {example.run.seconds}")
     print(f"Rejected texts: {rejected}")
     print(f"Dropped lines: {len(example.dropped)}")
-    print(f"Files: {path} and {SITE / 'public/examples' / f'{example.id}.pdf'}")
+    print(f"Files: {path} and {SITE / 'public/examples' / example.id}")
 
 
 if __name__ == "__main__":

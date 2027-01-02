@@ -56,7 +56,8 @@ test.each(["/", ...examples.map((example) => `/examples/${example.id}`)])(
   "%s asks for nothing",
   (path) => {
     const html = renderToStaticMarkup(<App path={path} />);
-    expect(html).not.toMatch(/<(form|input|textarea)/);
+    const asks = html.replace(/<input type="radio"[^>]*>/g, "");
+    expect(asks).not.toMatch(/<(form|input|textarea)/);
   },
 );
 

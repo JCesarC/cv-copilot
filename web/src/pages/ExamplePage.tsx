@@ -1,4 +1,5 @@
 import { CvLines } from "../CvLines";
+import { DesignPicker } from "../DesignPicker";
 import { RejectedLines } from "../RejectedLines";
 import { Simulation } from "../Simulation";
 import type { Example, Fact, Requirement } from "../examples";
@@ -73,11 +74,7 @@ export function ExamplePage({
         and the companies are fictional.
       </p>
       <Simulation example={example} replay={replay}>
-        <p>
-          <a href={`/examples/${example.id}.pdf`} download>
-            Download the CV (PDF)
-          </a>
-        </p>
+        <DesignPicker example={example} />
         <details>
           <summary>Read the posting</summary>
           <p className="posting">{example.posting.text}</p>

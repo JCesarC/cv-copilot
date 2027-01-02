@@ -8,7 +8,7 @@ from pypdf import PdfReader
 
 from copilot.demo.example import Example, ExampleLine
 from copilot.demo.profiles import PROFILE_FILES, DemoProfile
-from copilot.demo.render import render_example
+from copilot.demo.render import render_example, write_pdfs
 from copilot.domain import DraftLine, LineRule, Rejection, Technology
 from copilot.render import Template
 from copilot.validation import validate_cv_line
@@ -46,7 +46,6 @@ def test_every_recorded_line_passes_the_rules() -> None:
     assert len(paths) >= 6
     for path in paths:
         example = load(path)
-        assert (Path("web/public/examples") / f"{example.id}.pdf").exists()
         for line in example.lines:
             assert check(example, line, line.text) == (), line.text
 
@@ -63,12 +62,16 @@ def test_a_changed_number_is_found() -> None:
 
 
 @pytest.mark.parametrize("path", sorted(EXAMPLES.glob("*.json")), ids=lambda path: path.stem)
-def test_the_pdf_is_the_one_of_the_current_template(path: Path) -> None:
-    """If it fails after a change in the template: `uv run python -m copilot.demo.render`."""
+def test_the_pdfs_are_the_ones_of_the_current_templates(path: Path, tmp_path: Path) -> None:
+    """If it fails after a change in a template: `uv run python -m copilot.demo.render`."""
     example = load(path)
-    pdf = Path("web/public/examples") / f"{example.id}.pdf"
-    # Without the bytes in the message: a PDF is not readable there.
-    assert (render_example(example) == pdf.read_bytes()) is True
+    made = {pdf.name: pdf.read_bytes() for pdf in write_pdfs(example, tmp_path).iterdir()}
+    folder = Path("web/public/examples") / example.id
+    saved = {pdf.name: pdf.read_bytes() for pdf in folder.iterdir()}
+    assert len(made) == 30
+    assert sorted(saved) == sorted(made)
+    # Only the names in the message: a PDF is not readable there.
+    assert [name for name in made if made[name] != saved[name]] == []
 
 
 @pytest.mark.parametrize("template", Template)
