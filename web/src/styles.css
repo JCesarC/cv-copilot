@@ -86,6 +86,19 @@ a {
   border-left: 3px solid;
 }
 
+/* The steps grow under the screen of a phone, so the last one is also next to the button. */
+.replay .latest {
+  min-height: 6rem;
+  overflow-wrap: anywhere;
+}
+
+.replay button {
+  min-height: 2.75rem;
+  margin-bottom: 1rem;
+  padding: 0 1rem;
+  font: inherit;
+}
+
 .cv-line {
   margin: 0.5rem 0;
   overflow-wrap: anywhere;

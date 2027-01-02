@@ -1,5 +1,6 @@
 import { CvLines } from "../CvLines";
 import { RejectedLines } from "../RejectedLines";
+import { Simulation } from "../Simulation";
 import type { Example, Fact, Requirement } from "../examples";
 
 const STATUS_LABEL: Record<Requirement["status"], string> = {
@@ -44,7 +45,13 @@ function RequirementItem({
   );
 }
 
-export function ExamplePage({ example }: { example: Example }) {
+export function ExamplePage({
+  example,
+  replay = true,
+}: {
+  example: Example;
+  replay?: boolean;
+}) {
   const date = new Date(example.run.recorded_at).toLocaleDateString("en-US", {
     dateStyle: "long",
     timeZone: "UTC",
@@ -65,33 +72,35 @@ export function ExamplePage({ example }: { example: Example }) {
         , with {example.run.models.join(" and ")}, and it is shown as it came out. The person
         and the companies are fictional.
       </p>
-      <p>
-        <a href={`/examples/${example.id}.pdf`} download>
-          Download the CV (PDF)
-        </a>
-      </p>
-      <details>
-        <summary>Read the posting</summary>
-        <p className="posting">{example.posting.text}</p>
-      </details>
-      <section aria-labelledby="coverage">
-        <h2 id="coverage">Coverage</h2>
-        <p>{`${covered} covered, ${partial} partial, ${gap} gap`}</p>
-        {gap > covered && (
-          <p>This posting has little to do with this profile, so it shows many gaps.</p>
-        )}
-        <ol className="requirements">
-          {example.requirements.map((requirement, index) => (
-            <RequirementItem
-              key={index}
-              requirement={requirement}
-              facts={example.facts}
-            />
-          ))}
-        </ol>
-      </section>
-      <CvLines example={example} />
-      <RejectedLines example={example} />
+      <Simulation example={example} replay={replay}>
+        <p>
+          <a href={`/examples/${example.id}.pdf`} download>
+            Download the CV (PDF)
+          </a>
+        </p>
+        <details>
+          <summary>Read the posting</summary>
+          <p className="posting">{example.posting.text}</p>
+        </details>
+        <section aria-labelledby="coverage">
+          <h2 id="coverage">Coverage</h2>
+          <p>{`${covered} covered, ${partial} partial, ${gap} gap`}</p>
+          {gap > covered && (
+            <p>This posting has little to do with this profile, so it shows many gaps.</p>
+          )}
+          <ol className="requirements">
+            {example.requirements.map((requirement, index) => (
+              <RequirementItem
+                key={index}
+                requirement={requirement}
+                facts={example.facts}
+              />
+            ))}
+          </ol>
+        </section>
+        <CvLines example={example} />
+        <RejectedLines example={example} />
+      </Simulation>
     </main>
   );
 }
