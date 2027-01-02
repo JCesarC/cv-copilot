@@ -19,14 +19,29 @@ from copilot.render import (
     count_pages,
     render_pdf,
 )
+from copilot.render.document import CVSection
+from copilot.render.pdf import TWO_COLUMNS
 
 ENGLISH = build_document(LINES_EN, FACTS, language=Language.EN)
 SPANISH = build_document(LINES_ES, FACTS, language=Language.ES, variants=VARIANTS_ES)
+SPANISH_LANGUAGES = SPANISH.model_copy(update={"spoken_languages": ("Inglés: nativo",)})
+ONE_COLUMN = [template for template in Template if template not in TWO_COLUMNS]
 
 
 def extract_text(pdf: bytes) -> str:
     text = " ".join(page.extract_text() for page in PdfReader(BytesIO(pdf)).pages)
     return " ".join(text.split())
+
+
+def section_texts(section: CVSection) -> list[str]:
+    texts = [section.heading]
+    for entry in section.entries:
+        texts += [text for text in (entry.title, entry.organization, entry.period) if text]
+        texts += [item.text for item in entry.items]
+    for item in section.items:
+        texts += [f"{item.label}: {item.text}"] if item.label else [item.text]
+        texts += [item.period] if item.period else []
+    return texts
 
 
 def expected_texts(document: CVDocument, contact: Contact) -> list[str]:
@@ -38,17 +53,11 @@ def expected_texts(document: CVDocument, contact: Contact) -> list[str]:
     texts += [f"{link.label}: {link.url.host}{link.url.path}" for link in contact.links]
     texts += document.spoken_languages
     for section in document.sections:
-        texts.append(section.heading)
-        for entry in section.entries:
-            texts += [text for text in (entry.title, entry.organization, entry.period) if text]
-            texts += [item.text for item in entry.items]
-        for item in section.items:
-            texts += [f"{item.label}: {item.text}"] if item.label else [item.text]
-            texts += [item.period] if item.period else []
+        texts += section_texts(section)
     return texts
 
 
-@pytest.mark.parametrize("template", Template)
+@pytest.mark.parametrize("template", ONE_COLUMN)
 @pytest.mark.parametrize("document", [ENGLISH, SPANISH], ids=["en", "es"])
 def test_all_the_text_can_be_extracted_in_reading_order(
     document: CVDocument, template: Template, tmp_path: Path
@@ -153,7 +162,7 @@ def test_the_page_count_is_the_one_of_the_pdf(template: Template, length: int) -
     assert count_pages(document, CONTACT, template) == len(pdf.pages)
 
 
-@pytest.mark.parametrize("template", Template)
+@pytest.mark.parametrize("template", ONE_COLUMN)
 def test_a_parser_recovers_the_skill_groups_on_one_page(template: Template) -> None:
     pdf = render_pdf(ENGLISH, CONTACT, template)
 
@@ -162,3 +171,47 @@ def test_a_parser_recovers_the_skill_groups_on_one_page(template: Template) -> N
         "Cloud & DevOps: Amazon SQS Experience"
     ) in extract_text(pdf)
     assert count_pages(ENGLISH, CONTACT, template) == 1
+
+
+def texts_in_two_columns(document: CVDocument, template: Template) -> list[str]:
+    """Every text of the CV in the order of a design with two columns."""
+    spanish = document.language is Language.ES
+    # Jobs, projects and the summary go in the main column.
+    main: list[str] = []
+    side: list[str] = []
+    for section in document.sections:
+        is_main = bool(section.entries) or section.kind is Section.SUMMARY
+        (main if is_main else side).extend(section_texts(section))
+    if document.spoken_languages:
+        side += ["Idiomas" if spanish else "Languages", *document.spoken_languages]
+    details = [text for text in (CONTACT.email, CONTACT.phone, CONTACT.location) if text]
+    links = ["GitHub: example.com/ada/code", "LinkedIn: example.com/ada/profile"]
+    if template is Template.SIDEBAR:
+        heading = "Contacto" if spanish else "Contact"
+        return [CONTACT.full_name, heading, *details, *links, *side, *main]
+    return [CONTACT.full_name, *details, *links, *main, *side]
+
+
+@pytest.mark.parametrize("template", sorted(TWO_COLUMNS))
+@pytest.mark.parametrize(
+    "document", [ENGLISH, SPANISH, SPANISH_LANGUAGES], ids=["en", "es", "es-all"]
+)
+def test_each_column_is_read_whole(document: CVDocument, template: Template) -> None:
+    text = extract_text(render_pdf(document, CONTACT, template))
+
+    position = 0
+    for expected in texts_in_two_columns(document, template):
+        found = text.find(expected, position)
+        assert found >= 0, f"{expected!r} is missing or out of order in: {text}"
+        position = found + len(expected)
+
+
+@pytest.mark.parametrize("template", sorted(TWO_COLUMNS))
+def test_a_word_with_a_hyphen_stays_whole_in_the_narrow_column(template: Template) -> None:
+    # One more letter each time, so that the word falls on the end of a line.
+    for length in range(1, 30):
+        skill = f"{'a' * length} scikit-learn"
+        document = build_document(
+            [line(Section.SKILLS, skill, LATENCY)], FACTS, language=Language.EN
+        )
+        assert "scikit-learn" in extract_text(render_pdf(document, CONTACT, template))
