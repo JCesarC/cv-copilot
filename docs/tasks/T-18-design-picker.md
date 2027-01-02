@@ -47,11 +47,11 @@ None.
 
 ## Done when
 
-- [ ] Each of the 180 combinations has its file, and it is equal to what the current template gives
-- [ ] Choosing a design or a color changes the CV on the screen and the link to download it
-- [ ] The names of designs and palettes on the site are the ones of `Template` and `Palette`, checked by a test
-- [ ] It works with the keyboard and on the screen of a phone
-- [ ] The full check passes
+- [x] Each of the 180 combinations has its file, and it is equal to what the current template gives
+- [x] Choosing a design or a color changes the CV on the screen and the link to download it
+- [x] The names of designs and palettes on the site are the ones of `Template` and `Palette`, checked by a test
+- [x] It works with the keyboard and on the screen of a phone
+- [x] The full check passes
 
 ## Not in this task
 
@@ -63,4 +63,9 @@ At the end: try the designs on a computer and on a phone, and print one in black
 
 ## Report (executor)
 
-_What changed, output summary of the check, doubts, anything left out._
+- `web/src/DesignPicker.tsx` has the two groups, the CV and its links. `web/src/designs.ts` has the names, and a test in Python compares them with the renderer.
+- The 180 PDFs are 7.9 MB. The command that records an example writes its 30 too.
+- Also changed: the test "asks for nothing" of `Home.test.tsx` allows radio buttons, because they ask for no data. Text fields and forms still fail. ADR 0026 says where the PDFs are now.
+- Full check with the database: lint, formatting, types and the four commands of the site pass; 913 tests of Python passed and 23 were skipped, which need the real embedding model. The site has 251 tests.
+- Tried in Chrome without a window: with the keyboard, the CV and both links change, the color stays when the design changes, only the chosen PDF is downloaded, and there are no errors. The size of a phone was tried with the PDF viewer off. Not tried: a real phone, Safari and Firefox.
+- The local model wrote the code and the tests. The coordinator polished the swatches, the width of the cards and the viewer. Another session of the model reviewed it and found no defects.
