@@ -40,13 +40,13 @@ None.
 
 ## Done when
 
-- [ ] `render_example` gives the same bytes as the six PDFs in the repository, and `backend` does not change
-- [ ] Every test of `tests/render/test_pdf.py` that takes a `Template` passes with the three new ones, without a change to an expected value
-- [ ] Each example has the same pages in the three designs as in `backend`: 2 for both of `ai-engineer` and 1 for the other four
-- [ ] In each palette, white on `accent`, `accent` on `tint`, `accent` on white, `pop2` on `accent` and #4a4a4a on `side` have a contrast of at least 4.5
-- [ ] Two palettes of the same design give different bytes and the same text
-- [ ] No JSON or PDF of the site changes
-- [ ] The full check passes
+- [x] `render_example` gives the same bytes as the six PDFs in the repository, and `backend` does not change
+- [x] Every test of `tests/render/test_pdf.py` that takes a `Template` passes with the three new ones, without a change to an expected value
+- [x] Each example has the same pages in the three designs as in `backend`: 2 for both of `ai-engineer` and 1 for the other four
+- [x] In each palette, white on `accent`, `accent` on `tint`, `accent` on white, `pop2` on `accent` and #4a4a4a on `side` have a contrast of at least 4.5
+- [x] Two palettes of the same design give different bytes and the same text
+- [x] No JSON or PDF of the site changes
+- [x] The full check passes
 
 ## Not in this task
 
@@ -56,8 +56,14 @@ Later, with the approval of the owner because it costs money: in the profiles `j
 
 ## For the owner
 
-Nothing before. At the end: generate nothing; the designs are seen on the site in T-18.
+Nothing. The designs are seen on the site in T-18.
 
 ## Report (executor)
 
-_What changed, output summary of the check, doubts, anything left out._
+- `classic`, `banner` and `playful` are templates, each one in six palettes. `backend` keeps its bytes and is still the default.
+- `python -m copilot.demo.render` makes the PDFs of the examples again, free. With `banner` in the place of `backend`, in a copy, its test failed for the six examples, as it should.
+- Also changed: the help of `--template` in `src/copilot/cli.py`, which said "Role template.".
+- Full check with the database: lint, formatting, types and the four commands of the site pass; 877 tests passed and 23 were skipped, which need the real embedding model.
+- The owner saw the designs and the palettes as PDFs before the code.
+- **Doubt, not from this card:** in one run of the full check, four tests of `tests/integration/test_approve.py` failed. They passed alone and in the next two full runs. The probable cause, not confirmed: `approval.py` compares `approved_at`, from the clock of the computer, with `created_at`, from the clock of the database, and the clock of Docker can be late when its container has just started.
+- The coordinator gave the three `.typ` files and corrected a type error in `render.py`. The local model wrote the rest, and another session of it reviewed the designs and the palettes and found no defects.
