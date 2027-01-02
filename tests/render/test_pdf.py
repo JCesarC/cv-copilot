@@ -24,7 +24,9 @@ from copilot.render.pdf import TWO_COLUMNS
 
 ENGLISH = build_document(LINES_EN, FACTS, language=Language.EN)
 SPANISH = build_document(LINES_ES, FACTS, language=Language.ES, variants=VARIANTS_ES)
-SPANISH_LANGUAGES = SPANISH.model_copy(update={"spoken_languages": ("Inglés: nativo",)})
+SPANISH_COMPLETE = SPANISH.model_copy(
+    update={"headline": "Ingeniera Backend", "spoken_languages": ("Inglés: nativo",)}
+)
 ONE_COLUMN = [template for template in Template if template not in TWO_COLUMNS]
 
 
@@ -184,17 +186,18 @@ def texts_in_two_columns(document: CVDocument, template: Template) -> list[str]:
         (main if is_main else side).extend(section_texts(section))
     if document.spoken_languages:
         side += ["Idiomas" if spanish else "Languages", *document.spoken_languages]
+    header = [CONTACT.full_name, *([document.headline] if document.headline else [])]
     details = [text for text in (CONTACT.email, CONTACT.phone, CONTACT.location) if text]
     links = ["GitHub: example.com/ada/code", "LinkedIn: example.com/ada/profile"]
     if template is Template.SIDEBAR:
         heading = "Contacto" if spanish else "Contact"
-        return [CONTACT.full_name, heading, *details, *links, *side, *main]
-    return [CONTACT.full_name, *details, *links, *main, *side]
+        return [*header, heading, *details, *links, *side, *main]
+    return [*header, *details, *links, *main, *side]
 
 
 @pytest.mark.parametrize("template", sorted(TWO_COLUMNS))
 @pytest.mark.parametrize(
-    "document", [ENGLISH, SPANISH, SPANISH_LANGUAGES], ids=["en", "es", "es-all"]
+    "document", [ENGLISH, SPANISH, SPANISH_COMPLETE], ids=["en", "es", "es-all"]
 )
 def test_each_column_is_read_whole(document: CVDocument, template: Template) -> None:
     text = extract_text(render_pdf(document, CONTACT, template))
