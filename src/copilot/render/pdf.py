@@ -13,6 +13,7 @@ from copilot.render.document import CVDocument, RenderError
 from copilot.render.palettes import COLORS, Palette
 
 _TEMPLATES = Path(__file__).parent / "templates"
+_FONTS = Path(__file__).parent / "fonts"
 
 
 class Template(StrEnum):
@@ -22,6 +23,8 @@ class Template(StrEnum):
     CLASSIC = "classic"
     BANNER = "banner"
     PLAYFUL = "playful"
+    SIDEBAR = "sidebar"
+    EDITORIAL = "editorial"
 
 
 # `backend` has its own color and no palettes.
@@ -29,7 +32,12 @@ FIRST_PALETTES: dict[Template, Palette] = {
     Template.CLASSIC: Palette.GRAPHITE,
     Template.BANNER: Palette.TEAL,
     Template.PLAYFUL: Palette.COBALT,
+    Template.SIDEBAR: Palette.EMERALD,
+    Template.EDITORIAL: Palette.CORAL,
 }
+
+# Visual designs. A parser reads each column whole, but an ATS can mix them (ADR 0028).
+TWO_COLUMNS = frozenset({Template.SIDEBAR, Template.EDITORIAL})
 
 
 def render_pdf(
@@ -92,7 +100,8 @@ def _options(
         sys_inputs["palette"] = json.dumps(asdict(COLORS[palette or FIRST_PALETTES[template]]))
     return {
         "root": _TEMPLATES,
-        # Only the fonts that come with the package, so that a Mac and CI agree.
+        "font_paths": [_FONTS],
+        # Only the fonts of the package typst and the ones in `fonts/`, so that a Mac and CI agree.
         "ignore_system_fonts": True,
         # As JSON strings, which Typst prints as they are: "#" or "*" in a fact is never code.
         "sys_inputs": sys_inputs,

@@ -27,14 +27,14 @@ Two fonts, approved by the owner on 2027-01-01. No package.
 
 ## Done when
 
-- [ ] `sidebar` is read as name, headline, contact, skills, education, certifications, languages, summary, experience, projects
-- [ ] `editorial` is read as name, headline, contact, summary, experience, projects, skills, education, certifications, languages
-- [ ] In both, every text of the document is whole, also the links and a word with a hyphen such as "scikit-learn" in the narrow column
-- [ ] The tests that do not depend on the order pass with both
-- [ ] Each example has the same pages in both as in `backend`
-- [ ] The PDFs of `backend`, `classic`, `banner` and `playful` keep their bytes
-- [ ] The wheel has the fonts and their licenses
-- [ ] The full check passes
+- [x] `sidebar` is read as name, headline, contact, skills, education, certifications, languages, summary, experience, projects
+- [x] `editorial` is read as name, headline, contact, summary, experience, projects, skills, education, certifications, languages
+- [x] In both, every text of the document is whole, also the links and a word with a hyphen such as "scikit-learn" in the narrow column
+- [x] The tests that do not depend on the order pass with both
+- [x] Each example has the same pages in both as in `backend`
+- [x] The PDFs of `backend`, `classic`, `banner` and `playful` keep their bytes
+- [x] The wheel has the fonts and their licenses
+- [x] The full check passes
 
 ## Not in this task
 
@@ -46,4 +46,10 @@ Nothing.
 
 ## Report (executor)
 
-_What changed, output summary of the check, doubts, anything left out._
+- `sidebar` and `editorial` are templates, each one in six palettes, with Lato and Poppins in `src/copilot/render/fonts/` and their licenses.
+- Full check with the database: lint, formatting, types and the four commands of the site pass; 911 tests passed and 23 were skipped, which need the real embedding model.
+- Checked by hand: for the six examples, the PDFs of the other four designs have the same bytes as on the main branch, and the wheel has the fonts and the licenses.
+- The test of the order was tried against two broken designs, in a copy: one that mixes the columns and one without the headline. It failed for both, as it should.
+- The coordinator gave the templates and the fonts, and corrected the test of the order, which asked for the heading of the languages in a CV without languages.
+- The local model wrote the rest. Its report said that every test passed, and two failed when the coordinator ran them. Another session reviewed the work and found that no test checked the headline: corrected.
+- Doubt: the text was read with one parser, `pypdf`. Another ATS can mix the columns, and T-18 says so on the site.
