@@ -134,7 +134,7 @@ def generate_cv(
 
     _store_coverage(session, result.coverage, given.candidates)
     row = _store_cv(
-        session, posting, result, language=language, template=template, markdown=markdown
+        session, posting, result, language=language, template=template, markdown=markdown, now=now
     )
     pdf_path, markdown_path = output / f"{row.id}.pdf", output / f"{row.id}.md"
     try:
@@ -304,6 +304,7 @@ def _store_cv(
     language: Language,
     template: Template,
     markdown: str,
+    now: datetime,
 ) -> models.CVVersion:
     base_cv = session.scalars(
         select(models.BaseCV).where(models.BaseCV.language == language, models.BaseCV.is_active)
@@ -319,6 +320,8 @@ def _store_cv(
         # Relative to the output folder, which can move. In the demo environment it is an S3 key.
         pdf_key=f"{cv_id}.pdf",
         status=CVStatus.DRAFT,
+        # The clock that also dates the approvals: `check_cv` compares both.
+        created_at=now,
     )
     session.add(row)
     session.flush()
