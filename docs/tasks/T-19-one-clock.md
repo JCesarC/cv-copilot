@@ -27,9 +27,9 @@ None. No migration: the column and its default do not change.
 
 ## Done when
 
-- [ ] The new test fails without the change and passes with it
-- [ ] `tests/integration/test_approve.py` passes without a change, three times in a row
-- [ ] The full check passes
+- [x] The new test fails without the change and passes with it
+- [x] `tests/integration/test_approve.py` passes without a change, three times in a row
+- [x] The full check passes
 
 ## Not in this task
 
@@ -41,4 +41,7 @@ Nothing.
 
 ## Report (executor)
 
-_What changed, output summary of the check, doubts, anything left out._
+- `created_at` of a CV is the time when its generation starts, from the clock of the computer. CVs that exist keep their date.
+- Without the change, in a copy, the new test fails with the date of the database.
+- Full check with the database: lint, formatting, types and the four commands of the site pass; 912 tests passed and 23 were skipped, which need the real embedding model. `test_approve.py` passed three more times in a row.
+- The local model wrote the change and the test. Another session of it reviewed them and found no defects.
