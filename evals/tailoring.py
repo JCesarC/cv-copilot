@@ -8,10 +8,10 @@ from typing import Self
 from anthropic import Anthropic
 from pydantic import model_validator
 
+from copilot.demo.sample import SampleProfile
 from copilot.domain import DomainModel, DraftLine, FactKind, Rejection, Section
 from copilot.validation import judge_lines
 from evals.posting_analysis import ROOT
-from evals.sample import SampleProfile
 
 CASES = ROOT / "evals" / "cases" / "judge.toml"
 

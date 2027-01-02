@@ -373,7 +373,7 @@ def generate(
         str,
         typer.Argument(help="ID of an analyzed posting, its link, or a file with its text."),
     ],
-    template: Annotated[Template, typer.Option(help="Role template.")] = Template.BACKEND,
+    template: Annotated[Template, typer.Option(help="Design of the CV.")] = Template.BACKEND,
     lang: Annotated[Language, typer.Option(help="Language of the CV.")] = Language.EN,
     role: Annotated[
         Role | None,
