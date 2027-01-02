@@ -1,41 +1,38 @@
-# T-16: Redesign the PDF of the CV
+# T-16: Add the designs with one column and the palettes
 
 Branch: `feat/m3-cv-redesign`
-Needs: T-13 merged. It goes before T-15
-Covers: section 9, "ATS readability checks (text extractable from the PDF, single column, standard headings)". The redesign was asked by the owner on 2027-01-01
+Needs: T-13 merged
+Covers: section 9, "ATS readability checks (text extractable from the PDF, single column, standard headings)". The owner asked for the redesign and approved the designs and the palettes on 2027-01-01
 
 ## Goal
 
-The CV looks attractive at first sight, and an ATS still reads it in order. The recorded examples show the new design without running a model again.
+`classic`, `banner` and `playful` exist as templates, in six palettes, and an ATS still reads them in order.
 
 ## Read first
 
-- `src/copilot/render/templates/backend.typ` and `src/copilot/render/pdf.py`
-- `tests/render/test_pdf.py`
-- `tests/demo/test_recorded_examples.py`
-- `src/copilot/demo/example.py`
+- `docs/adr/0028-five-designs-and-fixed-palettes.md`
+- `src/copilot/render/pdf.py` and `src/copilot/render/templates/backend.typ`
+- `tests/render/test_pdf.py` and `tests/demo/test_recorded_examples.py`
 
 ## Change
 
-**Part 1, the examples follow the template:**
+**Part 1, the PDFs of the examples can be made again.** `SampleProfile` and the body of `load_sample_profile` move from `evals/sample.py` to `src/copilot/demo/sample.py`, as `load_profile(path, verified_at)`, because `src/` does not import `evals/`. `src/copilot/demo/render.py` has `render_example(example)`, and `python -m copilot.demo.render` writes the PDFs. A test compares each PDF with its JSON.
 
-- `src/copilot/demo/render.py`, with `render_example(example: Example) -> bytes`. It builds the document from the lines of the JSON and the facts of the profile file, and renders it. The coordinator tried this on 2027-01-01 with the current template: the six PDFs came out equal byte for byte, with no database and no model.
-- `python -m copilot.demo.render` writes `web/public/examples/<id>.pdf` for every JSON. It never changes a JSON.
-- `tests/demo/test_recorded_examples.py`: each PDF is equal to `render_example` of its JSON. From then on, a change of the template that forgets the examples fails.
+**Part 2, the designs.** The coordinator gives the three `.typ` files that the owner saw.
 
-The code in `src/` does not import `evals/`, and rendering needs the facts of a profile file without a database. So `SampleProfile` and the body of `load_sample_profile` move from `evals/sample.py` to `src/copilot/demo/sample.py`, as `load_profile(path, verified_at)`. `evals/sample.py` calls it, and nothing that the evals measure changes.
+- `src/copilot/render/palettes.py`: `Palette(StrEnum)` and the colors of each one: `accent`, `tint`, `side`, `pop` and `pop2`.
 
-**Part 2, the proposals:** the coordinator makes two or three designs outside the repository, renders them with the same two examples (one page and two pages) and shows the PDFs to the owner, who picks one.
+  | Palette | accent | tint | side | pop | pop2 |
+  | --- | --- | --- | --- | --- | --- |
+  | graphite | #333a44 | #eef0f3 | #cfd4db | #8fa3b8 | #d5dee8 |
+  | teal | #0f4c5c | #e6f1f3 | #bfd8dd | #f28c5b | #ffc866 |
+  | cobalt | #1d4ed8 | #e8effe | #c7d7fb | #38bdf8 | #fde68a |
+  | emerald | #0b6b4f | #e5f5ee | #bfe3d3 | #a3d65c | #fbe38a |
+  | coral | #b83a26 | #fdeeea | #f9d0c5 | #ffb199 | #ffe9c7 |
+  | lime | #1f2420 | #effbd9 | #c8f27a | #a8e63a | #d9ff8f |
 
-**Part 3, the design:** the chosen one replaces the content of `backend.typ`, and the command of part 1 writes the six PDFs again.
-
-What can change: type, sizes, weights, colors, lines, spaces, and how the header is arranged. What cannot:
-
-- One column, the same order of reading, the standard headings, and no tables, photos, icons or charts.
-- Only the fonts that come with the `typst` package: `ignore_system_fonts` stays.
-- PDF/UA-1, no ligatures and no hyphenation.
-- The text against its background has a contrast of at least 4.5 to 1.
-- `Template` keeps its only member, and the Markdown does not change.
+- `Template` gets `CLASSIC`, `BANNER` and `PLAYFUL`, and each one its first palette, as in the ADR.
+- `render_pdf` gets `palette: Palette | None = None`. Without it, it uses the first one of the design. `count_pages` does not get it: the color never moves a text.
 
 ## New dependencies
 
@@ -43,24 +40,23 @@ None.
 
 ## Done when
 
-- [ ] Before the design changes, `render_example` gives the same bytes as the six PDFs that are in the repository
-- [ ] Each example keeps its pages: 2 for both of `ai-engineer`, 1 for the other four. The pipeline decides which lines to shorten from the number of pages, so another number means that a real run would be different
-- [ ] `test_only_the_long_career_needs_shorter_lines` passes without a change
-- [ ] Every test of `tests/render/test_pdf.py` passes without a change to an expected value
-- [ ] No JSON of `web/content/examples/` changes
+- [ ] `render_example` gives the same bytes as the six PDFs in the repository, and `backend` does not change
+- [ ] Every test of `tests/render/test_pdf.py` that takes a `Template` passes with the three new ones, without a change to an expected value
+- [ ] Each example has the same pages in the three designs as in `backend`: 2 for both of `ai-engineer` and 1 for the other four
+- [ ] In each palette, white on `accent`, `accent` on `tint`, `accent` on white, `pop2` on `accent` and #4a4a4a on `side` have a contrast of at least 4.5
+- [ ] Two palettes of the same design give different bytes and the same text
+- [ ] No JSON or PDF of the site changes
 - [ ] The full check passes
-
-If a design cannot keep the pages, it is not valid. Do not change the limits of the pipeline.
 
 ## Not in this task
 
-Another template or a choice of designs, the design of the site, the texts of the profiles, and any run that calls a model.
+The designs with two columns (T-17), the site (T-18), and a palette option in the tool or in the database (M4).
 
 Later, with the approval of the owner because it costs money: in the profiles `junior-full-stack` and `ai-engineer`, English as the native language and Spanish as fluent. Their four examples are recorded again, about US$0.21 (from `docs/costs.md`). The evals do not use those profiles.
 
 ## For the owner
 
-Before part 3: pick one of the designs. At the end: open the six PDFs, on a screen and printed in black and white.
+Nothing before. At the end: generate nothing; the designs are seen on the site in T-18.
 
 ## Report (executor)
 
