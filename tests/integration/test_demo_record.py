@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from conftest import SameEmbedder
 from fake_model import FakeModel, Line
-from sqlalchemy import Engine
+from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 from test_graph import APPROVED, model, rewrite
 
@@ -113,6 +113,15 @@ def test_a_run_is_saved_as_json_and_pdf(
     assert example.run.commit == "abc1234"
     assert example.run.recorded_at == NOW
     assert analyzed == [POSTING.read_text(encoding="utf-8").strip()]
+
+
+def test_the_cv_has_the_date_of_the_run_and_not_of_the_database(
+    approved_profile: Engine, analyzed: list[str], tmp_path: Path
+) -> None:
+    save(approved_profile, model(), tmp_path)
+
+    with Session(approved_profile) as session:
+        assert session.scalars(select(models.CVVersion)).one().created_at == NOW
 
 
 def test_a_posting_outside_the_samples_is_refused(
